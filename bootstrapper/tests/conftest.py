@@ -60,6 +60,21 @@ def _no_real_project_stop(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_docker_container_calls(monkeypatch):
+    """Keep the stop sweep and port attribution off the host Docker daemon.
+
+    stop_services() stops and removes project containers after `down`, and the
+    start's port gate lists containers. A test that reaches the real `docker`
+    helper would act on the developer's live stack, so it fails instead. Tests
+    of those paths install their own fake daemon."""
+
+    def refuse(args, timeout=30.0):
+        raise AssertionError(f"test reached the host Docker daemon: docker {' '.join(args)}")
+
+    monkeypatch.setattr("core.project_containers.docker_run", refuse)
+
+
+@pytest.fixture(autouse=True)
 def _no_inherited_env_file_selection(monkeypatch):
     """Never let a test resolve or rewrite the operator's selected env file.
 

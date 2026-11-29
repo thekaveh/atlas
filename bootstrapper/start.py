@@ -2680,7 +2680,27 @@ class AtlasStarter:
             # Our own containers hold the ports, or the block moves: a moved
             # block re-publishes every container, and a targeted warm start
             # would leave a now-disabled service running on its old ports.
+            stop_completed = False
             if self.docker_manager.are_project_containers_running():
+                # Decide before anything is stopped: a conflicting port held by
+                # a process or container that is not this project's would
+                # survive the stop, so the start would abort with the stack
+                # already down (2026-11-28 incident).
+                held = self._ports_held_outside_project(conflicts)
+                if held:
+                    self.banner.show_status_message("Port conflicts detected:", "warning")
+                    for port_var, port in conflicts.items():
+                        if port in held:
+                            self.banner.show_status_message(
+                                f"  • {port_var}: Port {port} is {held[port]}", "warning"
+                            )
+                    self.banner.show_status_message(
+                        "  Nothing was stopped. Stop the process holding these ports, "
+                        "or choose another base port with --base-port.",
+                        "warning",
+                    )
+                    return False
+
                 self.banner.show_status_message(
                     "Previous instance detected — stopping existing containers...",
                     "info"
@@ -2698,6 +2718,7 @@ class AtlasStarter:
                     "Previous instance stopped successfully", "success"
                 )
                 self.stopped_previous_instance = True
+                stop_completed = True
 
                 # Re-check ports after cleanup, waiting for Docker to
                 # release the ports it just unpublished (#1438).
@@ -2711,7 +2732,7 @@ class AtlasStarter:
             # If conflicts remain, show the original error
             if conflicts:
                 self.banner.show_status_message("Port conflicts detected:", "warning")
-                if self.stopped_previous_instance:
+                if stop_completed:
                     self.banner.show_status_message(
                         "  (the previous instance was stopped above and stays down)",
                         "warning",
@@ -2735,6 +2756,13 @@ class AtlasStarter:
             return False
 
         return True
+
+    def _ports_held_outside_project(self, conflicts: dict) -> dict[int, str]:
+        """{port: reason} for each conflicting port that a stop of this project
+        would not free (see DockerManager.unattributed_port_holders)."""
+        if not conflicts:
+            return {}
+        return self.docker_manager.unattributed_port_holders(conflicts.values())
 
     def _reresolve_auto_block(self, base_port: int) -> int:
         """An `auto` block was probed before the profile, the consumer
