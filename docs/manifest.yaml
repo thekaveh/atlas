@@ -231,12 +231,12 @@ sections:
       source: services/mcp-servers/README.md
       diagrams:
       - service-mcp-servers
-    - id: service-silo
+    - id: service-minio
       number: 5.2.32
-      title: silo
-      source: services/silo/README.md
+      title: minio
+      source: services/minio/README.md
       diagrams:
-      - service-silo
+      - service-minio
     - id: service-mlflow
       number: 5.2.33
       title: mlflow
@@ -760,8 +760,8 @@ diagrams:
   master: services/loki/architecture.html
 - id: service-mcp-servers
   master: services/mcp-servers/architecture.html
-- id: service-silo
-  master: services/silo/architecture.html
+- id: service-minio
+  master: services/minio/architecture.html
 - id: service-mlflow
   master: services/mlflow/architecture.html
 - id: service-multi2vec-clip

@@ -45,18 +45,18 @@ def resolve_params(params: BakeParams) -> ResolvedParams:
     )
 
 
-class SiloInput(BaseModel):
+class MinioInput(BaseModel):
     bucket: str = Field(min_length=1)
     key: str = Field(min_length=1)
 
 
 class RefBakeRequest(BaseModel):
-    input: SiloInput
+    input: MinioInput
     params: BakeParams = Field(default_factory=BakeParams)
 
 
 class ArtifactRef(BaseModel):
-    storage: Literal["local", "silo"]
+    storage: Literal["local", "minio"]
     key: str
     content_type: str = GLB_CONTENT_TYPE
     bucket: str | None = None
