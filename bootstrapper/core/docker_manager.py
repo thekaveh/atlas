@@ -13,7 +13,7 @@ import subprocess
 
 from utils.system import service_replica_targets, compose_env, project_volume_names, report_surviving_volumes, resolved_minio_environment, run_compose_child
 import time
-from typing import Callable, List, Optional
+from typing import Callable, Iterable, List, Optional
 
 from core.process_runner import (
     one_shot_state, poll_one_shots, run_with_deadline, sleep_unless_stopped,
@@ -21,6 +21,7 @@ from core.process_runner import (
 )
 from pathlib import Path
 from core.config_parser import ConfigParser
+from core.project_containers import project_port_holders, remove_project_leftovers
 
 
 _COMPOSE_PROBE_TIMEOUT_SECONDS = 60.0
@@ -409,11 +410,33 @@ class DockerManager:
             remove_orphans: Whether to remove orphan containers
             
         Returns:
-            int: Return code from the command
+            int: Return code from the command, or non-zero when a container
+            of this project survives the stop
+
+        `down` only covers the services of the active profiles, so a profiled
+        service (Speaches under speaches-cpu/-gpu) that is running is left
+        behind and keeps its published port. Every container still carrying
+        this project's compose label is therefore stopped and removed after
+        `down`, and the stop fails if any of them survives.
         """
         args = ['down'] + ['--volumes'] * remove_volumes + ['--remove-orphans'] * remove_orphans
-        return self.execute_compose_command(args)
-    
+        down_rc = self.execute_compose_command(args)
+        leftover_rc = remove_project_leftovers(self._project_name(), self._on_command)
+        return down_rc or leftover_rc
+
+    def _project_name(self) -> str:
+        return self.project_name_override or self.config_parser.get_project_name()
+
+    def unattributed_port_holders(self, ports: Iterable[int]) -> dict[int, str]:
+        """Why each port cannot be attributed to this project's containers.
+
+        Returns ``{port: reason}`` for every requested host port that is not
+        published only by running containers of this project. An empty dict
+        means a stop of this project frees every one of them, so the caller
+        may stop. Anything else must abort before stopping.
+        """
+        return project_port_holders(self._project_name(), ports)
+
     def resolved_minio_environment(self) -> dict:
         return resolved_minio_environment(
             self._build_compose_command(['config', '--format', 'json']),
