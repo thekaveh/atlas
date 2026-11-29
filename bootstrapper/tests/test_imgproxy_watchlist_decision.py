@@ -31,15 +31,15 @@ def test_imgproxy_future_service_spec_covers_atlas_topology_and_integrations() -
         "`gen-ai-creative`",
         "Wizard",
         "topology",
-        "Silo",
+        "MinIO",
         "ComfyUI",
         "Blender MCP",
         "root dashboard",
         "asset browser",
         "`backend -> imgproxy`",
-        "`imgproxy -> silo`",
+        "`imgproxy -> minio`",
         "`IMGPROXY_S3_ALLOWED_BUCKETS`",
-        "read-only Silo credentials",
+        "read-only MinIO credentials",
     ]
 
     for term in expected_terms:

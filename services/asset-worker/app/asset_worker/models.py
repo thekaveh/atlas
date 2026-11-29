@@ -38,18 +38,18 @@ class PostprocessParams(BaseModel):
         return self.collider_decimation
 
 
-class SiloInput(BaseModel):
+class MinioInput(BaseModel):
     bucket: str = Field(min_length=1)
     key: str = Field(min_length=1)
 
 
 class RefPostprocessRequest(BaseModel):
-    input: SiloInput
+    input: MinioInput
     params: PostprocessParams = Field(default_factory=PostprocessParams)
 
 
 class ArtifactRef(BaseModel):
-    storage: Literal["local", "silo"]
+    storage: Literal["local", "minio"]
     key: str
     content_type: str = "model/gltf-binary"
     bucket: str | None = None
