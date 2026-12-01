@@ -1775,7 +1775,7 @@ class KongConfigGenerator:
     def generate_prometheus_service(self) -> Optional[Dict[str, Any]]:
         service = self._generate_simple_container_route(*self._SIMPLE_CONTAINER_ROUTES[0])
         if service is not None:
-            # --web.enable-lifecycle stays on for operators on the direct port;
+            # The lifecycle API is off (#1407). This route stays as a second guard:
             # through Kong any page could POST /-/quit cross-site.
             service['routes'].append(self._blocked_paths_route(
                 'prometheus-lifecycle-blocked', 'prometheus.localhost',

@@ -2055,6 +2055,9 @@ class MediaSpendResponse(BaseModel):
     project: Optional[str] = None
     currency: str = "USD"
     cap_usd: Optional[float] = None
+    # "consumer" when the binding cap counts all of the consumer's projects, or
+    # "project" for a "consumer:project" sub-cap. Null when no single cap applies.
+    cap_scope: Optional[str] = None
     committed_usd: float = 0.0
     reserved_usd: float = 0.0
     remaining_usd: Optional[float] = None

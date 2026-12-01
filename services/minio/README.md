@@ -44,6 +44,16 @@ The endpoint is stable across restarts for a given `BASE_PORT`, so you can hard-
 
 `MINIO_PROMETHEUS_AUTH_TYPE=public` lets Prometheus scrape MinIO on the internal network without credentials. Kong's `s3.minio.localhost` answers 403 on `/minio/v2/metrics`, `/minio/metrics/v3` and `/minio/prometheus/metrics`. The direct `MINIO_PORT` serves them without credentials, and MinIO's default API CORS reflects any origin. Any web page can read them there, so keep `MINIO_PORT` loopback-bound.
 
+**Open follow-up, not done (#1407).** The direct-port exposure above stays. Nothing here has changed `MINIO_PROMETHEUS_AUTH_TYPE`.
+
+The fix is to remove the `MINIO_PROMETHEUS_AUTH_TYPE: 'public'` override in `services/minio/compose.yml` and in the `runtime_sc` block of `services/minio/service.yml`. MinIO then uses its default `jwt` auth.
+
+Prometheus then needs a bearer token. Generate one with `mc admin prometheus generate <alias>` on the pinned image, and store it in a secret file.
+
+Then add an `authorization: {type: Bearer, credentials_file: ...}` block to the `minio` job in `services/prometheus/config/prometheus.yml`.
+
+Make that change only after a live scrape check passes. The `minio` target must report `up` with the token, and `/minio/v2/metrics/cluster` must return 200. That check has not been run, so the setting is unchanged. See `services/prometheus/README.md` §4.
+
 ## 3. Default credentials
 
 - **Root user:** `MINIO_ROOT_USER` (default `minioadmin`)

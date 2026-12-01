@@ -12,7 +12,6 @@ services:
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_DAYS:-7}d
       - --web.console.libraries=/usr/share/prometheus/console_libraries
       - --web.console.templates=/usr/share/prometheus/consoles
-      - --web.enable-lifecycle
     ports:
       - "${HOST_BIND_IP-127.0.0.1:}${PROMETHEUS_PORT}:9090"
     volumes:
