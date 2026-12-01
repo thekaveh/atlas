@@ -36,7 +36,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1825 attributes the GoTrue legacy tracker copy and its migration list (see refresh_notes_2026_11_27_gotrue_tracker).
     # Startup stop (incident 2026-11-28) attributes two additions (see refresh_notes_2026_11_28_startup_stop).
     # #1383 attributes the consumer-cap contract test module (see refresh_notes_2026_11_30_media_cap_scope).
-    "tracked_files": 1748,
+    # #1061 attributes the orchestration-backends research document (see refresh_notes_2026_11_30_issue_1061).
+    "tracked_files": 1749,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
