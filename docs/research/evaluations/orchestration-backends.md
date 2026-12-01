@@ -33,25 +33,25 @@ The ticket's `localhost:` grep matched URLs and notes, not source ids, so its co
 
 These are inputs for a future comparison. They are not a ranking. Cells not listed here are unverified and must not be read as absent or present.
 
-### 4.1 Docker Swarm (`docker stack deploy`)
+### 4.1. Docker Swarm (`docker stack deploy`)
 
 - Reads Compose file version 3.0 and later. A version 2.4 file fails with an unsupported-version error. The Compose Specification format is not what it reads. Source: Docker stack deploy reference, `docs.docker.com/reference/cli/docker/stack/deploy`, and Docker forum thread 134606.
 - Skips keys it does not recognise and prints `Ignoring unsupported options`. The documented example is `links`. This is the silent-drop risk that criterion 3 asks the spike to rule out. Source: same reference.
 - Does not build images. A build would run only on the node where the command runs. Source: same reference.
 - **Unverified:** whether `extra_hosts`, `devices` and `deploy.resources` are honoured. The search did not return a page that settles it. Settle it by deploying and reading the warnings.
 
-### 4.2 K3s
+### 4.2. K3s
 
 - High availability with embedded etcd needs three or more server nodes. Quorum is `(n/2)+1`. Source: SUSE-hosted K3s documentation, `documentation.suse.com/cloudnative/k3s/latest/en/datastore/ha-embedded.html`.
 - **Unverified:** the official procedure for replacing a permanently failed server and removing a dead etcd member. The search returned no official page for it.
 
-### 4.3 Amazon ECS
+### 4.3. Amazon ECS
 
 - GPU on EC2 capacity: a `resourceRequirements` entry of type `GPU` on the container, with `ECS_ENABLE_GPU_SUPPORT` set on the agent. Source: `docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-gpu-specifying`.
 - Fractional GPU scheduling does not work on Fargate. Source: same page.
 - **Unverified:** whether Fargate runs full (non-fractional) GPU tasks. The search did not settle it.
 
-### 4.4 Amazon EKS and ECS on Fargate
+### 4.4. Amazon EKS and ECS on Fargate
 
 Not researched in this pass. Every cell is unverified.
 
