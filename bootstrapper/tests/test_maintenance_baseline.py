@@ -40,7 +40,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1065 attributes the run-provenance research document (see refresh_notes_2026_11_30_issue_1065).
     # #1214 attributes the cloud-egress redaction research document (see refresh_notes_2026_11_30_issue_1214).
     # #1222 attributes the MCP Apps research document (see refresh_notes_2026_11_30_issue_1222).
-    "tracked_files": 1752,
+    # #1223 attributes the A2A handoff research document (see refresh_notes_2026_11_30_issue_1223).
+    "tracked_files": 1753,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
