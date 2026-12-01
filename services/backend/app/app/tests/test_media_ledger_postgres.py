@@ -78,12 +78,12 @@ def _store(conn):
     return store
 
 
-def _record(op_id="op-1", cost=0.05, consumer="acme"):
+def _record(op_id="op-1", cost=0.05, consumer="acme", project="default"):
     now = _utcnow()
     return LedgerRecord(
         operation_id=op_id,
         consumer=consumer,
-        project="default",
+        project=project,
         provider="fal",
         model="fal-ai/trellis",
         modality="image_to_3d",
@@ -119,7 +119,7 @@ _TYPED_LOCK = "SELECT pg_catalog.pg_advisory_xact_lock($1::bigint)"
 def test_reserve_within_cap_admits_under_cap():
     conn = FakeConn(fetchrow_result={"reserved": 0, "committed": 0})  # no prior spend
     with _acquire_patch(conn):
-        admitted = _run(_store(conn).reserve_within_cap(_record(cost=0.05), cap=10.0))
+        admitted = _run(_store(conn).reserve_within_cap(_record(cost=0.05), caps=[(None, 10.0)]))
 
     assert admitted is True
     # Advisory lock taken + the row inserted inside the transaction.
@@ -131,12 +131,26 @@ def test_reserve_within_cap_denies_over_cap_without_insert():
     # Prior committed spend of 9.99 leaves < 0.05 under a 10.0 cap.
     conn = FakeConn(fetchrow_result={"reserved": 0, "committed": 9.99})
     with _acquire_patch(conn):
-        admitted = _run(_store(conn).reserve_within_cap(_record(cost=0.05), cap=10.0))
+        admitted = _run(_store(conn).reserve_within_cap(_record(cost=0.05), caps=[(None, 10.0)]))
 
     assert admitted is False
     # Locked + checked totals, but did NOT insert an over-budget row.
     assert _TYPED_LOCK in conn.executed_sql()
     assert conn.inserted() == []
+
+
+def test_reservations_in_different_projects_share_one_consumer_lock():
+    # A consumer-wide cap spans every project, so both reservations must take the
+    # same advisory lock or two projects could both pass the same check.
+    conn = FakeConn(fetchrow_result={"reserved": 0, "committed": 0})
+    store = _store(conn)
+    with _acquire_patch(conn):
+        _run(store.reserve_within_cap(_record("op-1", project="p1"), caps=[(None, 10.0)]))
+        _run(store.reserve_within_cap(_record("op-2", project="p2"), caps=[(None, 10.0)]))
+
+    lock_keys = [args for _, sql, args in conn.calls if sql == _TYPED_LOCK]
+    assert len(lock_keys) == 2
+    assert lock_keys[0] == lock_keys[1]
 
 
 def test_totals_splits_reserved_and_committed_in_one_aggregate():

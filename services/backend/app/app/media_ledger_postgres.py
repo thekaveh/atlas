@@ -3,9 +3,10 @@
 Implements the same interface as `media_ledger.InMemoryLedgerStore` against
 `public.media_spend_ledger` (schema: `services/supabase/db/scripts/17-backend-media-ledger.sql`).
 `reserve_within_cap` is the cross-worker-safe reservation: it runs the
-totals-check + insert inside one transaction guarded by a per-scope advisory
+totals-check + insert inside one transaction guarded by a per-consumer advisory
 lock, so two simultaneous submissions at the remaining-budget boundary cannot
-both pass.
+both pass. The lock is per consumer, not per project, because a consumer-wide
+cap spans every project of that consumer.
 
 asyncpg is imported lazily (via `db_connection`) so this module is only loaded
 when `MEDIA_BUDGET_STORE=postgres` is selected. That store also holds ambiguous
@@ -104,9 +105,10 @@ def _as_float(value: Any) -> Optional[float]:
     return None if value is None else float(value)
 
 
-def _scope_lock_key(consumer: str, project: str) -> int:
-    # Stable 32-bit advisory-lock key from the consumer/project scope.
-    digest = zlib.crc32(f"{consumer}:{project}".encode("utf-8"))
+def _scope_lock_key(consumer: str) -> int:
+    # Stable 32-bit advisory-lock key from the consumer. Every reservation for a
+    # consumer takes it, so the consumer-wide total is checked without a race.
+    digest = zlib.crc32(f"media-ledger:{consumer}".encode("utf-8"))
     return int(digest)
 
 
@@ -240,20 +242,25 @@ class PostgresLedgerStore:
             )
             return _row_to_record(row) if row else None
 
-    async def totals(self, consumer: str, project: str) -> Tuple[float, float]:
+    async def totals(
+        self, consumer: str, project: Optional[str] = None
+    ) -> Tuple[float, float]:
         async with self._acquire() as conn:
             return await self._totals(conn, consumer, project)
 
-    async def _totals(self, conn, consumer: str, project: str) -> Tuple[float, float]:
+    async def _totals(
+        self, conn, consumer: str, project: Optional[str] = None
+    ) -> Tuple[float, float]:
         # Summed in the database: fetching every row of the scope (denials
         # included) grew with its whole history, under the advisory lock.
+        # project None sums every project of the consumer.
         row = await conn.fetchrow(
             "SELECT "
             "COALESCE(SUM(COALESCE(final_cost_usd, estimated_cost_usd, 0)) "
             "FILTER (WHERE status = ANY($3::text[])), 0) AS reserved, "
             "COALESCE(SUM(COALESCE(final_cost_usd, estimated_cost_usd, 0)) "
             "FILTER (WHERE status = $4), 0) AS committed "
-            f"FROM {_TABLE} WHERE consumer = $1 AND project = $2",
+            f"FROM {_TABLE} WHERE consumer = $1 AND ($2::text IS NULL OR project = $2)",
             consumer,
             project,
             sorted(_RESERVED_STATES),
@@ -264,23 +271,28 @@ class PostgresLedgerStore:
         return float(row["reserved"] or 0), float(row["committed"] or 0)
 
     async def reserve_within_cap(
-        self, record: LedgerRecord, cap: Optional[float]
+        self, record: LedgerRecord, caps: List[Tuple[Optional[str], float]]
     ) -> bool:
-        """Atomic totals-check + insert under a per-scope advisory lock."""
+        """Atomic totals-check + insert under a per-consumer advisory lock.
+
+        `caps` is (scope project, cap) pairs as the engine builds them; a scope
+        project of None is the consumer-wide total.
+        """
         async with self._acquire() as conn:
             async with conn.transaction():
                 await conn.execute(
                     # Typed and qualified: a planted public.pg_advisory_xact_lock(text)
                     # would otherwise win the untyped parameter.
                     "SELECT pg_catalog.pg_advisory_xact_lock($1::bigint)",
-                    _scope_lock_key(record.consumer, record.project),
+                    _scope_lock_key(record.consumer),
                 )
-                if cap is not None and record.estimated_cost_usd is not None:
-                    reserved, committed = await self._totals(
-                        conn, record.consumer, record.project
-                    )
-                    if reserved + committed + record.estimated_cost_usd > cap + 1e-9:
-                        return False
+                if caps and record.estimated_cost_usd is not None:
+                    for scope_project, cap in caps:
+                        reserved, committed = await self._totals(
+                            conn, record.consumer, scope_project
+                        )
+                        if reserved + committed + record.estimated_cost_usd > cap + 1e-9:
+                            return False
                 await conn.execute(self._insert_sql(), *_record_to_params(record))
                 return True
 

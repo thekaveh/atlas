@@ -316,8 +316,9 @@ def test_reserve_at_exact_cap_allowed():
     asyncio.run(run())
 
 
-def test_project_cap_overrides_consumer_cap():
-    # MEDIA_BUDGET_CONSUMER_CAPS: a "consumer:project" key wins over "consumer".
+def test_project_sub_cap_is_checked_alongside_consumer_cap():
+    # MEDIA_BUDGET_CONSUMER_CAPS: a "consumer:project" key is a sub-cap on that
+    # project. The "consumer" key still bounds the consumer's total.
     engine = _engine(consumer_caps={"acme": 5.0, "acme:demo": 1.0})
 
     async def run():
@@ -591,9 +592,11 @@ def test_spend_all_projects_reports_no_single_cap():
     assert aggregate["cap_usd"] is None
     assert aggregate["remaining_usd"] is None
     assert round(aggregate["reserved_usd"], 6) == 0.12  # both projects summed
-    # A concrete scope still reports its cap/remaining.
+    # The default cap is consumer-wide, so a concrete project reports it against
+    # every project's spend, the same total reserve() enforces.
     assert scoped["cap_usd"] == 10.0
-    assert round(scoped["remaining_usd"], 6) == 9.95
+    assert scoped["cap_scope"] == "consumer"
+    assert round(scoped["remaining_usd"], 6) == 9.88
 
 
 def test_public_record_carries_no_secret_fields():
@@ -812,15 +815,16 @@ def test_a_free_request_is_admitted_after_spend_passes_the_cap():
         with pytest.raises(BudgetExceeded):
             await _reserve(engine, "paid-1", 0.01)
 
-        async def store_reserve(record, cap):
-            seen_caps.append(cap)
+        async def store_reserve(record, caps):
+            seen_caps.append(caps)
             return True
 
         engine.store.reserve_within_cap = store_reserve
         await _reserve(engine, "free-2", 0.0, provider="comfyui", model="sdxl", modality="text_to_image")
 
     asyncio.run(run())
-    assert seen_caps == [None]
+    # A free request is checked against no cap at all.
+    assert seen_caps == [[]]
 
 
 _MEDIA_LEDGER_SQL = (

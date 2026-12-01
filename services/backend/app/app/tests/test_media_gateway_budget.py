@@ -148,6 +148,71 @@ def test_budget_disabled_preserves_gateway(monkeypatch):
     assert spend.json()["records"] == []
 
 
+class _NumberedFalClient(_CapturingFalClient):
+    """Gives each submit its own provider operation id, so one test can submit twice."""
+
+    submits = 0
+
+    async def submit_media_operation(self, **kwargs):
+        _NumberedFalClient.submits += 1
+        result = await super().submit_media_operation(**kwargs)
+        operation_id = f"fal-3d-{_NumberedFalClient.submits}"
+        return {
+            **result,
+            "operation_id": operation_id,
+            "provenance": {"provider_request_id": operation_id},
+        }
+
+
+def _user_headers(monkeypatch, subject):
+    secret = "atlas-test-supabase-jwt-secret-32-bytes"
+    token = jwt.encode(
+        {"sub": subject, "role": "authenticated", "aud": "authenticated",
+         "exp": int(time.time()) + 60},
+        secret,
+        algorithm="HS256",
+    )
+    monkeypatch.setenv("BACKEND_IDENTITY_AUTH", "required")
+    monkeypatch.setenv("SUPABASE_JWT_SECRET", secret)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_user_cannot_exceed_the_consumer_cap_by_switching_projects(monkeypatch):
+    # A user is bound to their JWT subject as consumer, but may name any project.
+    # The default $0.10 cap counts the user's spend across all projects, so a
+    # new project name does not buy a fresh allowance.
+    main = _fresh_main(monkeypatch, budget_enabled=True, default_cap=0.10)
+    monkeypatch.setattr(main, "FalClient", _NumberedFalClient, raising=False)
+    from fastapi.testclient import TestClient
+
+    headers = _user_headers(monkeypatch, str(uuid4()))
+    client = TestClient(main.app)
+
+    def submit(project):
+        return client.post(
+            "/media/generate",
+            json={
+                "modality": "image_to_3d",
+                "provider": "fal",
+                "model": "trellis",
+                "input": {"image": "https://cdn.example/sprite.png"},
+                "project": project,
+            },
+            headers=headers,
+        )
+
+    assert submit("p1").status_code == 202
+    assert submit("p1").status_code == 202  # $0.10 of $0.10: exactly at the cap
+    denied = submit("p2")
+    assert denied.status_code == 402
+    assert "budget exceeded" in denied.json()["detail"]
+
+    spend = client.get("/media/spend", params={"project": "p2"}, headers=headers).json()
+    assert spend["cap_usd"] == 0.10
+    assert spend["cap_scope"] == "consumer"
+    assert spend["remaining_usd"] == 0.0
+
+
 def test_model_invalid_image_request_precedes_budget_denial(monkeypatch):
     main = _fresh_main(monkeypatch, budget_enabled=True, default_cap="10")
     from fastapi.testclient import TestClient

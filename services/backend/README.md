@@ -303,6 +303,8 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 
 - When enabled, each generation reserves its estimated cost before the provider call. It records one row per operation in `public.media_spend_ledger` (default `postgres` store) and stops over-budget requests before any provider call.
 - Attribution and the estimate never change. Attachment and settlement update the operation id, status, final cost, artifact references and reason.
+- A cap on a consumer counts that consumer's spend across all of its projects. This applies to a `consumer` key in `MEDIA_BUDGET_CONSUMER_CAPS`, and to `MEDIA_BUDGET_DEFAULT_USD` when no such key exists. A user caller is bound to their own consumer but may name any project, so a new project name does not reset the cap. Consumers that had one budget per project now share one.
+- A `consumer:project` key is a sub-cap on that project. Admission checks it in addition to the consumer total, so it cannot lift the consumer past its own cap.
 - A refused request also adds a `denied` row. `MEDIA_BUDGET_RETENTION_DAYS` prunes denied rows with the other terminal history.
 - A request estimated at $0 (local ComfyUI) is never refused by the cap, even when settled spend already exceeds it.
 - `MEDIA_BUDGET_RETENTION_DAYS` is blank by default, which keeps ledger history indefinitely. When set, an hourly sweep removes terminal history after that window.
@@ -312,7 +314,7 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 - Use the operator `/reconcile` route above with `outcome=commit|release`, including for ledger-only legacy rows. Release only when no provider obligation remains.
 - An explicit disposition persists `committed` or `released`; retention can remove it after the window. Pruned history no longer contributes to spend totals.
 - A missing ledger row for a surviving budget-tracked operation returns `503` and leaves reconciliation pending. Retrying alone cannot recreate deleted financial history.
-- `GET /media/spend` returns a consumer's committed and reserved totals.
+- `GET /media/spend` returns a consumer's committed and reserved totals. With `project`, it also reports the binding cap (`cap_usd`, with `cap_scope` of `consumer` or `project`) and `remaining_usd`, using the same totals admission checks. Without `project`, cap and remaining are null.
 - A provider in `MEDIA_DISABLED_PROVIDERS` gets `403` on `/media/generate`, `/comfyui/generate` and `/comfyui/workflow`, with or without budgets. The read-only `/comfyui/*` routes are not refused.
 - With or without enforcement, an ambiguous FAL submission creates a recovery row in `MEDIA_BUDGET_STORE`. Keep the default `postgres` store so recovery survives restarts; `memory` is ephemeral.
 
