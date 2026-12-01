@@ -577,8 +577,8 @@ def test_scoped_read_isolates_consumers():
 
 
 def test_spend_all_projects_reports_no_single_cap():
-    # Budgets are enforced per (consumer, project). An all-projects aggregate
-    # read must NOT report a single-project cap as the remaining budget.
+    # A consumer cap counts all of its projects; a project sub-cap is optional.
+    # An all-projects aggregate read must NOT report a single cap as the remaining budget.
     engine = _engine(default_cap_usd=10.0)
 
     async def run():
