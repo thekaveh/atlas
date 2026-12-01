@@ -38,7 +38,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1383 attributes the consumer-cap contract test module (see refresh_notes_2026_11_30_media_cap_scope).
     # #1061 attributes the orchestration-backends research document (see refresh_notes_2026_11_30_issue_1061).
     # #1065 attributes the run-provenance research document (see refresh_notes_2026_11_30_issue_1065).
-    "tracked_files": 1750,
+    # #1214 attributes the cloud-egress redaction research document (see refresh_notes_2026_11_30_issue_1214).
+    "tracked_files": 1751,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
