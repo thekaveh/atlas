@@ -3,7 +3,9 @@
 
 Validates row files (docs/research/rows/<service>.md) and candidate files
 (docs/research/candidates/<slug>.md) against the schemas defined in
-docs/research/README.md.
+docs/research/README.md. Evaluation documents
+(docs/research/evaluations/<slug>.md) follow the shorter rule set in
+_validate_evaluation.
 
 Usage:
   python scripts/validate_research_schema.py <file>
@@ -281,12 +283,45 @@ def _validate_candidate(path: Path, text: str) -> list[str]:
     return errors
 
 
+# Evaluation documents (docs/research/evaluations/) are not one-pagers. They need
+# one level-one title, a Status line near the top, a Question section, a
+# Recommendation section, and no template placeholders.
+_EVAL_STATUS_RE = re.compile(r"^Status: \S")
+_EVAL_QUESTION_RE = re.compile(r"^## (?:\d+(?:\.\d+)*\.\s+)?Question\b", re.MULTILINE)
+_EVAL_RECOMMENDATION_RE = re.compile(
+    r"^## (?:\d+(?:\.\d+)*\.\s+)?Recommendation\s*$", re.MULTILINE
+)
+_EVAL_PLACEHOLDER_RE = re.compile(r"\b(?:TBD|TODO|XXX)\b")
+
+
+def _validate_evaluation(path: Path, text: str) -> list[str]:
+    errors: list[str] = []
+    lines = text.splitlines()
+    if not lines or not lines[0].startswith("# "):
+        errors.append(f"{path}: evaluation must open with a level-one title (`# ...`)")
+    if not any(_EVAL_STATUS_RE.match(line) for line in lines[:10]):
+        errors.append(f"{path}: evaluation needs a `Status:` line in its first ten lines")
+    if not _EVAL_QUESTION_RE.search(text):
+        errors.append(f"{path}: evaluation needs a `## Question` section")
+    if not _EVAL_RECOMMENDATION_RE.search(text):
+        errors.append(f"{path}: evaluation needs a `## Recommendation` section")
+    for number, line in enumerate(lines, 1):
+        match = _EVAL_PLACEHOLDER_RE.search(line)
+        if match:
+            errors.append(
+                f"{path}:{number}: evaluation contains the placeholder `{match.group(0)}`"
+            )
+    return errors
+
+
 def _validate_one(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     if path.parent.name == "rows":
         return _validate_row(path, text)
     if path.parent.name == "candidates":
         return _validate_candidate(path, text)
+    if path.parent.name == "evaluations":
+        return _validate_evaluation(path, text)
     parsed = _parse_frontmatter(text)
     if parsed and "slug" in parsed[0]:
         return _validate_candidate(path, text)
@@ -296,14 +331,16 @@ def _validate_one(path: Path) -> list[str]:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     grp = ap.add_mutually_exclusive_group(required=True)
-    grp.add_argument("file", nargs="?", type=Path, help="One row or candidate file.")
-    grp.add_argument("--all", action="store_true", help="Validate every row + candidate file.")
+    grp.add_argument("file", nargs="?", type=Path, help="One row, candidate or evaluation file.")
+    grp.add_argument(
+        "--all", action="store_true", help="Validate every row, candidate and evaluation file."
+    )
     ap.add_argument("--research-root", type=Path, default=REPO_ROOT / "docs" / "research")
     args = ap.parse_args(argv)
 
     targets: list[Path] = []
     if args.all:
-        for sub in ("rows", "candidates"):
+        for sub in ("rows", "candidates", "evaluations"):
             d = args.research_root / sub
             if d.is_dir():
                 targets.extend(sorted(p for p in d.glob("*.md") if p.name not in ("README.md", ".gitkeep")))
@@ -311,7 +348,7 @@ def main(argv: list[str]) -> int:
             # Empty-glob guard: a missing/renamed research root must fail
             # loudly, not exit 0 having validated nothing.
             print(
-                f"error: --all found no row/candidate files under {args.research_root}",
+                f"error: --all found no row, candidate or evaluation files under {args.research_root}",
                 file=sys.stderr,
             )
             return 2

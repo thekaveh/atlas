@@ -154,6 +154,64 @@ def test_all_mode_walks_research_tree(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+# --- evaluation documents (docs/research/evaluations/) ----------------------
+
+_EVALUATION_OK = """# Example evaluation
+
+Status: desk research only.
+
+## 1. Question
+
+What is asked.
+
+## 2. Recommendation
+
+Do nothing yet.
+"""
+
+
+def _evaluation_tree(tmp_path: Path, text: str) -> subprocess.CompletedProcess[str]:
+    research = tmp_path / "docs" / "research"
+    for sub in ("rows", "candidates", "evaluations"):
+        (research / sub).mkdir(parents=True)
+    (research / "evaluations" / "example.md").write_text(text)
+    return _run("--all", "--research-root", str(research))
+
+
+def test_all_mode_validates_evaluation_documents(tmp_path):
+    r = _evaluation_tree(tmp_path, _EVALUATION_OK)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        (_EVALUATION_OK.replace("# Example evaluation\n", "Example evaluation\n"), "level-one title"),
+        (_EVALUATION_OK.replace("Status: desk research only.\n", ""), "`Status:` line"),
+        (_EVALUATION_OK.replace("## 1. Question", "## 1. Scope"), "`## Question` section"),
+        (_EVALUATION_OK.replace("## 2. Recommendation", "## 2. Next steps"), "`## Recommendation` section"),
+        (_EVALUATION_OK.replace("What is asked.", "TBD"), "placeholder `TBD`"),
+    ],
+)
+def test_rejects_an_evaluation_missing_a_required_part(tmp_path, text, message):
+    r = _evaluation_tree(tmp_path, text)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert message in r.stdout, r.stdout
+
+
+def test_evaluation_status_must_sit_in_the_first_ten_lines(tmp_path):
+    late = _EVALUATION_OK.replace("Status: desk research only.\n", "") + "\n" * 12 + "Status: too late.\n"
+    r = _evaluation_tree(tmp_path, late)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "`Status:` line" in r.stdout, r.stdout
+
+
+def test_every_committed_research_document_validates():
+    """--all over the repository's real docs/research tree, evaluations included."""
+    r = _run("--all")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 # --- #1190: candidate lifecycle -------------------------------------------
 
 PIPELINES_RECORD = REPO_ROOT / "docs" / "research" / "candidates" / "open-webui-pipelines.md"
