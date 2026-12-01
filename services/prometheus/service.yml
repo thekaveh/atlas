@@ -21,7 +21,7 @@ capabilities:
   - name: "Authenticated Prometheus and exporter access"
     status: not-supported
     verification: tested
-    note: "The direct PROMETHEUS_PORT, NODE_EXPORTER_PORT, and CADVISOR_PORT publishes have no authentication. The CORS-only Kong prometheus.localhost route has no authentication. --web.enable-lifecycle is enabled. Kong answers 403 to /-/quit and /-/reload, but the direct port accepts them, so any web page can POST /-/quit and stop Prometheus. The default HOST_BIND_IP=127.0.0.1: keeps direct ports loopback-bound. Before wider exposure, firewall or remove the direct ports, and add an authentication proxy or remove the Prometheus Kong route."
+    note: "The direct PROMETHEUS_PORT, NODE_EXPORTER_PORT, and CADVISOR_PORT publishes have no authentication. The CORS-only Kong prometheus.localhost route has no authentication. The Prometheus lifecycle API is off: --web.enable-lifecycle is removed, so the direct port no longer serves /-/quit or /-/reload. Kong answers 403 to /-/quit and /-/reload. The default HOST_BIND_IP=127.0.0.1: keeps direct ports loopback-bound. Before wider exposure, firewall or remove the direct ports, and add an authentication proxy or remove the Prometheus Kong route."
 
 containers:
   - prometheus

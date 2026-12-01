@@ -3552,7 +3552,6 @@ services:
     - --storage.tsdb.retention.time=7d
     - --web.console.libraries=/usr/share/prometheus/console_libraries
     - --web.console.templates=/usr/share/prometheus/consoles
-    - --web.enable-lifecycle
     container_name: atlas-prometheus
     deploy:
       replicas: 0

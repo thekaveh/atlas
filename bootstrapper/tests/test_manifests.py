@@ -1743,7 +1743,7 @@ def test_prometheus_access_contract_matches_compose_and_kong_surfaces():
         "prometheus_ports": ["${HOST_BIND_IP-127.0.0.1:}${PROMETHEUS_PORT}:9090"],
         "node_exporter_ports": ["${HOST_BIND_IP-127.0.0.1:}${NODE_EXPORTER_PORT}:9100"],
         "cadvisor_ports": ["${HOST_BIND_IP-127.0.0.1:}${CADVISOR_PORT}:8080"],
-        "lifecycle_enabled": True,
+        "lifecycle_enabled": False,
         "host_bind_ip": "127.0.0.1:",
         "route_hosts": ["prometheus.localhost"],
         "plugins": {"cors"},
@@ -1753,13 +1753,27 @@ def test_prometheus_access_contract_matches_compose_and_kong_surfaces():
     _assert_text_contract(capability.note, contains=(
         "direct PROMETHEUS_PORT, NODE_EXPORTER_PORT, and CADVISOR_PORT publishes have no authentication",
         "CORS-only Kong prometheus.localhost route has no authentication",
-        "--web.enable-lifecycle is enabled",
+        "--web.enable-lifecycle is removed",
         "Kong answers 403 to /-/quit and /-/reload",
         "default HOST_BIND_IP=127.0.0.1: keeps direct ports loopback-bound",
         "HOST_BIND_IP=127.0.0.1:",
         "firewall or remove the direct ports",
         "authentication proxy or remove the Prometheus Kong route",
     ))
+
+
+def test_prometheus_lifecycle_flag_stays_off_in_compose():
+    """#1407: re-adding --web.enable-lifecycle exposes /-/quit and /-/reload on the direct port."""
+    from pathlib import Path
+
+    import yaml
+
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    compose = yaml.safe_load(
+        (repo_root / "services/prometheus/compose.yml").read_text(encoding="utf-8")
+    )
+    command = compose["services"]["prometheus"]["command"]
+    assert not [arg for arg in command if str(arg).startswith("--web.enable-lifecycle")]
 
 
 def test_spark_web_access_contract_matches_compose_and_kong_surfaces():
