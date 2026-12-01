@@ -12,6 +12,7 @@ design spec are no longer in the tree. Read them from git history, for example
 |---|---|
 | `rows/<service>.md` | One per service researched in the Phase B run (§6): 21 services. Services added later have no row. Records the missing-pair integrations, candidate new services and feature gaps that run found on its `generated:` date. Rows are not kept current and can contradict the stack. Each service README's Dependencies & Integrations "Future" subsections hold the maintained list. **One file = one author = one subagent run.** |
 | `candidates/<slug>.md` | One per candidate new service (e.g. `crawl4ai.md`, `langfuse.md`). Multiple rows may reference the same candidate. |
+| `evaluations/<slug>.md` | Desk evaluations of a proposed capability or platform decision, one per evaluation issue (e.g. `orchestration-backends.md`). Not a row or a candidate: `scripts/validate_research_schema.py --all` does not read this folder. Not merged into the integration matrix. |
 | `integration-matrix.md` | Generated index that aggregates all rows by service, by category, plus a global candidates table. **Do not edit by hand.** Re-generate with `PYTHONPATH=bootstrapper uv run --project bootstrapper python -m bootstrapper.docs.merge_research`. |
 
 ## 2. Row file schema
