@@ -24,12 +24,24 @@ Triage uses these to score reachability under the posture and tier rules in
 §3 and §4. Responses and fixes are best-effort; there is no committed
 acknowledgement or fix timeline.
 
+If the advisory form is unavailable to you, open a public issue at
+https://github.com/thekaveh/atlas/issues that asks for a private security
+contact. Use this route only when GitHub will not let you file an advisory,
+for example when the Security tab is missing.
+
+This is the only public issue the policy allows. Leave out the finding, the
+revision, the exposure boundary and any reproduction. The maintainer may answer
+in that issue with a private route, on the same best-effort basis as above.
+
 ## 2. Supported Revisions
 
-Security fixes target the current tips of `develop` and `main`. A fix lands
-on `develop` by pull request and reaches `main` through the Gitflow
-promotion; `main` is the rolling tip described in
-[Releasing & version tags](docs/operations/releasing.md).
+Security fixes target the current tip of `main`, the rolling tip described in
+[Releasing & version tags](docs/operations/releasing.md). A fix lands on
+`develop` by pull request and reaches `main` through the Gitflow promotion.
+
+**DRAFT, owner to confirm:** the current tip of `develop` is also a fix
+target. The release doc describes `develop` only as where changes land before
+promotion to `main`.
 
 Release tags (`vMAJOR.MINOR.PATCH`, cut on `main`) are pinnable checkpoints,
 not supported release lines. A pushed tag is immutable, and only a new tag
@@ -37,6 +49,11 @@ corrects a released checkpoint. Historical tags, including `v0.1.0`, and older
 commits are not supported and receive no backported fixes. To pick up a fix, a
 consumer moves its pin to a later tag that contains it. If no such tag exists
 yet, it pins a `main` commit that does.
+
+**DRAFT, owner to confirm:** the release doc names `v0.1.0` as the only release
+tag and defines no patch line for it. The no-backport rule above follows from
+the immutable-tag rule, but no document states it. No support window is stated,
+because the release doc defines none.
 
 ## 3. Project Posture
 
