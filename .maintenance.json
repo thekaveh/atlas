@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1752,
+      "tracked_files": 1753,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -40,6 +40,7 @@
 "refresh_notes_2026_11_30_issue_1065": "Issue #1065 run-provenance desk evaluation from base b1e7f8dc (develop): tracked_files 1749 -> 1750 attributes exactly one addition: docs/research/evaluations/run-provenance.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1214": "Issue #1214 cloud-egress redaction desk evaluation from base d57f2318 (develop): tracked_files 1750 -> 1751 attributes exactly one addition: docs/research/evaluations/cloud-egress-redaction.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1222": "Issue #1222 MCP Apps desk evaluation from base 161b1333 (develop): tracked_files 1751 -> 1752 attributes exactly one addition: docs/research/evaluations/mcp-apps-result-view.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_11_30_issue_1223": "Issue #1223 A2A handoff desk evaluation from base 6d33d182 (develop): tracked_files 1752 -> 1753 attributes exactly one addition: docs/research/evaluations/a2a-handoff.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_25_issue_2111_license": "Issue #2111 from base 29b6f8f8 (develop): tracked_files 1706 -> 1707 attributes exactly one addition: services/speaches/models.yaml (the speech weight catalogue the license gate reads; Kokoro and Faster-Whisper pinned to commits). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged; no unrelated file is excluded, removed or compressed to offset growth.",
 "refresh_notes_2026_11_25_issue_2111": "Issue #2111 from base aed330ac (develop): tracked_files 1704 -> 1706 attributes exactly two additions: services/speaches/pin-cache.sh (stages the Speaches preload models at their pinned Hugging Face commits, verifying each sha256) and bootstrapper/tests/test_speaches_pin_cache.py (keeps the compose and script pins in step). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged; no unrelated file is excluded, removed or compressed to offset growth.",
     "refresh_notes_2026_11_26_issue_2148_speech_gate": "Issue #2148 speech gate from base e3e783e7 (develop): tracked_files 1712 -> 1734 attributes exactly twenty-two additions: services/speech-gate (service manifest, compose fragment, Dockerfile, requirements, the pinned Silero VAD model, the service code, its README and architecture diagrams) and its test-label data.",
