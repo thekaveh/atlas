@@ -19,7 +19,7 @@ This deliberately trades friendly Docker names and labels for isolation: contain
 | Surface | URL | Auth |
 |---|---|---|
 | Prometheus UI + API (direct) | `http://localhost:${PROMETHEUS_PORT}` | None |
-| Prometheus UI + API (Kong) | `http://prometheus.localhost:${KONG_HTTP_PORT}` | None. `/-/quit` and `/-/reload` return 403 here; the direct port still accepts them (see §5). |
+| Prometheus UI + API (Kong) | `http://prometheus.localhost:${KONG_HTTP_PORT}` | None. `/-/quit` and `/-/reload` return 403 here. The lifecycle API is off on the direct port too (see §5). |
 | Direct (internal) | `http://prometheus:9090` | None — backend-network only |
 | node-exporter (direct) | `http://localhost:${NODE_EXPORTER_PORT}/metrics` | None |
 | cAdvisor (direct) | `http://localhost:${CADVISOR_PORT}` | None |
@@ -72,6 +72,16 @@ Ollama is **deliberately not scraped** — LiteLLM is its gateway and emits per-
 
 **Not scraped:** JupyterHub and Hermes. The JupyterHub image (`quay.io/jupyter/datascience-notebook`) runs a single-user server with no `/metrics` endpoint. The `nousresearch/hermes-agent` image has no `/metrics` endpoint either.
 
+**Lifecycle API (#1407).** `--web.enable-lifecycle` is removed, so `/-/reload` and `/-/quit` are not enabled on any port. Nothing in this repo calls them. To reload `config/prometheus.yml`, send SIGHUP with `docker kill -s HUP atlas-prometheus`, or restart the container.
+
+**Open follow-up, not done (MinIO).** The `minio` job scrapes `/minio/v2/metrics/cluster` without a token, because MinIO sets `MINIO_PROMETHEUS_AUTH_TYPE: 'public'`. Any web page can read those metrics on the direct `MINIO_PORT`. This is not fixed.
+
+The change needed: remove the `public` override in `services/minio/compose.yml` and `services/minio/service.yml`, so MinIO uses its default `jwt` auth.
+
+Then generate a bearer token with `mc admin prometheus generate <alias>` on the pinned image, and store it in a secret file. Add an `authorization: {type: Bearer, credentials_file: ...}` block to the `minio` job in `config/prometheus.yml`.
+
+Make that change only after a live scrape check passes. The `minio` target must report `up` with the token, and `/minio/v2/metrics/cluster` must return 200. That check has not been run. See `services/minio/README.md` §2.2.
+
 ## 5. Capabilities & limitations
 
 <a id="7-capabilities-limitations"></a>
@@ -84,7 +94,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Stack metrics scraping and local TSDB | supported | tested | Atlas ships a static fifteen-target scrape inventory, exporter lifecycle wiring, and configurable local Prometheus retention. |
 | Host and container resource metrics | partial | tested | node-exporter and hardened cAdvisor provide resource series, but cAdvisor omits Docker labels and host collectors are best-effort under Docker Desktop. |
 | Alert routing and long-term metrics storage | not-supported | documented | Atlas configures neither Alertmanager nor remote-write storage, and the shipped recording-rule file remains an empty placeholder. |
-| Authenticated Prometheus and exporter access | not-supported | tested | The direct PROMETHEUS_PORT, NODE_EXPORTER_PORT, and CADVISOR_PORT publishes have no authentication. The CORS-only Kong prometheus.localhost route has no authentication. --web.enable-lifecycle is enabled. Kong answers 403 to /-/quit and /-/reload, but the direct port accepts them, so any web page can POST /-/quit and stop Prometheus. The default HOST_BIND_IP=127.0.0.1: keeps direct ports loopback-bound. Before wider exposure, firewall or remove the direct ports, and add an authentication proxy or remove the Prometheus Kong route. |
+| Authenticated Prometheus and exporter access | not-supported | tested | The direct PROMETHEUS_PORT, NODE_EXPORTER_PORT, and CADVISOR_PORT publishes have no authentication. The CORS-only Kong prometheus.localhost route has no authentication. The Prometheus lifecycle API is off: --web.enable-lifecycle is removed, so the direct port no longer serves /-/quit or /-/reload. Kong answers 403 to /-/quit and /-/reload. The default HOST_BIND_IP=127.0.0.1: keeps direct ports loopback-bound. Before wider exposure, firewall or remove the direct ports, and add an authentication proxy or remove the Prometheus Kong route. |
 
 ## 6. Troubleshooting
 

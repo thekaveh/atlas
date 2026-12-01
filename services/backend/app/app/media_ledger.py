@@ -351,11 +351,16 @@ class InMemoryLedgerStore:
                 return record
             return current
 
-    async def totals(self, consumer: str, project: str) -> Tuple[float, float]:
+    async def totals(
+        self, consumer: str, project: Optional[str] = None
+    ) -> Tuple[float, float]:
+        """Reserved and committed spend for a consumer; project None sums all its projects."""
         reserved = 0.0
         committed = 0.0
         for rec in self._records.values():
-            if rec.consumer != consumer or rec.project != project:
+            if rec.consumer != consumer:
+                continue
+            if project is not None and rec.project != project:
                 continue
             if rec.status in _RESERVED_STATES:
                 reserved += rec.effective_cost()
@@ -420,12 +425,33 @@ class BudgetEngine:
     def provider_enabled(self, provider: str) -> bool:
         return (provider or "").strip().lower() not in self.config.disabled_providers
 
-    def _cap_for(self, consumer: str, project: str) -> Optional[float]:
-        caps = self.config.consumer_caps
-        for key in (f"{consumer}:{project}", consumer):
-            if key in caps:
-                return caps[key]
-        return self.config.default_cap_usd
+    def _caps_for(
+        self, consumer: str, project: str
+    ) -> List[Tuple[Optional[str], float]]:
+        """Every cap that applies to one (consumer, project) request.
+
+        Each entry is (scope project, cap). A scope project of None is the
+        consumer-wide total, which sums spend across all of the consumer's
+        projects. It is the "consumer" key, or the default cap when there is no
+        such key. A "consumer:project" key is a sub-cap on that one project and
+        does not replace the consumer-wide cap. Admission needs every entry to hold.
+        """
+        caps: List[Tuple[Optional[str], float]] = []
+        consumer_cap = self.config.consumer_caps.get(
+            consumer, self.config.default_cap_usd
+        )
+        if consumer_cap is not None:
+            caps.append((None, consumer_cap))
+        project_cap = self.config.consumer_caps.get(f"{consumer}:{project}")
+        if project_cap is not None:
+            caps.append((project, project_cap))
+        return caps
+
+    @staticmethod
+    def _scope_label(consumer: str, project: str, scope_project: Optional[str]) -> str:
+        if scope_project is not None:
+            return f"{consumer}/{project}"
+        return f"{consumer} (all projects)"
 
     async def _record_denial(
         self,
@@ -505,9 +531,9 @@ class BudgetEngine:
         if not self.config.enabled:
             return None
 
-        cap = self._cap_for(consumer, project)
+        caps = self._caps_for(consumer, project)
 
-        if estimated_cost_usd is None and cap is not None and not self.config.allow_unknown_cost:
+        if estimated_cost_usd is None and caps and not self.config.allow_unknown_cost:
             reason = (
                 f"model '{model}' has no known cost; refusing to bill an "
                 "unknown amount against a budget (set "
@@ -547,15 +573,9 @@ class BudgetEngine:
             updated_at=now,
         )
 
-        admitted = await self._reserve_within_cap(record, cap)
+        admitted = await self._reserve_within_cap(record, caps)
         if not admitted:
-            reserved, committed = await self.store.totals(consumer, project)
-            remaining = max(0.0, cap - reserved - committed) if cap is not None else 0.0
-            reason = (
-                f"budget exceeded for {consumer}/{project}: estimated "
-                f"${estimated_cost_usd:.4f} > remaining ${remaining:.4f} of "
-                f"${cap:.4f} cap"
-            )
+            reason = await self._cap_denial_reason(record, caps)
             await self._record_denial(
                 operation_id=operation_id,
                 consumer=consumer,
@@ -571,10 +591,32 @@ class BudgetEngine:
             raise BudgetExceeded(reason)
         return record
 
+    async def _cap_denial_reason(
+        self,
+        record: LedgerRecord,
+        caps: List[Tuple[Optional[str], float]],
+    ) -> str:
+        """Name the first cap the estimate would overrun, for the denial record."""
+        estimated_cost_usd = record.estimated_cost_usd
+        for scope_project, cap in caps:
+            reserved, committed = await self.store.totals(record.consumer, scope_project)
+            if estimated_cost_usd is None or (
+                reserved + committed + estimated_cost_usd <= cap + 1e-9
+            ):
+                continue
+            remaining = max(0.0, cap - reserved - committed)
+            label = self._scope_label(record.consumer, record.project, scope_project)
+            return (
+                f"budget exceeded for {label}: estimated "
+                f"${estimated_cost_usd:.4f} > remaining ${remaining:.4f} of "
+                f"${cap:.4f} cap"
+            )
+        return f"budget exceeded for {record.consumer}/{record.project}"
+
     async def _reserve_within_cap(
-        self, record: LedgerRecord, cap: Optional[float]
+        self, record: LedgerRecord, caps: List[Tuple[Optional[str], float]]
     ) -> bool:
-        """Atomically append `record` iff it fits under `cap`.
+        """Atomically append `record` iff it fits under every cap in `caps`.
 
         A store may provide its own atomic `reserve_within_cap` (the Postgres
         store uses a transaction + advisory lock for cross-worker safety);
@@ -584,17 +626,18 @@ class BudgetEngine:
         if record.estimated_cost_usd == 0:
             # A free (local ComfyUI) request spends nothing, so it is never
             # over budget, even after an operator settles a scope past its cap.
-            cap = None
+            caps = []
         store_reserve = getattr(self.store, "reserve_within_cap", None)
         if store_reserve is not None:
-            return await store_reserve(record, cap)
+            return await store_reserve(record, caps)
         async with self._lock:
-            if cap is not None and record.estimated_cost_usd is not None:
-                reserved, committed = await self.store.totals(
-                    record.consumer, record.project
-                )
-                if reserved + committed + record.estimated_cost_usd > cap + 1e-9:
-                    return False
+            if caps and record.estimated_cost_usd is not None:
+                for scope_project, cap in caps:
+                    reserved, committed = await self.store.totals(
+                        record.consumer, scope_project
+                    )
+                    if reserved + committed + record.estimated_cost_usd > cap + 1e-9:
+                        return False
             await self.store.append(record)
             return True
 
@@ -821,6 +864,34 @@ class BudgetEngine:
     async def clear_attach_protection(self, operation_id: str) -> None:
         await self.store.clear_attach_protection(operation_id)
 
+    async def _binding_cap(
+        self,
+        consumer: str,
+        project: str,
+        window: Tuple[Optional[datetime], Optional[datetime]],
+    ) -> Tuple[Optional[float], Optional[str], Optional[float]]:
+        """The cap that binds first for (consumer, project), as (cap, scope, remaining).
+
+        Uses the same totals reserve() checks: a consumer-wide cap (scope project
+        None) counts every project, and a sub-cap counts only its own project.
+        """
+        since, until = window
+        best: Tuple[Optional[float], Optional[str], Optional[float]] = (None, None, None)
+        for scope_project, scope_cap in self._caps_for(consumer, project):
+            scope_records = await self.store.list(
+                consumer=consumer, project=scope_project, since=since, until=until
+            )
+            spent = sum(
+                r.effective_cost()
+                for r in scope_records
+                if r.status == STATUS_COMMITTED or r.status in _RESERVED_STATES
+            )
+            left = scope_cap - spent
+            if best[2] is None or left < best[2]:
+                scope = "consumer" if scope_project is None else "project"
+                best = (scope_cap, scope, left)
+        return best
+
     async def spend(
         self,
         *,
@@ -843,21 +914,22 @@ class BudgetEngine:
         reserved = sum(
             r.effective_cost() for r in records if r.status in _RESERVED_STATES
         )
-        # Budgets are enforced per (consumer, project) scope. When project is
-        # omitted this is an all-projects aggregate, which has no single cap —
-        # report cap/remaining only for a concrete scope so the number can't
-        # contradict what reserve() enforces per project.
-        cap = self._cap_for(consumer, project) if project is not None else None
+        # When project is omitted this is an all-projects aggregate, which has no
+        # single cap, so cap/remaining stay null.
+        cap, scope, remaining = None, None, None
+        if project is not None:
+            cap, scope, remaining = await self._binding_cap(
+                consumer, project, (since, until)
+            )
         return {
             "consumer": consumer,
             "project": project,
             "currency": self.config.currency,
             "cap_usd": cap,
+            "cap_scope": scope,
             "committed_usd": round(committed, 6),
             "reserved_usd": round(reserved, 6),
-            "remaining_usd": (
-                round(cap - committed - reserved, 6) if cap is not None else None
-            ),
+            "remaining_usd": round(remaining, 6) if remaining is not None else None,
             "records": [r.to_public_dict() for r in records],
         }
 
