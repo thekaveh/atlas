@@ -149,7 +149,7 @@ Python-based orchestration layer that:
 4. Builds and executes `docker compose` commands
 
 Key modules:
-- `start.py` — main entry point, `AtlasStarter` class. Routes to the Textual TUI when the terminal can host it; falls back to a linear stdout flow otherwise.
+- `start.py` — main entry point, `AtlasStarter` class. Routes to the Textual TUI when the terminal can host it; falls back to a linear stdout flow otherwise. `AtlasStarter` inherits three mixins from `core/` (#2211): `core/port_configuration.py` (`PortConfigurationMixin`, the launch's port checks and the deferred stop), `core/auto_base_port.py` (`AutoBasePortMixin`, `auto` base-port selection and the wizard's port choice), and `core/readiness_targets.py` (`ReadinessTargetsMixin`, the readiness targets frozen from the rendered Compose model).
 - `stop.py` — shutdown with optional volume cleanup
 - `core/config_parser.py` — env parsing + manifest synthesis entry point; exports `DEFAULT_BASE_PORT` (the single source for the 63000 default base port; consumed by `start.py` and the Textual wizard). `load_yaml_config()` returns the synthesized dict by delegating to `services/manifests.py` + `services/sc_synthesizer.py`.
 - `core/support_bundle.py` — the redacted, versioned support bundle (#1057) behind `./start.sh doctor --bundle PATH` and `./start.sh --support-bundle PATH`: best-effort `Redactor`, offline, time-bounded `run_checks`, allowlisted `build_bundle`, and a preview-then-write `export`. `AtlasStarter.build_support_bundle` feeds it the doctor checks and consumer env origins; the linear flow and the Textual launch screen each call it on a failed start.

@@ -455,13 +455,16 @@ from core.config_parser import (
     ConfigParser, DEFAULT_BASE_PORT, DEFAULT_PROJECT_NAME,
     external_env_user_overlay_path, parse_env_overlay_file,
 )
+from core.port_configuration import PortConfigurationMixin
+from core.auto_base_port import _parsed_base_port
+from core.auto_base_port import AutoBasePortMixin
+from core.readiness_targets import ReadinessTargetsMixin
 from core.docker_manager import DockerManager
 from core.port_manager import PortManager
 from core.process_runner import (
     _one_shot_row_verdict, run_with_deadline, compose_container_identity,
     validate_compose_status_rows,
 )
-from utils.system import service_replica_targets
 from services.source_validator import SourceValidator
 from services.service_config import ServiceConfig
 from services.dependency_manager import DependencyManager
@@ -624,11 +627,6 @@ def _published_port_label(port_var: str, env_vars: dict) -> str:
     return f":{env_vars.get(port_var, '?')}"
 
 
-def _ascii_int(raw: str):
-    """ASCII digits as an int, else None (`"²".isdigit()` is true)."""
-    raw = (raw or "").strip()
-    return int(raw) if raw.isascii() and raw.isdigit() else None
-
 
 def _doctor_active_profile(starter, env: dict, declared) -> str:
     """The profile the stack runs: this run's --profile, else the last
@@ -658,11 +656,6 @@ def _env_user_source_vars(starter) -> set[str]:
     """``*_SOURCE`` keys this run's ``.env.user`` / ATLAS_ENV_USER_FILE set."""
     return {key for key in getattr(starter, "_env_user_keys", None) or () if key.endswith("_SOURCE")}
 
-
-def _declared_sources(values: dict) -> dict:
-    """The ``*_SOURCE`` entries of a consumer manifest's env, which the auto
-    port probe must see before they reach .env (#1391)."""
-    return {key: value for key, value in values.items() if key.endswith("_SOURCE") and value}
 
 
 #: The ConsumerRecord field each plugin/sidecar-derived env key comes from.
@@ -843,7 +836,7 @@ def _detect_port_collisions(rows) -> list[str]:
     return warnings
 
 
-class AtlasStarter:
+class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin):
     """Main class for starting Atlas."""
     
     def __init__(self):
@@ -1589,97 +1582,6 @@ class AtlasStarter:
 
         atomic_write_text(env_file_path, updated_content, mode=0o600)
 
-    def _resolve_auto_base_port_override(self, overrides: Dict[str, str], project_context=None) -> Dict[str, str]:
-        """Resolve a manifest ``BASE_PORT: auto`` to a concrete, **durable** free
-        block (returns a new dict; non-auto overrides are returned unchanged).
-
-        Manifest ``auto`` means "give this consumer a stable free BASE_PORT
-        block". It resolves to the first wholly-free ``BASE_PORT+0..N`` block —
-        which skips the default 63000 AND any block whose ports are in use by
-        another running stack, so several consumers started in turn each land on
-        a **distinct** block. The resolved value is persisted to ``.env`` and
-        **kept** on later starts (a previously-resolved non-default block is
-        reused as-is, so a warm restart never moves and never mistakes its own
-        running containers for another stack's). A cold start (regenerated
-        ``.env`` → default) re-resolves, still skipping occupied blocks.
-
-        Unlike the one-off ``--base-port auto`` CLI flag (which resolves fresh
-        every time it is passed), the manifest form is committed and must be
-        stable — that is the whole point of pinning identity in the manifest.
-        """
-        if str(overrides.get("BASE_PORT", "")).strip().lower() != "auto":
-            return overrides
-        self._durable_auto_manifest = True
-        if (project_context or {}).get("explicit_base") is not None:
-            return {**overrides, "BASE_PORT": str(project_context["explicit_base"])}
-        current = (self.config_parser.parse_env_file().get("BASE_PORT", "") or "").strip()
-        in_use = False
-        try:
-            current_int: Optional[int] = int(current)
-        except ValueError:
-            current_int = None
-        if (
-            current_int is not None
-            and current_int != DEFAULT_BASE_PORT
-            and self.port_manager.validate_base_port(current_int)
-        ):
-            # Durable keep — but only when the block is actually OURS to keep.
-            # Several consumers resolving `auto` at different times (while the
-            # others are down) can each persist the SAME "first free" block;
-            # the first to start binds it and every later stack must re-resolve
-            # or refuse to boot (#727 composed-run finding). Distinguish:
-            #   block free                     → keep (durable, incl. cold)
-            #   occupied + our containers up   → keep (warm restart)
-            #   occupied + no containers of ours → FOREIGN stack: re-resolve
-            in_use = self.port_manager.check_port_range_availability(
-                current_int, _declared_sources(overrides)
-            )
-            if not in_use or self._can_keep_auto_block(overrides, project_context):
-                resolved = current_int  # durable: keep this consumer's block
-            else:
-                self.banner.show_status_message(
-                    f"BASE_PORT=auto: persisted block {current_int} is bound by "
-                    f"another stack on this host — re-resolving to a free block "
-                    f"(the prior block was not ours to keep).",
-                    "warning",
-                )
-                resolved = self.port_manager.auto_base_port(source_overrides=_declared_sources(overrides))
-                self.base_port_auto_chosen = resolved is not None
-                if resolved is None:
-                    self.banner.show_status_message(
-                        "BASE_PORT=auto could not find a free port block; keeping "
-                        f"{current_int} (expect bind conflicts).",
-                        "warning",
-                    )
-                    resolved = current_int
-        else:
-            resolved = self.port_manager.auto_base_port(source_overrides=_declared_sources(overrides))
-            self.base_port_auto_chosen = resolved is not None
-            if resolved is None:
-                self.banner.show_status_message(
-                    "BASE_PORT=auto could not find a free port block; using the "
-                    f"default {DEFAULT_BASE_PORT}. Set an explicit BASE_PORT.",
-                    "warning",
-                )
-                resolved = DEFAULT_BASE_PORT
-        project = self._auto_port_project(overrides, project_context)
-        previous = (project_context or {}).get("previous_project")
-        self._durable_auto_project = previous if resolved == current_int and in_use and previous else project
-        merged = dict(overrides)
-        merged["BASE_PORT"] = str(resolved)
-        return merged
-
-    def _auto_port_project(self, overrides, context=None) -> str:
-        """Resolve identity without writing it or introducing a consumer pin."""
-        from core.config_parser import normalize_project_name
-
-        context = context or {}
-        project = (context.get("requested_project") or overrides.get("PROJECT_NAME")
-                   or context.get("overlay_project") or context.get("fallback_project")
-                   or self.config_parser.parse_env_file().get("PROJECT_NAME")
-                   or DEFAULT_PROJECT_NAME)
-        return normalize_project_name(project)
-
     def _can_keep_auto_block(self, overrides, context=None) -> bool:
         if context is None:
             return self._project_has_running_containers(overrides)
@@ -1689,20 +1591,6 @@ class AtlasStarter:
             self.base_port_auto_chosen = False
         previous = context.get("previous_project")
         return running is None or bool(running and (not previous or previous == project))
-
-    def resolve_wizard_base_port(self, sources, options) -> None:
-        """Finalize only port intent; never replay consumer sources, keys or models."""
-        intent = options.get("base_port_intent")
-        if intent == "numeric":
-            self.base_port_auto_chosen = False
-        elif options.get("base_port_auto"):
-            self.base_port_auto_chosen = True
-        elif getattr(self, "_durable_auto_manifest", False):
-            context = {"requested_project": options.get("project_name"),
-                       "previous_project": getattr(self, "_durable_auto_project", None)}
-            declared = {key.upper(): value for key, value in sources.items()}
-            resolved = self._resolve_auto_base_port_override({**declared, "BASE_PORT": "auto"}, context)
-            options["base_port"] = int(resolved["BASE_PORT"])
 
     def _project_has_running_containers(self, overrides: Dict[str, str]) -> bool:
         """True when this consumer's compose project has containers up — the
@@ -1930,15 +1818,6 @@ class AtlasStarter:
             base_port=base_port,
             project_name=project_name,
         )
-
-    def _setup_port_context(self, base_port, project_name) -> dict:
-        """Capture the saved block's identity before replacement or overlays."""
-        prior_env = self.config_parser.parse_env_file()
-        if base_port is not None and not getattr(self, "_cli_base_port_auto", False):
-            self.base_port_auto_chosen = False
-        return {"requested_project": project_name,
-                "previous_project": (prior_env.get("PROJECT_NAME") or "").strip().lower(),
-                "explicit_base": base_port}
 
     def setup_env_file(self, cold_start: bool, base_port: Optional[int] = None,
                        project_name: Optional[str] = None) -> bool:
@@ -2361,23 +2240,6 @@ class AtlasStarter:
 
         return "".join(out_lines), total, in_place_names, trailer_names
 
-    def _rebase_backfilled_ports(self, groups):
-        """Seed newly backfilled *_PORT keys on this stack's BASE_PORT block:
-        .env.example carries the default 63000 layout, which a headless
-        `env backfill` + compose/doctor/endpoints run would otherwise use."""
-        # Decoded like every reader (quotes, `export`, last assignment wins).
-        base_port = _parsed_base_port(self.config_parser.parse_env_file().get("BASE_PORT", "") or "")
-        if base_port is None or not self.port_manager.validate_base_port(base_port):
-            return groups
-        assignments = self.port_manager.calculate_port_assignments(base_port)
-        return [
-            (section, [
-                (context, key, str(assignments[key]) if key in assignments else value)
-                for context, key, value in entries
-            ])
-            for section, entries in groups
-        ]
-
     @staticmethod
     def _parse_env_example_sections(
         example_text: str, existing_keys: set[str],
@@ -2642,208 +2504,6 @@ class AtlasStarter:
         self.banner.show_status_message("Failed to generate Supabase keys", "error")
         return False
         
-    def handle_port_configuration(self, base_port: Optional[int], *, stop_now: bool = True) -> bool:
-        """Handle port configuration and updates.
-
-        ``stop_now=False`` is the launch's configure-ports stage (#2208). A running
-        stack that must move is then stopped later, by
-        ``stop_previous_instance_for_ports``, after every validating stage and the
-        summary confirm. Ports are still written now, because later stages read them.
-        """
-        # No --base-port flag: preserve the BASE_PORT already configured in
-        # .env (e.g. from an earlier --base-port 64000 run) instead of
-        # silently rewriting every *_PORT back to the default layout. This
-        # mirrors the TUI path's fallback in ui/textual/integration.py.
-        if base_port is None:
-            current = (self.config_parser.parse_env_file()
-                       .get('BASE_PORT', '') or '').strip()
-            if current.lower() == "auto":
-                # Defensive: a manifest BASE_PORT=auto is normally resolved to a
-                # concrete value by _resolve_auto_base_port_override during the
-                # env-overlay merge; if it ever reaches here unresolved, pick a
-                # free block rather than int()-failing to the default 63000.
-                base_port = self.port_manager.auto_base_port() or DEFAULT_BASE_PORT
-            else:
-                try:
-                    base_port = int(current)
-                except ValueError:
-                    base_port = DEFAULT_BASE_PORT
-
-        base_port = self._reresolve_auto_block(base_port)
-
-        # Validate base port
-        if not self.port_manager.validate_base_port(base_port):
-            offsets = self.port_manager.port_offsets()
-            max_offset = max(offsets.values()) if offsets else 0
-            self.banner.show_status_message(
-                f"Invalid base port: {base_port}. Must be between 1024 and "
-                f"{65535 - max_offset}",
-                "error"
-            )
-            return False
-            
-        # Check for port conflicts
-        conflicts = self.port_manager.get_port_conflicts(base_port)
-        if conflicts or self._port_block_moves(base_port):
-            # Our own containers hold the ports, or the block moves: a moved
-            # block re-publishes every container, and a targeted warm start
-            # would leave a now-disabled service running on its old ports.
-            stop_completed = False
-            if self.docker_manager.are_project_containers_running():
-                # Decide before anything is stopped: a conflicting port held by
-                # a process or container that is not this project's would
-                # survive the stop, so the start would abort with the stack
-                # already down (2026-11-28 incident).
-                held = self._ports_held_outside_project(conflicts)
-                if held:
-                    self.banner.show_status_message("Port conflicts detected:", "warning")
-                    for port_var, port in conflicts.items():
-                        if port in held:
-                            self.banner.show_status_message(
-                                f"  • {port_var}: Port {port} is {held[port]}", "warning"
-                            )
-                    self.banner.show_status_message(
-                        "  Nothing was stopped. Stop the process holding these ports, "
-                        "or choose another base port with --base-port.",
-                        "warning",
-                    )
-                    return False
-
-                if not stop_now:
-                    # The stop waits for every validating stage and the summary
-                    # confirm (#2208). The ports are written now, as the rest of
-                    # the configuration reads them.
-                    self._deferred_port_stop = base_port
-                    return self.port_manager.update_env_ports(base_port)
-
-                if not self._stop_running_stack():
-                    return False
-                stop_completed = True
-
-                # Re-check ports after cleanup, waiting for Docker to
-                # release the ports it just unpublished (#1438).
-                conflicts = self.port_manager.conflicts_after_release(base_port)
-
-            elif conflicts and getattr(self, "project_stopped_this_run", False):
-                # A cold start stopped the stack before this check; wait for
-                # Docker to release its ports as the warm path does.
-                conflicts = self.port_manager.conflicts_after_release(base_port)
-
-            # If conflicts remain, show the original error
-            if conflicts:
-                self._report_port_conflicts(conflicts, stop_completed)
-                return False
-
-        # Update ports in .env file
-        if not self.port_manager.update_env_ports(base_port):
-            return False
-
-        return True
-
-    def stop_previous_instance_for_ports(self) -> bool:
-        """Run the stop that configure-ports deferred (#2208).
-
-        The launch runs this stage after every validating stage and, in the
-        linear flow, after the summary confirm. A launch that deferred no stop
-        returns True without touching Docker.
-        """
-        base_port = self._deferred_port_stop
-        if base_port is None:
-            return True
-        self._deferred_port_stop = None
-        if not self._stop_running_stack():
-            return False
-        conflicts = self.port_manager.conflicts_after_release(base_port)
-        if conflicts:
-            self._report_port_conflicts(conflicts, stop_completed=True)
-            return False
-        return True
-
-    def _stop_running_stack(self) -> bool:
-        """Stop this project's containers; False when the stop failed."""
-        self.banner.show_status_message(
-            "Previous instance detected — stopping existing containers...",
-            "info"
-        )
-        stop_result = self.docker_manager.stop_services(
-            remove_volumes=False, remove_orphans=True
-        )
-        if stop_result != 0:
-            self.banner.show_status_message("Failed to stop previous instance", "error")
-            return False
-
-        self.banner.show_status_message("Previous instance stopped successfully", "success")
-        self.stopped_previous_instance = True
-        return True
-
-    def _report_port_conflicts(self, conflicts: dict, stop_completed: bool) -> None:
-        """Explain the ports still in conflict and suggest a free base port."""
-        self.banner.show_status_message("Port conflicts detected:", "warning")
-        if stop_completed:
-            self.banner.show_status_message(
-                "  (the previous instance was stopped above and stays down)",
-                "warning",
-            )
-        for port_var, port in conflicts.items():
-            self.banner.show_status_message(
-                f"  • {port_var}: Port {port} is already in use", "warning"
-            )
-
-        # Suggest alternative base port
-        suggested_port = self.port_manager.suggest_available_base_port()
-        if suggested_port:
-            self.banner.show_status_message(
-                f"Suggested available base port: {suggested_port}",
-                "info"
-            )
-
-    def _ports_held_outside_project(self, conflicts: dict) -> dict[int, str]:
-        """{port: reason} for each conflicting port that a stop of this project
-        would not free (see DockerManager.unattributed_port_holders)."""
-        if not conflicts:
-            return {}
-        return self.docker_manager.unattributed_port_holders(conflicts.values())
-
-    def _reresolve_auto_block(self, base_port: int) -> int:
-        """An `auto` block was probed before the profile, the consumer
-        manifest and the CLI flags had all written their *_SOURCE values. If a
-        service they enable now finds its port taken, choose again with the
-        sources in .env, before a running stack is stopped for a block this
-        launch would then refuse (2026-10-08 run, cycle 75)."""
-        if not self.base_port_auto_chosen:
-            return base_port
-        if not self.port_manager.check_port_range_availability(base_port):
-            return base_port
-        fresh = self.port_manager.auto_base_port()
-        if fresh is None or fresh == base_port:
-            return base_port
-        self.banner.show_status_message(
-            f"BASE_PORT=auto: block {base_port} has a port in use by a service "
-            f"this launch enables; using {fresh} instead.",
-            "warning",
-        )
-        return fresh
-
-    def _port_block_moves(self, base_port: int) -> bool:
-        """Whether `.env`'s ports differ from ``base_port``'s block: a
-        --base-port change, or a hand-edited BASE_PORT whose *_PORT values
-        still name the old block the running containers publish."""
-        env = self.config_parser.parse_env_file()
-        current = (env.get('BASE_PORT', '') or '').strip()
-        # ASCII only: "²".isdigit() is true but int("²") raises, which
-        # crashed the start where handle_port_configuration falls back.
-        if _ascii_int(current) not in (None, base_port):
-            return True
-        target = self.port_manager.calculate_port_assignments(base_port)
-        # A *_PORT pinned in .env.user / a consumer manifest is merged into
-        # .env on every start and reset by update_env_ports; it is not a
-        # move, and counting it tore the stack down on every warm start.
-        pinned = set(getattr(self, "_env_user_keys", None) or ())
-        return any(
-            _ascii_int(str(env.get(var, ''))) not in (None, port)
-            for var, port in target.items() if var not in pinned
-        )
-
     def run_port_migration(self, no_port_migrate: bool) -> None:
         """Chained .env migrations: v0 → v1 (port-layout), v1 → v2 (URL→PORT),
         v2 → v3 (COMFYUI_MODEL_SET → COMFYUI_USER_MODELS schema), v3 → v4
@@ -4517,28 +4177,6 @@ class AtlasStarter:
         except Exception:  # noqa: BLE001 — unknown means stop as before
             return None
 
-    def _capture_readiness_targets(self, targets) -> None:
-        """Freeze the effective post-build launch model for recovery and status."""
-        self._readiness_snapshot = self._resolve_readiness_targets(targets)
-
-    def _resolve_readiness_targets(self, targets=None) -> tuple[dict, set, str | None, str | None]:
-        """Resolve requested services and dependency companions from Compose."""
-        services = self._rendered_compose_services()
-        try:
-            replicas = service_replica_targets(services)
-            skipped = set(getattr(self, "skipped_builds", ()))
-            selected = set(targets) if targets else {
-                name for name, count in replicas.items() if count > 0
-            } - skipped
-            expected = _desired_compose_targets(services, replicas, selected, skipped)
-            project = (
-                self.docker_manager.project_name_override
-                or self.docker_manager.config_parser.get_project_name()
-            )
-            return expected, _one_shot_service_names(services), project, None
-        except ValueError as exc:
-            return {}, set(), None, f"could not determine desired Compose services: {exc}"
-
     def _reactivate_n8n_if_needed(self) -> bool:
         """Restart n8n once after seeding so a consumer's production webhook
         registers when the workflow was activated **without** an ``N8N_API_KEY``.
@@ -5552,86 +5190,11 @@ def _n8n_needs_reactivation_restart(env: "dict[str, str]", consumer) -> bool:
     )
 
 
-# Exact Atlas-owned finite identities, including post-start jobs and the
-# generated consumer seed. Effective Compose metadata still controls admission.
-_COMPOSE_FINITE_SERVICES = frozenset({
-    "airflow-init", "backup", "comfyui-init", "hermes-init", "iceberg-rest-init",
-    "label-studio-init", "langfuse-init", "lightrag-init", "litellm-init", "minio-init",
-    "mlflow-init", "n8n-init", "n8n-seed", "ollama-pull", "open-webui-init",
-    "openclaw-init", "redpanda-init", "spark-init", "supabase-db-init", "trueforge-init",
-    "weaviate-init", "zeppelin-init",
-})
-
-
-def _readiness_dependencies(name, spec, replicas, skipped):
-    """Validate dependencies; optional absent/disabled/skipped services stay out."""
-    dependencies = spec.get("depends_on", {})
-    if not isinstance(dependencies, dict):
-        raise ValueError(f"{name}: invalid rendered dependencies")
-    required = []
-    for dependency, settings in dependencies.items():
-        if not isinstance(settings, dict):
-            raise ValueError(f"{name}: invalid dependency {dependency}")
-        unavailable = dependency in skipped or replicas.get(dependency, 0) == 0
-        if unavailable:
-            if settings.get("required") is False:
-                continue
-            raise ValueError(f"{name}: required dependency {dependency} is absent, disabled or skipped")
-        required.append(dependency)
-    return required
-
-
-def _desired_compose_targets(services, replicas, targets, skipped):
-    """Follow the actual up target list, including Compose dependency companions."""
-    selected = set(targets)
-    pending = list(selected)
-    while pending:
-        name = pending.pop()
-        if name not in replicas or name in skipped:
-            raise ValueError(f"{name}: requested service absent or skipped in rendered Compose config")
-        dependencies = _readiness_dependencies(name, services[name], replicas, skipped)
-        for dependency in dependencies:
-            if dependency not in selected:
-                selected.add(dependency)
-                pending.append(dependency)
-    return {name: replicas[name] for name in sorted(selected) if replicas[name] > 0}
 
 
 
-def _one_shot_service_names(services) -> frozenset[str]:
-    """Positive finite-role evidence from the effective Compose model."""
-    if not isinstance(services, dict):
-        return frozenset()
-    try:
-        completed = {
-            name for spec in services.values()
-            for name, dependency in (spec.get("depends_on") or {}).items()
-            if dependency.get("condition") == "service_completed_successfully"
-        }
-        return frozenset(
-            name for name, spec in services.items()
-            if _finite_compose_service(name, spec, completed)
-        )
-    except (AttributeError, TypeError):
-        return frozenset()  # malformed metadata cannot prove completion
 
 
-def _finite_compose_service(name: str, spec: dict, completed: set[str]) -> bool:
-    restart = str(spec.get("restart") or "no").strip().lower()
-    if restart.split(":", 1)[0] not in {"no", "on-failure"}:
-        return False
-    if name in completed:
-        return True
-    health = spec.get("healthcheck") or {}
-    return (
-        name in _COMPOSE_FINITE_SERVICES
-        and restart == "no"
-        and not _enabled_compose_healthcheck(health)
-    )
-
-
-def _enabled_compose_healthcheck(health: dict) -> bool:
-    return bool(health) and not health.get("disable") and health.get("test") != ["NONE"]
 
 
 def _split_local_builds(
@@ -7068,14 +6631,6 @@ def _scan_env_keys(env_text: str, origin: str = "active env") -> tuple[set[str],
                 blank_keys.add(key)
     return existing_keys, blank_keys
 
-
-def _parsed_base_port(raw: str) -> Optional[int]:
-    """BASE_PORT as start parses it (strip + int(), so `+64000` / `64_000`
-    count); None for blank, `auto` or unparseable."""
-    try:
-        return int(raw.strip())
-    except ValueError:
-        return None
 
 
 def _base_port_problem(raw: str, starter: "AtlasStarter"):

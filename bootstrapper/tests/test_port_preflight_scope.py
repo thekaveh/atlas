@@ -246,8 +246,9 @@ def test_a_just_released_port_does_not_abort_the_warm_start(tmp_path, monkeypatc
 
 
 def test_the_warm_start_rechecks_ports_through_the_release_wait():
-    source = (REPO_ROOT / "bootstrapper" / "start.py").read_text(encoding="utf-8")
-    # The stop now lives in _stop_running_stack (#2208); the re-check still follows it.
+    # The configure-ports path moved to core/port_configuration.py (#2211). The stop
+    # lives in _stop_running_stack (#2208), and the re-check still follows it.
+    source = (REPO_ROOT / "bootstrapper" / "core" / "port_configuration.py").read_text(encoding="utf-8")
     stop = source.index("if not self._stop_running_stack():")
     assert "self.port_manager.conflicts_after_release(base_port)" in source[stop:stop + 600]
 
