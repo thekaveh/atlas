@@ -883,6 +883,8 @@ class AtlasStarter:
         # Set when the port check stopped this project's running stack, so a
         # later decline/failure can say it is down (the stop is not undone).
         self.stopped_previous_instance: bool = False
+        # A stop that configure-ports deferred to the post-confirm stage (#2208).
+        self._deferred_port_stop: Optional[int] = None
         # True when this run chose BASE_PORT with `auto` (CLI flag or a fresh
         # manifest resolution) rather than reusing a block.
         self.base_port_auto_chosen: bool = False
@@ -2640,8 +2642,14 @@ class AtlasStarter:
         self.banner.show_status_message("Failed to generate Supabase keys", "error")
         return False
         
-    def handle_port_configuration(self, base_port: Optional[int]) -> bool:
-        """Handle port configuration and updates."""
+    def handle_port_configuration(self, base_port: Optional[int], *, stop_now: bool = True) -> bool:
+        """Handle port configuration and updates.
+
+        ``stop_now=False`` is the launch's configure-ports stage (#2208). A running
+        stack that must move is then stopped later, by
+        ``stop_previous_instance_for_ports``, after every validating stage and the
+        summary confirm. Ports are still written now, because later stages read them.
+        """
         # No --base-port flag: preserve the BASE_PORT already configured in
         # .env (e.g. from an earlier --base-port 64000 run) instead of
         # silently rewriting every *_PORT back to the default layout. This
@@ -2701,23 +2709,15 @@ class AtlasStarter:
                     )
                     return False
 
-                self.banner.show_status_message(
-                    "Previous instance detected — stopping existing containers...",
-                    "info"
-                )
-                stop_result = self.docker_manager.stop_services(
-                    remove_volumes=False, remove_orphans=True
-                )
-                if stop_result != 0:
-                    self.banner.show_status_message(
-                        "Failed to stop previous instance", "error"
-                    )
-                    return False
+                if not stop_now:
+                    # The stop waits for every validating stage and the summary
+                    # confirm (#2208). The ports are written now, as the rest of
+                    # the configuration reads them.
+                    self._deferred_port_stop = base_port
+                    return self.port_manager.update_env_ports(base_port)
 
-                self.banner.show_status_message(
-                    "Previous instance stopped successfully", "success"
-                )
-                self.stopped_previous_instance = True
+                if not self._stop_running_stack():
+                    return False
                 stop_completed = True
 
                 # Re-check ports after cleanup, waiting for Docker to
@@ -2731,31 +2731,71 @@ class AtlasStarter:
 
             # If conflicts remain, show the original error
             if conflicts:
-                self.banner.show_status_message("Port conflicts detected:", "warning")
-                if stop_completed:
-                    self.banner.show_status_message(
-                        "  (the previous instance was stopped above and stays down)",
-                        "warning",
-                    )
-                for port_var, port in conflicts.items():
-                    self.banner.show_status_message(
-                        f"  • {port_var}: Port {port} is already in use", "warning"
-                    )
-
-                # Suggest alternative base port
-                suggested_port = self.port_manager.suggest_available_base_port()
-                if suggested_port:
-                    self.banner.show_status_message(
-                        f"Suggested available base port: {suggested_port}",
-                        "info"
-                    )
+                self._report_port_conflicts(conflicts, stop_completed)
                 return False
-            
+
         # Update ports in .env file
         if not self.port_manager.update_env_ports(base_port):
             return False
 
         return True
+
+    def stop_previous_instance_for_ports(self) -> bool:
+        """Run the stop that configure-ports deferred (#2208).
+
+        The launch runs this stage after every validating stage and, in the
+        linear flow, after the summary confirm. A launch that deferred no stop
+        returns True without touching Docker.
+        """
+        base_port = self._deferred_port_stop
+        if base_port is None:
+            return True
+        self._deferred_port_stop = None
+        if not self._stop_running_stack():
+            return False
+        conflicts = self.port_manager.conflicts_after_release(base_port)
+        if conflicts:
+            self._report_port_conflicts(conflicts, stop_completed=True)
+            return False
+        return True
+
+    def _stop_running_stack(self) -> bool:
+        """Stop this project's containers; False when the stop failed."""
+        self.banner.show_status_message(
+            "Previous instance detected — stopping existing containers...",
+            "info"
+        )
+        stop_result = self.docker_manager.stop_services(
+            remove_volumes=False, remove_orphans=True
+        )
+        if stop_result != 0:
+            self.banner.show_status_message("Failed to stop previous instance", "error")
+            return False
+
+        self.banner.show_status_message("Previous instance stopped successfully", "success")
+        self.stopped_previous_instance = True
+        return True
+
+    def _report_port_conflicts(self, conflicts: dict, stop_completed: bool) -> None:
+        """Explain the ports still in conflict and suggest a free base port."""
+        self.banner.show_status_message("Port conflicts detected:", "warning")
+        if stop_completed:
+            self.banner.show_status_message(
+                "  (the previous instance was stopped above and stays down)",
+                "warning",
+            )
+        for port_var, port in conflicts.items():
+            self.banner.show_status_message(
+                f"  • {port_var}: Port {port} is already in use", "warning"
+            )
+
+        # Suggest alternative base port
+        suggested_port = self.port_manager.suggest_available_base_port()
+        if suggested_port:
+            self.banner.show_status_message(
+                f"Suggested available base port: {suggested_port}",
+                "info"
+            )
 
     def _ports_held_outside_project(self, conflicts: dict) -> dict[int, str]:
         """{port: reason} for each conflicting port that a stop of this project

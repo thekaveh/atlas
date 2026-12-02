@@ -159,6 +159,46 @@ def test_json_mode_routes_child_process_stdout_to_stderr(monkeypatch, capfd) -> 
     assert "child-progress" in captured.err
 
 
+# --- #2208: the running stack is stopped only after the summary confirm -------
+
+
+class _DecliningStarter(_FakeStarter):
+    def show_pre_launch_summary(self, *, track=None, assume_yes: bool = False) -> bool:
+        self.calls.append("show_pre_launch_summary")
+        return False
+
+
+def test_a_declined_summary_never_stops_the_running_stack(monkeypatch) -> None:
+    starter = _DecliningStarter()
+    monkeypatch.setattr(linear_startup, "warn_if_submodule_pin_drifted", lambda *_a: None)
+
+    assert linear_startup.run_linear_startup(starter, _options()) == 0
+    assert "stop_previous_instance_for_ports" not in starter.calls
+    assert "start_docker_services" not in starter.calls
+
+
+def test_a_later_stage_failure_never_reaches_the_deferred_stop(monkeypatch) -> None:
+    starter = _FakeStarter(fail_at="validate_localhost_services")
+    monkeypatch.setattr(linear_startup, "warn_if_submodule_pin_drifted", lambda *_a: None)
+
+    assert linear_startup.run_linear_startup(starter, _options()) == 1
+    assert "stop_previous_instance_for_ports" not in starter.calls
+
+
+def test_the_deferred_stop_runs_after_the_confirm_and_before_the_start(monkeypatch) -> None:
+    starter = _FakeStarter()
+    monkeypatch.setattr(linear_startup, "warn_if_submodule_pin_drifted", lambda *_a: None)
+
+    assert linear_startup.run_linear_startup(starter, _options()) == 0
+    calls = starter.calls
+    assert (
+        calls.index("validate_localhost_services")
+        < calls.index("show_pre_launch_summary")
+        < calls.index("stop_previous_instance_for_ports")
+        < calls.index("start_managed_host_processes")
+    )
+
+
 # --- managed-host preflight runs before the warm-start teardown (#1342) ------
 
 
