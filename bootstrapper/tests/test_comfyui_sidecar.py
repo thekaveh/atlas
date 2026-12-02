@@ -421,3 +421,31 @@ def test_existing_finite_null_and_coercible_metadata_is_preserved(
                   "min_ram_gb": "min_ram_gb"}[field]
     expected = 0.0 if field == "size_gb" and value is None else value
     assert row[output_key] == (None if expected is None else float(expected))
+
+
+# --- #2230: the latent upscaler category ----------------------------------------
+
+
+def test_latent_upscaler_row_resolves_to_latent_upscale_models(tmp_path):
+    sidecar = tmp_path / "custom-models.yaml"
+    sidecar.write_text(
+        "models:\n"
+        "  - name: steppe-latent-upscaler\n"
+        "    category: latent_upscaler\n"
+        "    url: https://huggingface.co/MyOrg/steppe/resolve/main/latent.safetensors\n"
+        "    size_gb: 0.1\n"
+        f"    sha256: {'a' * 64}\n",
+        encoding="utf-8",
+    )
+    entries = load_custom_models(str(sidecar))
+    entry = next(e for e in entries if e.name == "steppe-latent-upscaler")
+    assert entry.category == "latent_upscaler"
+    assert entry.target_dir == "latent_upscale_models"
+
+
+def test_a_near_miss_target_dir_is_still_refused():
+    from utils.comfyui_library import _checked_target_dir
+
+    assert _checked_target_dir("latent_upscale_models", "row") == "latent_upscale_models"
+    with pytest.raises(ValueError, match="not a known ComfyUI model folder"):
+        _checked_target_dir("latent_upscale_model", "row")

@@ -180,10 +180,10 @@ valid_manifest_bytes() {
 validate_manifest_rows() {
   awk -F '\t' '
     function known_category(v) {
-      return v ~ /^(checkpoint|vae|lora|controlnet|ipadapter|instantid|upscaler|embedding|clip|animatediff|motion_lora|video_model|voice_model|audio_model|mesh_model|diffusion_models|text_encoders)$/
+      return v ~ /^(checkpoint|vae|lora|controlnet|ipadapter|instantid|upscaler|latent_upscaler|embedding|clip|animatediff|motion_lora|video_model|voice_model|audio_model|mesh_model|diffusion_models|text_encoders)$/
     }
     function known_target(v) {
-      return v ~ /^(checkpoints|vae|loras|controlnet|ipadapter|instantid|upscale_models|embeddings|clip|animatediff_models|animatediff_motion_lora|voice|audio|mesh_models|diffusion_models|text_encoders)$/
+      return v ~ /^(checkpoints|vae|loras|controlnet|ipadapter|instantid|upscale_models|latent_upscale_models|embeddings|clip|animatediff_models|animatediff_motion_lora|voice|audio|mesh_models|diffusion_models|text_encoders)$/
     }
     function exact_sha(v) { return v ~ /^[0-9a-f]{64}$/ }
     BEGIN { bad = 0 }
@@ -262,7 +262,7 @@ if [ -L "$MODELS_ROOT" ] || [ ! -d "$MODELS_ROOT" ]; then
   exit 1
 fi
 for d in checkpoints vae loras controlnet ipadapter instantid \
-         upscale_models embeddings clip animatediff_models \
+         upscale_models latent_upscale_models embeddings clip animatediff_models \
          animatediff_motion_lora voice audio mesh_models \
          diffusion_models text_encoders; do
   model_subdir="$MODELS_ROOT/$d"

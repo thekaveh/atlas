@@ -62,6 +62,7 @@ CATEGORY_TARGET_DIR: dict[str, str] = {
     "ipadapter":        "ipadapter",
     "instantid":        "instantid",
     "upscaler":         "upscale_models",
+    "latent_upscaler":  "latent_upscale_models",  # ComfyUI-Steppe weights (#2230)
     "embedding":        "embeddings",
     "clip":             "clip",
     "animatediff":      "animatediff_models",
@@ -95,7 +96,7 @@ def _checked_filename(value: Any, label: str) -> Any:
 # Display groups drive the wizard's filter chips.
 CATEGORY_DISPLAY_GROUPS: dict[str, frozenset[str]] = {
     "All":         VALID_CATEGORIES,
-    "Image":       frozenset({"checkpoint", "vae", "lora", "upscaler",
+    "Image":       frozenset({"checkpoint", "vae", "lora", "upscaler", "latent_upscaler",
                               "embedding", "clip",
                               "diffusion_models", "text_encoders"}),
     "Image-edit":  frozenset({"controlnet", "ipadapter", "instantid"}),
