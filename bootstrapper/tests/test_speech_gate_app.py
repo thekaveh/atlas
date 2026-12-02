@@ -29,6 +29,7 @@ from speech_gate.main import BodySizeLimit, create_app  # noqa: E402
 from speech_gate.vad import SileroVad  # noqa: E402
 
 UPSTREAM = "http://speaches.test:8000"
+GATE_KEY = "speaches-key"
 SPEECH = (TESTDATA / "kokoro-speech-16k.wav").read_bytes()
 
 
@@ -48,6 +49,12 @@ SILENCE = _silence_wav()
 @pytest.fixture(scope="module")
 def vad() -> SileroVad:
     return SileroVad()
+
+
+@pytest.fixture(autouse=True)
+def _speaches_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The gate reads its key from the environment, as the container does.
+    monkeypatch.setenv("SPEACHES_API_KEY", GATE_KEY)
 
 
 def _run(coroutine):
@@ -77,6 +84,8 @@ async def _ok_upstream(request: httpx2.Request) -> httpx2.Response:
 
 async def _post(client, data=None, file=SPEECH, headers=None):
     files = {"file": ("clip.wav", file, "audio/wav")} if file is not None else None
+    if headers is None:
+        headers = {"Authorization": f"Bearer {GATE_KEY}"}
     return await client.post(
         "/v1/audio/transcriptions", data=data or {"model": "whisper-1"}, files=files, headers=headers
     )
@@ -282,3 +291,81 @@ def test_health_reports_ok(vad: SileroVad) -> None:
     response = _run(scenario())
     assert response.status_code == 200
     assert json.loads(response.text) == {"status": "ok"}
+
+
+# --- #2207: the gate checks the Speaches key before it reads audio --------------
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Bearer wrong-key"},
+        {"Authorization": GATE_KEY},
+        {"Authorization": f"Basic {GATE_KEY}"},
+    ],
+)
+def test_missing_or_wrong_key_is_401_and_the_body_is_never_read(vad: SileroVad, headers) -> None:
+    # A body that is not multipart would fail the upload parse with 422. A 401 here
+    # shows the key check ran first and the body was never read.
+    async def scenario():
+        client, calls = _gate(vad, _ok_upstream)
+        async with client:
+            response = await client.post(
+                "/v1/audio/transcriptions",
+                content=b"not multipart",
+                headers={**headers, "Content-Type": "text/plain"},
+            )
+            return response, calls
+
+    response, calls = _run(scenario())
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert calls == []
+
+
+def test_silence_with_a_wrong_key_is_401_not_an_empty_transcript(vad: SileroVad) -> None:
+    async def scenario():
+        client, calls = _gate(vad, _ok_upstream)
+        async with client:
+            return await _post(client, file=SILENCE, headers={"Authorization": "Bearer wrong-key"}), calls
+
+    response, calls = _run(scenario())
+    assert response.status_code == 401
+    assert "text" not in json.loads(response.text)
+    assert calls == []
+
+
+def test_blank_key_fails_closed_with_503(vad: SileroVad, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SPEACHES_API_KEY", "")
+    app = create_app(
+        vad=vad,
+        upstream_url=UPSTREAM,
+        upstream_transport=httpx2.MockTransport(_ok_upstream),
+    )
+    client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://gate")
+
+    async def scenario():
+        async with client:
+            return await _post(client, file=SPEECH, headers={"Authorization": "Bearer "})
+
+    response = _run(scenario())
+    assert response.status_code == 503
+    assert "no Speaches key" in response.text
+
+
+def test_key_defaults_to_the_speaches_key_environment_variable(vad: SileroVad, monkeypatch) -> None:
+    monkeypatch.setenv("SPEACHES_API_KEY", "env-key")
+    app = create_app(vad=vad, upstream_url=UPSTREAM, upstream_transport=httpx2.MockTransport(_ok_upstream))
+    client = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://gate")
+
+    async def scenario():
+        async with client:
+            ok = await _post(client, file=SILENCE, headers={"Authorization": "Bearer env-key"})
+            denied = await _post(client, file=SILENCE, headers={"Authorization": f"Bearer {GATE_KEY}"})
+            return ok, denied
+
+    ok, denied = _run(scenario())
+    assert ok.status_code == 200
+    assert json.loads(ok.text)["text"] == ""
+    assert denied.status_code == 401
