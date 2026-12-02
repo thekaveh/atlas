@@ -129,7 +129,7 @@ class _Starter:
 
         return step
 
-    def handle_port_configuration(self, base_port):
+    def handle_port_configuration(self, base_port, **_kwargs):
         self.calls.append("handle_port_configuration")
         if base_port is not None:
             self.configured_env["BASE_PORT"] = str(base_port)
@@ -914,9 +914,9 @@ def test_an_auto_base_port_reaches_port_configuration_as_none():
     assert launch_base_ports(None, {"BASE_PORT": "65000"}, 65000) == (65000, 65000)
 
     class _Recording(_Starter):
-        def handle_port_configuration(self, base_port):
+        def handle_port_configuration(self, base_port, **kwargs):
             self.port_argument = ("called", base_port)
-            return super().handle_port_configuration(base_port)
+            return super().handle_port_configuration(base_port, **kwargs)
 
     starter = _Recording("success")
     _run_tui("success", starter, stack_options={"base_port": None})
