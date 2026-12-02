@@ -59,7 +59,8 @@ def _tui_trace(trace) -> list[str]:
 def test_both_front_ends_execute_the_same_stage_ids(trace):
     linear = _linear_trace(trace)
     tui = [stage for stage in _tui_trace(trace) if not stage.startswith("compose:")]
-    assert linear == tui == _ids()
+    # The deferred stop (#2208) runs after every configure stage, in both front ends.
+    assert linear == tui == _ids() + _ids(launch_plan.POST_CONFIRM_STAGES)
 
 
 def test_a_new_stage_needs_one_registration(trace, monkeypatch):
@@ -69,9 +70,10 @@ def test_a_new_stage_needs_one_registration(trace, monkeypatch):
     monkeypatch.setattr(
         launch_plan, "CONFIGURE_STAGES", (*launch_plan.CONFIGURE_STAGES, extra)
     )
-    assert _linear_trace(trace)[-1] == "throwaway"
+    linear = _linear_trace(trace)
+    assert linear.index("throwaway") < linear.index("stop-previous-instance")
     tui = _tui_trace(trace)
-    assert tui[tui.index("compose:up") - 1] == "throwaway"
+    assert tui.index("throwaway") < tui.index("stop-previous-instance") < tui.index("compose:up")
 
 
 def test_the_comfyui_manifest_follows_litellm_and_precedes_compose_up(trace):

@@ -3883,7 +3883,7 @@ class WizardScreen(Screen):
         stages = [
             LaunchStage("cold-cleanup", label, lambda _s, _i, fn=fn: fn())
             for label, fn in self._cold_cleanup_steps(starter, base_port, _proj)
-        ] + list(launch_plan.CONFIGURE_STAGES)
+        ] + list(launch_plan.CONFIGURE_STAGES) + list(launch_plan.POST_CONFIRM_STAGES)
 
         self._write_status("⚙ Running setup pipeline", style="bold cyan",
                            source="pipeline")

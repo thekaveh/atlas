@@ -452,3 +452,44 @@ def test_cold_sweep_never_removes_an_external_volume(tmp_path, monkeypatch):
 
     assert daemon.containers == {}
     assert daemon.volumes == {"shared-models"}
+
+
+# --- #2208: configure-ports defers the stop until the validating stages and the confirm ---
+
+
+def test_a_stage_failure_after_configure_ports_leaves_the_running_stack_up(tmp_path, monkeypatch):
+    starter, daemon, compose, updated, _messages = _starter(
+        tmp_path, monkeypatch, [BACKEND, SPEACHES], conflicts={"BACKEND_PORT": 63000},
+    )
+
+    # configure-ports defers the stop and writes the ports.
+    assert starter.handle_port_configuration(63000, stop_now=False) is True
+    assert updated == [63000]
+    # A later stage fails; the launch never reaches the post-confirm stop.
+    assert compose == []
+    assert daemon.containers["be1"]["running"] is True
+    assert daemon.containers["sp1"]["running"] is True
+
+
+def test_the_deferred_stop_runs_after_the_confirm_and_rechecks_the_ports(tmp_path, monkeypatch):
+    starter, daemon, compose, updated, _messages = _starter(
+        tmp_path, monkeypatch, [BACKEND, SPEACHES], conflicts={"BACKEND_PORT": 63000},
+    )
+    assert starter.handle_port_configuration(63000, stop_now=False) is True
+
+    assert starter.stop_previous_instance_for_ports() is True
+
+    assert compose == [["down", "--remove-orphans"]]
+    assert daemon.containers == {}
+    assert starter.stopped_previous_instance is True
+    # The deferral is spent: a second run of the stage does nothing.
+    assert starter.stop_previous_instance_for_ports() is True
+    assert len(compose) == 1
+
+
+def test_a_launch_that_deferred_no_stop_touches_no_docker(tmp_path, monkeypatch):
+    starter, daemon, compose, _updated, _messages = _starter(
+        tmp_path, monkeypatch, [BACKEND], conflicts={},
+    )
+    assert starter.stop_previous_instance_for_ports() is True
+    assert compose == []
