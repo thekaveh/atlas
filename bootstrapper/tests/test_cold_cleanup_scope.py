@@ -14,6 +14,9 @@ from start import AtlasStarter
 
 
 REPO = Path(__file__).resolve().parents[2]
+# The cold paths sweep profiled containers after `down` (#2206). These tests
+# model compose and volumes, not containers, so the sweep finds none.
+pytestmark = pytest.mark.usefixtures("no_leftover_containers")
 
 
 def test_stream_compose_terminates_child_when_line_callback_fails(

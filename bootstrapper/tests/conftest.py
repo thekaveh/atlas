@@ -34,6 +34,13 @@ def pytest_configure(config):
             signal.signal(sig, _ignore_in_pytest_only)
 
 
+@pytest.fixture
+def no_leftover_containers(monkeypatch):
+    """Opt-in: the project's container listing reports none, for tests that
+    run a cold path but do not model containers (#2206)."""
+    monkeypatch.setattr("core.project_containers.docker_run", lambda args, timeout=30.0: (0, "", ""))
+
+
 @pytest.fixture(autouse=True)
 def _no_real_docker_in_redis_aof_doctor(monkeypatch):
     """Keep the redis-aof doctor probe off the host Docker daemon (#1343).
