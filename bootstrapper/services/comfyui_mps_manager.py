@@ -65,6 +65,7 @@ _INSTALL_COMMAND_TIMEOUT_SECONDS = 30 * 60.0
 _MODEL_SUBDIRS = (
     "checkpoints", "vae", "loras", "clip", "clip_vision", "controlnet",
     "unet", "diffusion_models", "text_encoders", "upscale_models",
+    "latent_upscale_models",
     "embeddings", "ipadapter", "instantid", "animatediff_models",
     "animatediff_motion_lora", "mesh_models", "voice", "audio",
 )
