@@ -1,13 +1,14 @@
 """Voice-activity gate in front of Speaches' OpenAI-compatible transcription route.
 
-POST /v1/audio/transcriptions runs the Silero rule on the upload. Speech is
-forwarded unchanged to Speaches. Non-speech returns an empty transcript in the
-shape Speaches uses for the requested response_format, and Speaches is not called.
-Every other path is not proxied.
+POST /v1/audio/transcriptions checks the Bearer key before it reads the upload,
+then runs the Silero rule. Speech is forwarded unchanged to Speaches. Non-speech
+returns an empty transcript in the shape Speaches uses for the requested
+response_format, and Speaches is not called. Every other path is not proxied.
 """
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 from collections.abc import Awaitable, Callable
@@ -98,7 +99,29 @@ async def _classify(vad: SileroVad, data: bytes, response_format: str) -> tuple[
     return speech, duration
 
 
+def _auth_error(request: Request) -> Response | None:
+    """401 unless Authorization carries the Speaches key; 503 when the gate has none.
+
+    Runs before the upload is read, so an unauthenticated caller cannot make
+    the gate decode audio or reach the VAD.
+    """
+    expected = request.app.state.api_key
+    if not expected:
+        return JSONResponse({"detail": "speech gate has no Speaches key configured"}, status_code=503)
+    supplied = request.headers.get("authorization", "")
+    if not hmac.compare_digest(supplied.encode(), f"Bearer {expected}".encode()):
+        return JSONResponse(
+            {"detail": "a valid Bearer key is required"},
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return None
+
+
 async def _transcribe(request: Request) -> Response:
+    denied = _auth_error(request)
+    if denied is not None:
+        return denied
     parsed = await _read_upload(request)
     if isinstance(parsed, Response):
         return parsed
@@ -124,7 +147,12 @@ def create_app(
     upstream_transport: httpx2.AsyncBaseTransport | None = None,
     upstream_timeout_seconds: float | None = None,
 ) -> FastAPI:
-    """Build the gate. Tests inject ``vad`` and ``upstream_transport``."""
+    """Build the gate. Tests inject ``vad`` and ``upstream_transport``.
+
+    The Speaches key comes from SPEACHES_API_KEY. An empty key makes every
+    transcription return 503, so the gate fails closed.
+    """
+    key = os.environ.get("SPEACHES_API_KEY", "")
     base_url = (upstream_url or os.environ.get("SPEECH_GATE_UPSTREAM_URL") or DEFAULT_UPSTREAM_URL).rstrip("/")
     timeout = upstream_timeout_seconds or float(
         os.environ.get("SPEECH_GATE_UPSTREAM_TIMEOUT_SECONDS", "600")
@@ -152,6 +180,7 @@ def create_app(
     app.state.vad = vad if vad is not None else SileroVad()
     app.state.upstream = upstream
     app.state.upstream_url = base_url
+    app.state.api_key = key
     app.add_middleware(BodySizeLimit, max_bytes=MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES)
 
     app.add_api_route("/health", _health, methods=["GET"])
