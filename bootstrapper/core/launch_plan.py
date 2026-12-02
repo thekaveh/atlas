@@ -124,7 +124,7 @@ CONFIGURE_STAGES: tuple[LaunchStage, ...] = (
     LaunchStage("clear-port-environment", "Clear stale port environment",
                 lambda s, _i: s.unset_port_environment_variables() or True),
     LaunchStage("configure-ports", "Configure ports",
-                lambda s, i: s.handle_port_configuration(i.base_port)),
+                lambda s, i: s.handle_port_configuration(i.base_port, stop_now=False)),
     LaunchStage("validate-supabase-keys", "Validate Supabase keys",
                 lambda s, i: s.validate_supabase_keys(cold_start=i.cold)),
     LaunchStage("generate-encryption-keys", "Generate encryption keys",
@@ -147,6 +147,15 @@ CONFIGURE_STAGES: tuple[LaunchStage, ...] = (
                 _call("validate_localhost_services")),
     LaunchStage("backfill-env", "Backfill .env from .env.example",
                 _call("backfill_missing_env_vars")),
+)
+
+# Stages that act on the running stack. They run after every stage above and,
+# in the linear flow, after the summary confirm, so a declined or failed launch
+# leaves the previous instance up (#2208). They stay out of CONFIGURE_STAGES
+# because that tuple runs before the confirm.
+POST_CONFIRM_STAGES: tuple[LaunchStage, ...] = (
+    LaunchStage("stop-previous-instance", "Stop the previous instance",
+                lambda s, _i: s.stop_previous_instance_for_ports()),
 )
 
 

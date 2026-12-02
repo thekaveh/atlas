@@ -168,6 +168,8 @@ def _run_linear_startup(
         snapshot.restore()  # the cancel notice already says so
     if code is not None:
         return code
+    if not _run_post_confirm_stages(starter, options):
+        return 1
     if not starter.start_managed_host_processes():
         return 1
     if not starter.start_docker_services(
@@ -177,6 +179,34 @@ def _run_linear_startup(
 
     warn_if_submodule_pin_drifted(starter.config_parser.root_dir)
     return _finish_linear_startup(starter, options, summary_payload)
+
+
+def _launch_inputs(options: LinearStartupOptions) -> LaunchInputs:
+    return LaunchInputs(
+        source_args=options.source_args,
+        profile=options.profile or "default",
+        cloud_api_keys=options.cloud_api_keys,
+        user_model_selections=options.user_model_selections,
+        cold=options.cold,
+        base_port=options.base_port,
+        setup_hosts=options.setup_hosts,
+        skip_hosts=options.skip_hosts,
+    )
+
+
+def _run_post_confirm_stages(starter: Any, options: LinearStartupOptions) -> bool:
+    """Run the stages that act on the running stack, after the confirm (#2208)."""
+    inputs = _launch_inputs(options)
+    for stage in launch_plan.POST_CONFIRM_STAGES:
+        result = launch_plan.run_stage(stage, starter, inputs)
+        if result.status == launch_plan.CRASHED:
+            # Escapes as before, to start.py's "Unexpected error" handler.
+            raise result.error
+        if not result.ok:
+            if result.detail:
+                print(f"ERROR: {result.detail}", file=sys.stderr)
+            return False
+    return True
 
 
 def _configure_and_confirm(
@@ -196,16 +226,7 @@ def _configure_and_confirm(
     starter.run_port_migration(options.no_port_migrate)
     # The configuration stages come from the plan the Textual flow also
     # runs, so the two cannot drift apart (#1043).
-    inputs = LaunchInputs(
-        source_args=options.source_args,
-        profile=options.profile or "default",
-        cloud_api_keys=options.cloud_api_keys,
-        user_model_selections=options.user_model_selections,
-        cold=options.cold,
-        base_port=options.base_port,
-        setup_hosts=options.setup_hosts,
-        skip_hosts=options.skip_hosts,
-    )
+    inputs = _launch_inputs(options)
     for stage in launch_plan.CONFIGURE_STAGES:
         result = launch_plan.run_stage(stage, starter, inputs)
         if result.status == launch_plan.CRASHED:
