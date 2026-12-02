@@ -41,7 +41,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1214 attributes the cloud-egress redaction research document (see refresh_notes_2026_11_30_issue_1214).
     # #1222 attributes the MCP Apps research document (see refresh_notes_2026_11_30_issue_1222).
     # #1223 attributes the A2A handoff research document (see refresh_notes_2026_11_30_issue_1223).
-    "tracked_files": 1753,
+    # #2211 attributes three new mixin modules (see refresh_notes_2026_12_02_issue_2211).
+    "tracked_files": 1756,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
@@ -302,6 +303,14 @@ def test_expired_maintenance_review_deadline_fails() -> None:
     mutated["review_by"] = (today - timedelta(days=1)).isoformat()
     with pytest.raises(AssertionError):
         _assert_complexity_baseline_owned(mutated, today=today)
+
+
+def test_file_line_caps_hold() -> None:
+    """The split files may not grow past the caps recorded at the post-split size (#2211)."""
+    caps = json.loads((ROOT / ".maintenance.json").read_text(encoding="utf-8"))["complexity"]["file_line_caps"]
+    for relative, cap in caps.items():
+        lines = len((ROOT / relative).read_text(encoding="utf-8").splitlines())
+        assert lines <= cap, f"{relative}: {lines} lines > cap {cap}"
 
 
 def test_complexity_baseline_is_recomputed_and_regression_bounded() -> None:
