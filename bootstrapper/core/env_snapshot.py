@@ -3,12 +3,21 @@
 Every launch writes ``.env`` before it validates or confirms anything:
 environment preparation, port migration, source and profile overrides, key
 generation. ``EnvSnapshot`` records the file's exact bytes and mode before
-the first write, so a launch that fails, is declined, or exits from the
-wizard without starting puts it back, and the summary can show what the
-launch would change.
+the first write, and the summary can show what the launch would change.
 
-Only ``.env`` is covered. A cold start's volume removal and a running stack
-the port check stopped are Docker effects, not configuration, and stay done.
+It restores ``.env`` on these triggers, and only these:
+
+- the wizard's "No" at the launch summary (TUI), or a declined summary in
+  ``--no-tui``;
+- Ctrl+C or SIGTERM before the launch starts, while the configuration stages
+  and the confirm run.
+
+A failed stage keeps its writes on purpose (#1820). Source normalization it
+wrote persists across a halted launch.
+
+Only ``.env`` is covered. A cold start's volume removal, and a running stack
+the launch stops after the confirm (``stop-previous-instance``, #2208), are
+Docker effects, not configuration, and stay done.
 """
 
 from __future__ import annotations
