@@ -17,6 +17,9 @@ services:
       replicas: ${SPEECH_GATE_SCALE:-0}
     environment:
       SPEECH_GATE_UPSTREAM_URL: http://speaches:8000
+      # The gate checks the caller's Bearer key before it reads audio, so it needs
+      # the Speaches key. It comes from .env through interpolation, not argv (#1381).
+      SPEACHES_API_KEY: ${SPEACHES_API_KEY:-}
     ports:
       # Fallback must match the slot-allocator value in .env.example
       # (SPEECH_GATE_PORT=63061). It applies only when the .env line is missing.

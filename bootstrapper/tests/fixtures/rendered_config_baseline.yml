@@ -4146,6 +4146,7 @@ services:
     deploy:
       replicas: 0
     environment:
+      SPEACHES_API_KEY: ''
       SPEECH_GATE_UPSTREAM_URL: http://speaches:8000
     healthcheck:
       interval: 30s
