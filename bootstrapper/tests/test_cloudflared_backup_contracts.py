@@ -62,15 +62,17 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
                 ),
                 encoding="utf-8",
             )
-MINIO_IMAGE = "pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
-MINIO_CLIENT_IMAGE = "pgsty/mc:RELEASE.2026-09-16T00-00-00Z"
+def _manifest_image(service: str, var: str) -> str:
+    manifest = yaml.safe_load((REPO / "services" / service / "service.yml").read_text(encoding="utf-8"))
+    return next(image["default"] for image in manifest["images"] if image["var"] == var)
+
+
+MINIO_IMAGE = _manifest_image("minio", "MINIO_IMAGE")
+MINIO_CLIENT_IMAGE = _manifest_image("minio", "MINIO_INIT_IMAGE")
 BACKUP_PRODUCTION_IMAGE = "atlas-backup:local"
 # #1288: the backup image bakes /usr/bin/mc from this digest-pinned image, and
 # these are that binary's SHA-256 values on each platform of the index.
-MC_IMAGE = (
-    f"{MINIO_CLIENT_IMAGE}"
-    "@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd"
-)
+MC_IMAGE = MINIO_CLIENT_IMAGE  # already digest-pinned in services/minio/service.yml (#2210)
 MC_RELEASE = "RELEASE.2026-09-16T00-00-00Z"
 MC_SHA256_BY_ARCH = {
     "amd64": "1e745aaf4684ccda198288466d122ebc5a63609247d27497a196a68511b886b8",
@@ -6099,3 +6101,16 @@ def test_postgres_staged_inventory_accepts_dumped_tables_and_rejects_missing_per
     rejected = case in {"missing-permanent-table", "same-count-wrong-name"}
     assert result.returncode == (1 if rejected else 0), result.stderr
     assert ("staged table inventory does not match authenticated backup inventory" in result.stderr) == rejected
+
+def test_ci_backup_pulls_match_their_manifest_defaults() -> None:
+    """Each backup integration pull reference equals its manifest default, in both
+    jobs. A drifted or tag-only reference fails here (#2210)."""
+    workflow = (REPO / ".github/workflows/services-lint.yml").read_text(encoding="utf-8")
+    expected = {
+        _manifest_image("backup", "BACKUP_IMAGE"),
+        _manifest_image("minio", "MINIO_IMAGE"),
+        _manifest_image("minio", "MINIO_INIT_IMAGE"),
+        _manifest_image("neo4j", "NEO4J_GRAPH_DB_IMAGE"),
+    }
+    for default in expected:
+        assert workflow.count(f"timeout 5m docker pull {default}\n") == 2, default
