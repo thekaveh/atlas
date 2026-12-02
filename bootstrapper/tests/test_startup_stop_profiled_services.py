@@ -29,14 +29,18 @@ class FakeDaemon:
 
     A container is a dict: id, name, project (None = no compose label), running,
     profiled (not started by a plain `compose down`), ports (host ports it
-    publishes while running) and refuse_rm (its removal fails).
+    publishes while running), volumes (named volumes it mounts) and refuse_rm
+    (its removal fails). `volumes` is the set of project volumes that exist.
     """
 
     def __init__(self, containers):
         self.containers = {
-            c["id"]: {"running": True, "profiled": False, "ports": (), "refuse_rm": False, **c}
+            c["id"]: {
+                "running": True, "profiled": False, "ports": (), "volumes": (), "refuse_rm": False, **c,
+            }
             for c in containers
         }
+        self.volumes: set[str] = set()
         self.calls: list[list[str]] = []
 
     def compose_down(self, project: str) -> None:
@@ -47,23 +51,45 @@ class FakeDaemon:
 
     def __call__(self, args, timeout=30.0):
         self.calls.append(list(args))
-        verb, rest = args[0], args[1:]
-        if verb == "ps":
-            return self._ps(args)
-        if verb == "stop":
-            for cid in rest:
-                if cid in self.containers:
-                    self.containers[cid]["running"] = False
-            return 0, "", ""
-        if verb == "rm":
-            container = self.containers.get(rest[0])
-            if container is None:
-                return 1, "", f"No such container: {rest[0]}"
-            if container["running"] or container["refuse_rm"]:
-                return 1, "", f"Error response from daemon: cannot remove {container['name']}"
-            del self.containers[rest[0]]
-            return 0, "", ""
-        raise AssertionError(f"unexpected docker call: {args}")
+        handler = {
+            "ps": self._ps, "stop": self._stop, "rm": self._rm,
+            "inspect": self._inspect, "volume": self._volume,
+        }.get(args[0])
+        if handler is None:
+            raise AssertionError(f"unexpected docker call: {args}")
+        return handler(args)
+
+    def _stop(self, args):
+        for cid in args[1:]:
+            if cid in self.containers:
+                self.containers[cid]["running"] = False
+        return 0, "", ""
+
+    def _rm(self, args):
+        cid = args[1]
+        container = self.containers.get(cid)
+        if container is None:
+            return 1, "", f"No such container: {cid}"
+        if container["running"] or container["refuse_rm"]:
+            return 1, "", f"Error response from daemon: cannot remove {container['name']}"
+        del self.containers[cid]
+        return 0, "", ""
+
+    def _inspect(self, args):
+        container = self.containers.get(args[-1])
+        mounts = container["volumes"] if container else ()
+        # Matches the Go template the sweep passes: each volume name, then a space.
+        return 0, "".join(f"{name} " for name in mounts), ""
+
+    def _volume(self, args):
+        if args[1:2] != ["rm"]:
+            raise AssertionError(f"unexpected docker call: {args}")
+        name = args[2]
+        mounted = any(name in c["volumes"] for c in self.containers.values())
+        if mounted or name not in self.volumes:
+            return 1, "", f"Error: volume {name} is in use or does not exist"
+        self.volumes.discard(name)
+        return 0, "", ""
 
     def _ps(self, args):
         fmt = args[args.index("--format") + 1] if "--format" in args else "{{.ID}}\t{{.Names}}"
@@ -333,3 +359,96 @@ def test_warm_start_without_conflicts_neither_stops_nor_probes_docker(tmp_path, 
     assert compose == []
     assert daemon.calls == []
     assert updated == [63000]
+
+
+# --- #2206: the cold paths sweep profiled containers and the volumes they mount ---
+
+SPEACHES_WITH_CACHE = {**SPEACHES, "volumes": ("atlas-speaches-cache",)}
+
+
+def _project_volumes(monkeypatch, manager, owned):
+    # `owned` is a callable so each read sees the fake daemon's current volumes.
+    # The volume listing runs `docker volume ls`; point both readers at the fake.
+    monkeypatch.setattr("core.project_containers.project_volume_names", lambda _project: owned())
+    monkeypatch.setattr(manager, "_project_volume_names", lambda _project: owned())
+
+
+def _cold_start_stream(monkeypatch, manager, daemon, compose):
+    def stream(args, on_line=None):
+        compose.append(list(args))
+        daemon.compose_down("atlas")
+        return 0
+
+    monkeypatch.setattr(manager, "stream_compose", stream)
+
+
+def test_cold_stop_removes_the_profiled_container_and_its_volume(tmp_path, monkeypatch):
+    manager, daemon, _compose = _manager(tmp_path, monkeypatch, [BACKEND, SPEACHES_WITH_CACHE])
+    daemon.volumes = {"atlas-speaches-cache"}
+    _project_volumes(monkeypatch, manager, lambda: sorted(daemon.volumes))
+
+    assert manager.perform_cold_stop_cleanup() is True
+
+    assert daemon.containers == {}
+    assert daemon.volumes == set()
+
+
+def test_cold_start_removes_the_profiled_container_and_its_volume(tmp_path, monkeypatch):
+    manager, daemon, compose = _manager(tmp_path, monkeypatch, [BACKEND, SPEACHES_WITH_CACHE])
+    daemon.volumes = {"atlas-speaches-cache"}
+    _project_volumes(monkeypatch, manager, lambda: sorted(daemon.volumes))
+    _cold_start_stream(monkeypatch, manager, daemon, compose)
+
+    assert manager.perform_cold_start_cleanup() is True
+
+    assert daemon.containers == {}
+    assert daemon.volumes == set()
+
+
+def test_cold_stop_fails_when_the_profiled_container_cannot_be_removed(tmp_path, monkeypatch):
+    stuck = {**SPEACHES_WITH_CACHE, "refuse_rm": True}
+    manager, daemon, _compose = _manager(tmp_path, monkeypatch, [stuck])
+    daemon.volumes = {"atlas-speaches-cache"}
+    _project_volumes(monkeypatch, manager, lambda: sorted(daemon.volumes))
+
+    assert manager.perform_cold_stop_cleanup() is False
+
+    assert "sp1" in daemon.containers
+
+
+def test_plain_stop_keeps_the_profiled_volume(tmp_path, monkeypatch):
+    manager, daemon, _compose = _manager(tmp_path, monkeypatch, [BACKEND, SPEACHES_WITH_CACHE])
+    daemon.volumes = {"atlas-speaches-cache"}
+    _project_volumes(monkeypatch, manager, lambda: sorted(daemon.volumes))
+
+    assert manager.stop_services(remove_volumes=False, remove_orphans=True) == 0
+
+    assert daemon.containers == {}
+    assert daemon.volumes == {"atlas-speaches-cache"}
+
+
+def test_cold_stop_reports_a_volume_no_leftover_mounted(tmp_path, monkeypatch):
+    # An overlay volume that no leftover mounts is not the sweep's to remove; the
+    # volume check still refuses to call the cold stop clean.
+    overlay = "atlas-consumer-cache"
+    manager, daemon, _compose = _manager(tmp_path, monkeypatch, [BACKEND, SPEACHES_WITH_CACHE])
+    daemon.volumes = {"atlas-speaches-cache", overlay}
+    _project_volumes(monkeypatch, manager, lambda: sorted(daemon.volumes))
+
+    assert manager.perform_cold_stop_cleanup() is False
+
+    assert daemon.volumes == {overlay}
+
+
+def test_cold_sweep_never_removes_an_external_volume(tmp_path, monkeypatch):
+    # A volume without this project's label is external. A leftover may mount it,
+    # but the sweep must leave it alone.
+    external = {**SPEACHES, "volumes": ("shared-models",)}
+    manager, daemon, _compose = _manager(tmp_path, monkeypatch, [external])
+    daemon.volumes = {"shared-models"}
+    _project_volumes(monkeypatch, manager, lambda: [])
+
+    assert manager.perform_cold_stop_cleanup() is True
+
+    assert daemon.containers == {}
+    assert daemon.volumes == {"shared-models"}

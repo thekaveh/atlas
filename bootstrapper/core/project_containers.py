@@ -13,6 +13,8 @@ import re
 import subprocess
 from typing import Callable, Iterable, Optional
 
+from utils.system import project_volume_names
+
 PROJECT_LABEL = "com.docker.compose.project"
 # A published host port in `docker ps` output: "0.0.0.0:63519->8000/tcp",
 # "[::]:63000-63002->8000-8002/tcp". Group 1 is the first port, group 2 the
@@ -70,13 +72,19 @@ def project_containers(
     return [(cid, name) for cid, _sep, name in rows if cid]
 
 
-def remove_project_leftovers(project: str, emit: Callable[[str], None]) -> int:
+def remove_project_leftovers(
+    project: str, emit: Callable[[str], None], *, remove_volumes: bool = False
+) -> int:
     """Stop and remove this project's containers that ``down`` left behind.
 
     Only containers carrying this project's compose label are listed, so
     another project's or an unlabelled container is never touched. The final
     listing is the verdict: a container that still exists after the removal
     attempts fails the stop. Returns 0 when none remain, otherwise 1.
+
+    ``remove_volumes`` is for the cold paths. The project volumes the leftovers
+    mounted are then removed too. Only a volume carrying this project's label
+    and mounted by a leftover is removed, never an external one.
     """
     leftovers = project_containers(project)
     if leftovers is None:
@@ -95,6 +103,7 @@ def remove_project_leftovers(project: str, emit: Callable[[str], None]) -> int:
         f"compose down (profiled services are outside its default scope): "
         f"{names}. Stopping and removing them."
     )
+    held = _held_project_volumes(project, leftovers) if remove_volumes else []
     failures = _stop_and_remove(leftovers)
 
     remaining = project_containers(project)
@@ -107,6 +116,43 @@ def remove_project_leftovers(project: str, emit: Callable[[str], None]) -> int:
     if remaining:
         _report_unremoved(project, remaining, failures, emit)
         return 1
+    if held:
+        return _remove_volumes(project, held, emit)
+    return 0
+
+
+def _held_project_volumes(project: str, leftovers: list[tuple[str, str]]) -> list[str]:
+    """Project-labelled volumes that the leftover containers mount. Read before
+    they are removed. When the volume listing fails, nothing is removed, and
+    the cold run's volume report still flags any volume that survives."""
+    owned = project_volume_names(project)
+    if not owned:
+        return []
+    mounted = {volume for cid, _name in leftovers for volume in _mounted_volumes(cid)}
+    return sorted(mounted.intersection(owned))
+
+
+def _mounted_volumes(cid: str) -> list[str]:
+    rc, out, _err = docker_run(
+        ['inspect', '-f', '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}', cid]
+    )
+    return out.split() if rc == 0 else []
+
+
+def _remove_volumes(project: str, volumes: list[str], emit: Callable[[str], None]) -> int:
+    failures: list[str] = []
+    for name in volumes:
+        rc, _out, err = docker_run(['volume', 'rm', name], timeout=60)
+        if rc != 0:
+            failures.append(f"{name}: {(err or 'docker volume rm failed').strip()}")
+    if failures:
+        emit(
+            f"❌ Could not remove the volumes held by the leftover containers of project "
+            f"{project}: {'; '.join(failures)}. Remove them with docker volume rm, then run "
+            "the cold command again."
+        )
+        return 1
+    emit(f"    - removed the volumes held by the leftover containers: {', '.join(volumes)}")
     return 0
 
 
