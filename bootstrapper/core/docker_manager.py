@@ -421,7 +421,9 @@ class DockerManager:
         """
         args = ['down'] + ['--volumes'] * remove_volumes + ['--remove-orphans'] * remove_orphans
         down_rc = self.execute_compose_command(args)
-        leftover_rc = remove_project_leftovers(self._project_name(), self._on_command)
+        leftover_rc = remove_project_leftovers(
+            self._project_name(), self._on_command, remove_volumes=remove_volumes,
+        )
         return down_rc or leftover_rc
 
     def _project_name(self) -> str:
@@ -764,9 +766,11 @@ class DockerManager:
             # holding credentials that the cold start is about to rotate.
             if result != 0 or getattr(self, "teardown_overlays_dropped", False):
                 return False
-            return not self._report_surviving_volumes(
-                self.project_name_override or self.config_parser.get_project_name(), self._on_command,
-            )
+            # `down` misses profiled services such as Speaches. Their containers
+            # and the volumes they mount go before the volume check (#2206).
+            if remove_project_leftovers(self._project_name(), self._on_command, remove_volumes=True):
+                return False
+            return not self._report_surviving_volumes(self._project_name(), self._on_command)
         finally:
             self.project_name_override = previous_project
     
@@ -775,7 +779,7 @@ class DockerManager:
 
         Host-wide Docker pruning is deliberately not part of project cleanup.
         """
-        project_name = self.project_name_override or self.config_parser.get_project_name()
+        project_name = self._project_name()
         self._on_command("    - Stopping containers and removing volumes...")
         result = self.execute_compose_command(
             ['down', '--volumes', '--remove-orphans'],
@@ -784,6 +788,10 @@ class DockerManager:
         # Volumes declared only by dropped consumer overlays survive a
         # base-stack `down --volumes`; never report that as a full wipe.
         if result != 0 or getattr(self, "teardown_overlays_dropped", False):
+            return False
+        # `down` misses profiled services such as Speaches, which would keep
+        # their volume alive. Sweep their containers and volumes first (#2206).
+        if remove_project_leftovers(project_name, self._on_command, remove_volumes=True):
             return False
         # Nothing records which consumer manifest started the stack, so a bare
         # --cold drops overlay-only volumes from the compose model and leaves
@@ -851,7 +859,7 @@ class DockerManager:
         """
         try:
             cmd = self.get_compose_command()
-            project_name = self.project_name_override or self.config_parser.get_project_name()
+            project_name = self._project_name()
             cmd.extend(['-p', project_name])
             if self.config_parser.env_file_exists():
                 cmd.append(f'--env-file={self.config_parser.env_file_path}')
@@ -887,7 +895,7 @@ class DockerManager:
         """
         try:
             cmd = self.get_compose_command()
-            project_name = self.project_name_override or self.config_parser.get_project_name()
+            project_name = self._project_name()
             cmd.extend(['-p', project_name])
             if self.config_parser.env_file_exists():
                 cmd.append(f'--env-file={self.config_parser.env_file_path}')
@@ -978,7 +986,7 @@ class DockerManager:
         """Inspect compose services via ``docker compose ps --format json``."""
         try:
             cmd = self.get_compose_command()
-            project_name = self.project_name_override or self.config_parser.get_project_name()
+            project_name = self._project_name()
             cmd.extend(['-p', project_name])
             if self.config_parser.env_file_exists():
                 cmd.append(f'--env-file={self.config_parser.env_file_path}')
@@ -1049,7 +1057,7 @@ class DockerManager:
         full_cmd = self.detect_docker_compose_command().split()
         if top_level_flags:
             full_cmd.extend(top_level_flags)
-        project_name = self.project_name_override or self.config_parser.get_project_name()
+        project_name = self._project_name()
         full_cmd.extend(['-p', project_name])
         if use_env_file and self.config_parser.env_file_exists():
             full_cmd.extend([f'--env-file={self.config_parser.env_file_path}'])

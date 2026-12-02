@@ -31,6 +31,11 @@ from core.config_parser import (
 
 # ── normalize_project_name ───────────────────────────────────────────────────
 
+# Cold paths sweep profiled containers after `down` (#2206). These tests stub
+# compose and volumes, not containers, so the sweep finds none.
+pytestmark = pytest.mark.usefixtures("no_leftover_containers")
+
+
 @pytest.mark.parametrize(
     "raw,expected",
     [

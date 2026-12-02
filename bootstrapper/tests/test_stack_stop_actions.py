@@ -36,6 +36,11 @@ from ui.textual.screens.wizard_screen import WizardScreen  # noqa: E402
 from ui.textual.widgets.prompt_panel import PromptOption, PromptStep  # noqa: E402
 
 
+# Cold paths sweep profiled containers after `down` (#2206). These tests stub
+# compose and volumes, not containers, so the sweep finds none.
+pytestmark = pytest.mark.usefixtures("no_leftover_containers")
+
+
 class _App(App):
     def __init__(self, screen: WizardScreen) -> None:
         super().__init__()
