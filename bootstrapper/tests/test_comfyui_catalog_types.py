@@ -97,14 +97,14 @@ def test_bundle_entry_can_declare_multiple_targeted_files():
     ]
 
 
-def test_category_target_dir_covers_all_17_categories():
-    # 17 categories total: checkpoint, vae, lora, controlnet, ipadapter,
-    # instantid, upscaler, embedding, clip, animatediff, motion_lora,
+def test_category_target_dir_covers_all_18_categories():
+    # 18 categories total: checkpoint, vae, lora, controlnet, ipadapter,
+    # instantid, upscaler, latent_upscaler (ComfyUI-Steppe, #2230), embedding, clip, animatediff, motion_lora,
     # video_model, voice_model, audio_model, mesh_model,
     # diffusion_models (FLUX/DiT/Krea 2/SD3), text_encoders (t5xxl, Qwen3-VL).
     assert set(CATEGORY_TARGET_DIR.keys()) == {
         "checkpoint", "vae", "lora", "controlnet",
-        "ipadapter", "instantid", "upscaler", "embedding",
+        "ipadapter", "instantid", "upscaler", "latent_upscaler", "embedding",
         "clip", "animatediff", "motion_lora", "video_model",
         "voice_model", "audio_model", "mesh_model",
         "diffusion_models", "text_encoders",
