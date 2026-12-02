@@ -860,3 +860,13 @@ def test_empty_model_plan_publishes_digest_bound_ready_status(tmp_path: Path) ->
     assert fields[1] == hashlib.sha256(b"").hexdigest()
     assert fields[2:] == ["ready", "0", "0"]
     assert not counter.exists()
+
+
+def test_latent_upscale_row_downloads_into_its_folder(tmp_path: Path) -> None:
+    # #2230: the latent_upscaler category maps to the folder ComfyUI-Steppe reads.
+    result, models, _counter = _run(
+        tmp_path, _row(category="latent_upscaler", target_dir="latent_upscale_models")
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (models / "latent_upscale_models/model.bin").read_bytes() == PAYLOAD
+    _assert_no_transfer_debris(models)
