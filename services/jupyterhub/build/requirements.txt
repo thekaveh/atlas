@@ -140,7 +140,7 @@ torchmetrics==1.4.2
 # trace-path and 3.17.0 scorer/autolog fixes. The notebook uses only the
 # tracking client against the separately deployed MLflow service, so this is a
 # client pin and moves independently of that service's own image pin.
-mlflow==3.17.2
+mlflow==3.18.0
 
 # Graph Neural Networks (PyG). torch-geometric is a pure-Python wheel on PyPI
 # and runs on its native fallbacks, so the image no longer depends on the
