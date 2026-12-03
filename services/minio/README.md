@@ -158,7 +158,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 |---|---|---|---|
 | S3-compatible artifact storage | supported | tested | Atlas exposes the MinIO S3 API and console directly and through Kong for in-stack artifacts, lakehouse data, traces, models, and backups. |
 | Scoped consumer bucket provisioning | supported | tested | The idempotent init service creates built-in and declared extra-consumer buckets, policies, and service-account credentials with scoped access. |
-| Highly available storage lifecycle controls | not-supported | documented | The stock single-node deployment configures no replication, object versioning, lifecycle retention, or server-side encryption policy. |
+| Highly available storage lifecycle controls | not-supported | documented | The stock single-node deployment configures no replication, object versioning, or server-side encryption policy. `minio-init` can apply expiry rules to the `spark-history` bucket and the Langfuse `events/` prefix when their retention variables are non-zero; see `MINIO_SPARK_HISTORY_RETENTION_DAYS` and `MINIO_LANGFUSE_EVENTS_RETENTION_DAYS` (#1360). |
 
 ## 11. Troubleshooting
 
@@ -242,6 +242,6 @@ _No high-confidence opportunities identified._
 <a id="106-future--unused-features-in-this-service"></a>
 
 - **Bucket notifications (webhook/Redis/NATS targets)** — *Why pursue:* MinIO can POST object-created events to a webhook or Redis stream. Backend, n8n and Weaviate could react to uploads instead of polling. *Effort:* medium.
-- **Object lifecycle rules (expiration + versioning)** — *Why pursue:* the `jupyter` bucket grows without limit, and the proposed ComfyUI upload hook (§12.4) would add another unbounded bucket. Per-bucket ILM rules (expire after N days, keep N versions) are one `mc ilm` config in `init-minio.sh`. *Effort:* small.
+- **Object lifecycle rules for the remaining buckets, and versioning** — *Why pursue:* expiry rules for `spark-history` and the Langfuse `events/` prefix shipped (#1360). The `jupyter` bucket and the proposed ComfyUI upload hook (§12.4) still grow without limit, and no bucket keeps object versions. Add more `apply_expiry_rule` calls in `init-minio.sh`, and add versioning separately. *Effort:* small.
 - **Server-side encryption (SSE-S3 / SSE-KMS)** — *Why pursue:* the stack stores secrets and user uploads in plaintext on the host volume. SSE-S3 with a generated KEK encrypts at rest with no consumer change. *Effort:* medium.
 - **STS / AssumeRole for per-user JupyterHub creds** — *Why pursue:* replaces the single shared `MINIO_JUPYTER_*` credential with short-lived per-user tokens. *Effort:* large.
