@@ -260,4 +260,29 @@ prune_superseded_accounts() {
 prune_superseded_accounts
 rm -f "$access_keys_file"
 
+# Object-expiry rules (#1360). A retention of 0 creates no rule. `mc ilm import`
+# replaces the whole lifecycle configuration of these buckets, so a rerun leaves
+# exactly one rule, and a rule set by hand on either bucket is replaced on the next
+# run. `mc ilm rule add` would add a duplicate on every run.
+apply_expiry_rule() { # apply_expiry_rule <bucket> <prefix> <days> <rule-id>
+    case "$3" in
+        ''|*[!0-9]*)
+            echo "minio-init: ERROR — retention for '$1' must be a whole number of days, got '$3'" >&2
+            exit 1
+            ;;
+    esac
+    if [ "$3" -eq 0 ]; then
+        echo "minio-init: no expiry rule for local/$1 (retention 0)"
+        return 0
+    fi
+    rule_file="/tmp/$4.json"
+    printf '{"Rules":[{"ID":"%s","Status":"Enabled","Filter":{"Prefix":"%s"},"Expiration":{"Days":%s}}]}\n' \
+        "$4" "$2" "$3" > "$rule_file"
+    echo "minio-init: expiry rule '$4' on local/$1 (prefix '$2', $3 days)"
+    mc ilm import "local/$1" < "$rule_file" >/dev/null
+    rm -f "$rule_file"
+}
+apply_expiry_rule "$MINIO_BUCKET_SPARK_HISTORY" "" "${MINIO_SPARK_HISTORY_RETENTION_DAYS:-0}" atlas-spark-history-expire
+apply_expiry_rule "$MINIO_BUCKET_LANGFUSE" "events/" "${MINIO_LANGFUSE_EVENTS_RETENTION_DAYS:-0}" atlas-langfuse-events-expire
+
 echo "minio-init: provisioning complete"
