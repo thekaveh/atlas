@@ -194,10 +194,10 @@ env:
     description: "Bucket minio-init creates for the langfuse service account. Langfuse uses it for event, media and batch-export uploads."
     default: langfuse
   - name: MINIO_SPARK_HISTORY_RETENTION_DAYS
-    description: "Days before minio-init's expiry rule removes Spark event logs from the spark-history bucket. 0 creates no rule. The History Server is off by default, so the logs are read only when it is enabled."
+    description: "Days before minio-init's expiry rule removes Spark event logs from the spark-history bucket. 0 creates no rule and removes the one an earlier run applied. The History Server is off by default, so the logs are read only when it is enabled."
     default: "30"
   - name: MINIO_LANGFUSE_EVENTS_RETENTION_DAYS
-    description: "Days before the expiry rule removes Langfuse's raw ingested events under events/ in the langfuse bucket. 0 (the default) creates no rule, because Langfuse may read those events again; confirm that before a non-zero default."
+    description: "Days before the expiry rule removes Langfuse's raw ingested events under events/ in the langfuse bucket. 0 (the default) creates no rule, because Langfuse may read those events again, and removes the one an earlier run applied; confirm that before a non-zero default."
     default: "0"
   - name: MINIO_LANGFUSE_ACCESS_KEY
     default: ""

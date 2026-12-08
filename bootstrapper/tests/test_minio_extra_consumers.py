@@ -485,6 +485,18 @@ def test_a_retention_of_zero_creates_no_expiry_rule(tmp_path: Path) -> None:
     assert not (tmp_path / "capture" / "ilm-langfuse.json").exists()
 
 
+def test_a_retention_of_zero_removes_the_rule_an_earlier_run_applied(tmp_path: Path) -> None:
+    # Setting a retention back to 0 must stop expiry, not leave the old rule.
+    result, log = _run_minio_init(
+        tmp_path,
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0"},
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ilm rule rm --id atlas-spark-history-expire local/spark-history" in log
+    assert "ilm rule rm --id atlas-langfuse-events-expire local/langfuse" in log
+
+
 @pytest.mark.parametrize("value", ["abc", "-1", "30d", "1.5"])
 def test_a_non_numeric_retention_fails_closed_before_any_rule(tmp_path: Path, value: str) -> None:
     result, log = _run_minio_init(tmp_path, {"MINIO_SPARK_HISTORY_RETENTION_DAYS": value})

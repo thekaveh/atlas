@@ -260,7 +260,8 @@ prune_superseded_accounts() {
 prune_superseded_accounts
 rm -f "$access_keys_file"
 
-# Object-expiry rules (#1360). A retention of 0 creates no rule. `mc ilm import`
+# Object-expiry rules (#1360). A retention of 0 creates no rule and removes the
+# Atlas rule an earlier non-zero run applied, so 0 stops expiry. `mc ilm import`
 # replaces the whole lifecycle configuration of these buckets, so a rerun leaves
 # exactly one rule, and a rule set by hand on either bucket is replaced on the next
 # run. `mc ilm rule add` would add a duplicate on every run.
@@ -273,6 +274,8 @@ apply_expiry_rule() { # apply_expiry_rule <bucket> <prefix> <days> <rule-id>
     esac
     if [ "$3" -eq 0 ]; then
         echo "minio-init: no expiry rule for local/$1 (retention 0)"
+        # Absent on a bucket that never had the rule; that error is expected.
+        mc ilm rule rm --id "$4" "local/$1" >/dev/null 2>&1 || true
         return 0
     fi
     rule_file="/tmp/$4.json"

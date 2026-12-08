@@ -44,7 +44,7 @@ When enabled, the family starts:
 - `langfuse-web`: serves the UI and ingestion APIs.
 - `langfuse-worker`: processes queued ingestion work.
 
-Event retention: `minio-init` applies an expiry rule to the `events/` prefix of the Langfuse bucket when `MINIO_LANGFUSE_EVENTS_RETENTION_DAYS` is non-zero. The default is `0`, so no rule is created. Langfuse may read raw events again for reprocessing, so check the pinned version's documentation before you choose a non-zero value (#1360).
+Event retention: `minio-init` applies an expiry rule to the `events/` prefix of the Langfuse bucket when `MINIO_LANGFUSE_EVENTS_RETENTION_DAYS` is non-zero. The default is `0`, so no rule is created; setting it back to `0` removes the rule an earlier run applied. Langfuse may read raw events again for reprocessing, so check the pinned version's documentation before you choose a non-zero value (#1360).
 
 LiteLLM receives `LANGFUSE_HOST`, `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, and `LANGFUSE_SECRET_KEY`. The generated LiteLLM config adds `success_callback: ["langfuse"]` and `failure_callback: ["langfuse"]` only while `LANGFUSE_SOURCE=container`. Disabling Langfuse removes both callbacks on the next config render. Existing Prometheus callbacks stay in place.
 
