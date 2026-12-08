@@ -23,7 +23,6 @@ import time
 import uuid
 
 import pytest
-import yaml
 
 from tests.seed_harness import (
     begin_reconciliation_after_interruption,
@@ -64,10 +63,9 @@ BACKUP = REPO / "services/backup/init/scripts/backup-all.sh"
 S3_CLIENT = REPO / "services/backup/init/scripts/s3-client.sh"
 # The digest-pinned reference the backup manifest ships and CI pulls (#2210). A
 # digest pull leaves no bare `postgres:17.11-alpine` tag, so the tag cannot be probed.
-POSTGRES_IMAGE = next(
-    image["default"]
-    for image in yaml.safe_load((REPO / "services/backup/service.yml").read_text(encoding="utf-8"))["images"]
-    if image["var"] == "BACKUP_IMAGE"
+# Kept literal: test_seed_partition_layout fails on a manifest bump until this moves.
+POSTGRES_IMAGE = (
+    "postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
 )
 COMMAND_TIMEOUT = 30
 POSTGRES_CREATE_TIMEOUT = 60
