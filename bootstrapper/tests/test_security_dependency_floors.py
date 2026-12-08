@@ -178,7 +178,7 @@ def test_airflow_overlay_remains_compatible_with_the_upstream_image() -> None:
 
     assert {
         "botocore<1.43.76",
-        "filelock>=4.2.1,<5",
+        "filelock>=4.3.0,<5",
         "importlib-metadata<9",
         "protobuf<6.34",
         "websockets<17",
@@ -507,9 +507,9 @@ def test_docling_filelock_floor_covers_supported_python() -> None:
     assert requirement.marker is None
     assert all(Version(python_version) in SpecifierSet(project["requires-python"])
                for python_version in ("3.11.5", "3.12", "3.13"))
-    assert str(requirement.specifier) == ">=4.2.1"
+    assert str(requirement.specifier) == ">=4.3.0"
     gpu = _text("services/docling/provider/gpu/requirements.txt")
-    assert "\nfilelock>=4.2.1\n" in gpu
+    assert "\nfilelock>=4.3.0\n" in gpu
 
 
 @pytest.mark.parametrize("python_version", ("3.11", "3.12", "3.13"))
@@ -520,7 +520,7 @@ def test_docling_filelock_lock_covers_supported_python(python_version) -> None:
         "services/docling/provider/localhost/uv.lock", "filelock", environment,
     )
     assert len(selected) == 1
-    assert Version(selected[0]) >= Version("4.2.1")
+    assert Version(selected[0]) >= Version("4.3.0")
 
 
 @pytest.mark.parametrize(("python_version", "platform"), (

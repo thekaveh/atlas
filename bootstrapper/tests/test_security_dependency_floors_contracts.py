@@ -209,9 +209,10 @@ def test_asset_worker_toolchain_uses_an_audited_npm_lock() -> None:
     helper = _text("scripts/gltf-transform-postprocess.sh")
 
     assert package["dependencies"]["@gltf-transform/cli"] == "4.5.1"
-    assert package["overrides"]["sharp"] == "0.35.5"
-    # Clears GHSA-3g3m-2fjr-6pw4 (glob 10) and GHSA-g3hv-75wg-m249 (minimatch 9).
-    assert package["overrides"]["glob"] == "14.0.3"
+    # glob 14.0.8 clears GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c and
+    # GHSA-c6wh-w8c3-cv3g; minimatch 11.0.11 clears GHSA-g3hv-75wg-m249,
+    # GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (#2283).
+    assert package["overrides"] == {"sharp": "0.35.5", "glob": "14.0.8", "minimatch": "11.0.11"}
     assert "package-lock.json" in dockerfile
     assert "npm ci --omit=dev" in dockerfile
     assert "npm install -g" not in dockerfile
@@ -619,12 +620,12 @@ def _exported_bootstrapper_pillow_versions(environment):
         ('pillow', '13.0.0'),
         ('setuptools', '84.1.0'),
         ('gitpython', '3.2.1'),
-        ('mlflow', '3.17.2'),
+        ('mlflow', '3.18.0'),
         ('aiohttp', '3.14.4'),
         ('authlib', '1.9.1'),
         ('banks', '2.5.1'),
         ('dnspython', '2.9.2'),
-        ('filelock', '4.2.1'),
+        ('filelock', '4.3.0'),
         ('msgpack', '1.2.3'),
         ('opentelemetry-api', '1.45.2'),
         ('nltk', '3.10.4'),
@@ -638,9 +639,9 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
     assert len(selected) == 1
     assert Version(fixed) in selected[0].specifier
     previous = {"fastmcp": "3.4.4", "brotli": "1.2.0", "pillow": "12.3.0",
-                "setuptools": "84.0.0", "gitpython": "3.1.62", "mlflow": "3.16.0",
+                "setuptools": "84.0.0", "gitpython": "3.1.62", "mlflow": "3.17.2",
                 "aiohttp": "3.14.3", "authlib": "1.8.0", "banks": "2.5.0",
-                "dnspython": "2.8.0", "filelock": "3.32.6", "msgpack": "1.2.2",
+                "dnspython": "2.8.0", "filelock": "4.2.1", "msgpack": "1.2.2",
                 "opentelemetry-api": "1.44.0", "nltk": "3.10.3"}
     assert Version(previous[name]) not in selected[0].specifier
 
@@ -656,7 +657,7 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
         ('dnspython', '2.9.2'),
         ('fastmcp', '3.4.10'),
         ('fastmcp-slim', '3.4.10'),
-        ('filelock', '4.2.1'),
+        ('filelock', '4.3.3'),
         ('gitpython', '3.2.1'),
         ('msgpack', '1.2.3'),
         ('opentelemetry-api', '1.45.2'),
@@ -665,9 +666,9 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
         ('opentelemetry-semantic-conventions', '0.66b2'),
         ('pillow', '13.0.0'),
         ('setuptools', '84.1.0'),
-        ('mlflow', '3.17.2'),
-        ('mlflow-skinny', '3.17.2'),
-        ('mlflow-tracing', '3.17.2'),
+        ('mlflow', '3.18.0'),
+        ('mlflow-skinny', '3.18.0'),
+        ('mlflow-tracing', '3.18.0'),
         ('nltk', '3.10.4'),
     ),
 )
@@ -681,7 +682,7 @@ def test_jupyter_repaired_lock_contains_the_compatible_fixed_family(name, fixed)
     ("pillow", "13.0.0", "12.3.0"),
     ("aiohttp", "3.14.4", "3.14.3"),
     ("setuptools", "84.1.0", "83.0.0"),
-    ("filelock", "4.2.1", "3.32.2"),
+    ("filelock", "4.3.0", "4.2.1"),
     ("msgpack", "1.2.3", "1.2.1"),
     ("certifi", "2026.10.19", "2026.7.22"),
     ("transformers", "5.10.0", "5.5.0"),
@@ -697,7 +698,7 @@ def test_nemo_gpu_repaired_dependencies_reject_older_vulnerable_versions(name, f
 
 @pytest.mark.parametrize(("name", "fixed"), (
     ("pillow", "13.0.0"), ("aiohttp", "3.14.4"), ("yarl", "1.25.1"),
-    ("setuptools", "84.1.0"), ("filelock", "4.2.1"), ("msgpack", "1.2.3"),
+    ("setuptools", "84.1.0"), ("filelock", "4.3.3"), ("msgpack", "1.2.3"),
 ))
 def test_nemo_gpu_repaired_lock_keeps_the_fixed_leaf_family(name, fixed):
     assert dict(

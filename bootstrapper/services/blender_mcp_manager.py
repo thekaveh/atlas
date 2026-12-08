@@ -24,7 +24,10 @@ Security (#759 C3): the source ships **disabled**; the managed bridge binds
 **loopback only** (the manager refuses any other bind unless
 ``BLENDER_MCP_ALLOW_REMOTE=true``), because ``execute_code`` runs arbitrary
 Python inside Blender. Exposing it beyond localhost is explicitly the
-operator's decision, twice over.
+operator's decision, twice over. Loopback does not keep stack containers out
+(they reach it through ``host.docker.internal``), so (#1378) Atlas refuses to
+start the managed bridge while JupyterHub or n8n is enabled, unless
+``BLENDER_MCP_ALLOW_CONTAINER_REACH=true``. An enabled Open WebUI only warns.
 
 All host effects go through thin stdlib calls so the manager is fully
 unit-testable with mocks on CI; the real round-trip is a Darwin live test.
@@ -190,6 +193,9 @@ class BlenderMcpManager:
         addon_sha256: str = DEFAULT_ADDON_SHA256,
         addon_file: str = "",
         allow_remote: bool = False,
+        allow_container_reach: bool = False,
+        container_reach_services: tuple[str, ...] = (),
+        container_warn_services: tuple[str, ...] = (),
     ) -> None:
         self.state_dir = Path(state_dir).expanduser()
         self.port = int(port)
@@ -199,6 +205,12 @@ class BlenderMcpManager:
         self.addon_sha256 = (addon_sha256 or "").strip().lower()
         self.addon_file = (addon_file or "").strip()
         self.allow_remote = allow_remote
+        # Enabled services whose containers run user code and can reach the
+        # bridge through host.docker.internal (#1378): the first set refuses
+        # the managed start, the second (Open WebUI) only warns.
+        self.allow_container_reach = allow_container_reach
+        self.container_reach_services = tuple(container_reach_services)
+        self.container_warn_services = tuple(container_warn_services)
         self.addon_path = self.state_dir / "addon.py"
         self.launcher_path = self.state_dir / "launcher.py"
         self.pid_file = self.state_dir / "blender-mcp.pid"
@@ -258,6 +270,7 @@ class BlenderMcpManager:
                 f"arbitrary Python. Set BLENDER_MCP_ALLOW_REMOTE=true only if "
                 f"you own the network boundary.",
             )
+        self._check_container_reach(result)
         if self.addon_file:
             override = Path(self.addon_file).expanduser()
             if override.exists():
@@ -285,6 +298,33 @@ class BlenderMcpManager:
         else:
             result.add("process", _OK, "port free; not yet running")
         return result
+
+    def _check_container_reach(self, result: PreflightResult) -> None:
+        """Containers that run user code reach the loopback bridge through
+        host.docker.internal (#1378): JupyterHub or n8n fails unless
+        BLENDER_MCP_ALLOW_CONTAINER_REACH=true; Open WebUI only warns."""
+        if not self.container_reach_services:
+            result.add("container-reach", _OK, "no container that runs user code is enabled")
+        elif self.allow_container_reach:
+            result.add(
+                "container-reach", _WARN,
+                f"{', '.join(self.container_reach_services)} can reach the bridge through "
+                f"host.docker.internal; BLENDER_MCP_ALLOW_CONTAINER_REACH=true accepts that.",
+            )
+        else:
+            result.add(
+                "container-reach", _FAIL,
+                f"{', '.join(self.container_reach_services)} can reach the unauthenticated bridge "
+                f"through host.docker.internal and run arbitrary Python on the host. Disable them "
+                f"or set BLENDER_MCP_ALLOW_CONTAINER_REACH=true.",
+            )
+        if self.container_warn_services:
+            result.add(
+                "container-reach-warn", _WARN,
+                f"{', '.join(self.container_warn_services)} can reach the unauthenticated bridge "
+                f"through host.docker.internal; its tools and functions run Python. Atlas does "
+                f"not refuse this; allow only trusted users to add tools.",
+            )
 
     def _check_port_range(self, result: PreflightResult) -> None:
         if not 1 <= self.port <= 65535:  # a pool instance's base + index (#851)
@@ -349,12 +389,23 @@ class BlenderMcpManager:
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
-    def _start_locked(self, wait_timeout: float) -> ProcessStatus:
+    def _refuse_unsafe_start(self) -> None:
+        """start() repeats the preflight bind and container-reach (#1378)
+        guards, so a direct start cannot bypass them."""
         if not self._bind_is_loopback() and not self.allow_remote:
             raise BlenderMcpError(
                 f"refusing non-loopback bind {self.bind} (execute_code runs "
                 f"arbitrary Python); set BLENDER_MCP_ALLOW_REMOTE=true to override"
             )
+        if self.container_reach_services and not self.allow_container_reach:
+            raise BlenderMcpError(
+                f"refusing to start: {', '.join(self.container_reach_services)} can reach the "
+                f"bridge through host.docker.internal (execute_code runs arbitrary Python); "
+                f"disable them or set BLENDER_MCP_ALLOW_CONTAINER_REACH=true"
+            )
+
+    def _start_locked(self, wait_timeout: float) -> ProcessStatus:
+        self._refuse_unsafe_start()
         from services import refuse_untrusted_tracked_pid
         refuse_untrusted_tracked_pid(
             (self._read_pid() or self._untracked_pid, self.pid_file),
@@ -763,6 +814,9 @@ def _pool_member(base: BlenderMcpManager, index: int) -> BlenderMcpManager:
         base.state_dir / "instances" / str(index), port=base.port + index, bind=base.bind,
         blender_path=base.blender_path, addon_ref=base.addon_ref,
         addon_sha256=base.addon_sha256, addon_file=base.addon_file, allow_remote=base.allow_remote,
+        allow_container_reach=base.allow_container_reach,
+        container_reach_services=base.container_reach_services,
+        container_warn_services=base.container_warn_services,
     )
     member.pool_index = index
     member.pool_size = base.pool_size
@@ -871,6 +925,12 @@ def manager_from_env(env: dict[str, str]) -> BlenderMcpManager:
     raw_port = _get("BLENDER_MCP_LOCALHOST_PORT", "9876")
     if not (raw_port.isascii() and raw_port.isdigit()):  # malformed env must not traceback the launch/CLI
         raw_port = "9876"
+    reach = tuple(
+        name for name, key in (("JupyterHub", "JUPYTERHUB_SOURCE"), ("n8n", "N8N_SOURCE"))
+        if _get(key, "disabled").lower() != "disabled"
+    )
+    warn = ("Open WebUI",) if _get("OPEN_WEB_UI_SOURCE", "disabled").lower() != "disabled" else ()
+    allow_reach = _get("BLENDER_MCP_ALLOW_CONTAINER_REACH", "false").lower() == "true"
     manager = BlenderMcpManager(
         state_dir=_get("BLENDER_MCP_STATE_DIR", "~/.atlas/blender-mcp"),
         port=int(raw_port),
@@ -880,6 +940,9 @@ def manager_from_env(env: dict[str, str]) -> BlenderMcpManager:
         addon_sha256=_get("BLENDER_MCP_ADDON_SHA256", DEFAULT_ADDON_SHA256),
         addon_file=_get("BLENDER_MCP_ADDON_FILE"),
         allow_remote=_get("BLENDER_MCP_ALLOW_REMOTE", "false").lower() == "true",
+        allow_container_reach=allow_reach,
+        container_reach_services=reach,
+        container_warn_services=warn,
     )
     manager.pool_size = pool_size(env)
     return manager

@@ -178,6 +178,7 @@
 | BLENDER_MCP_INSTANCES | blender-mcp | 1 | Size of the managed-localhost pool, 1 to 16 (consumer manifest blender_mcp.instances). Instance 0 uses BLENDER_MCP_STATE_DIR and BLENDER_MCP_LOCALHOST_PORT; instance i uses &lt;state dir&gt;/instances/i and port BLENDER_MCP_LOCALHOST_PORT+i. Excess instances stop at the next start. |
 | BLENDER_MCP_BIND | blender-mcp | 127.0.0.1 | Bind address for the managed headless bridge. Loopback-only by default — execute_code runs arbitrary Python inside Blender; any other value is refused unless BLENDER_MCP_ALLOW_REMOTE=true. |
 | BLENDER_MCP_ALLOW_REMOTE | blender-mcp | false | Explicit second opt-in required to bind the managed bridge beyond loopback. Leave false unless you own the network boundary. |
+| BLENDER_MCP_ALLOW_CONTAINER_REACH | blender-mcp | false | Lets the managed bridge start while JupyterHub or n8n is enabled. Their containers can reach the unauthenticated bridge through host.docker.internal and run arbitrary Python on the host. Leave false unless you accept that. |
 | BLENDER_MCP_BLENDER_PATH | blender-mcp |  | Explicit Blender binary for the managed source. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself. |
 | BLENDER_MCP_ADDON_REF | blender-mcp | 6641189231caf3752302ae20591bc87fda85fc4e | Pinned ahujasid/blender-mcp ref whose addon.py the managed source provisions. Move together with BLENDER_MCP_ADDON_SHA256. |
 | BLENDER_MCP_ADDON_SHA256 | blender-mcp | bba60831f5f89a74deda0294b131668a086cf46eb35a6a01abbd0d21d9e92630 | sha256 of the pinned addon.py; the manager refuses to install a mismatching download (it will later execute arbitrary Python). |
@@ -632,6 +633,8 @@
 | MINIO_DOCLING_ACCESS_KEY | minio |  | Auto-generated scoped MinIO access key for the docling bucket. |
 | MINIO_DOCLING_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the docling bucket. |
 | MINIO_BUCKET_LANGFUSE | minio | langfuse | Bucket minio-init creates for the langfuse service account. Langfuse uses it for event, media and batch-export uploads. |
+| MINIO_SPARK_HISTORY_RETENTION_DAYS | minio | 30 | Days before minio-init's expiry rule deletes Spark event logs in the spark-history bucket. 0 creates no rule and removes an earlier one. The History Server is off by default, so the logs are read only when it is enabled. |
+| MINIO_LANGFUSE_EVENTS_RETENTION_DAYS | minio | 0 | Days before the expiry rule deletes Langfuse's raw events under events/ in the langfuse bucket. 0 (the default) creates no rule and removes an earlier one. Langfuse may read those events again; confirm that before a non-zero value. |
 | MINIO_LANGFUSE_ACCESS_KEY | minio |  | Auto-generated scoped MinIO access key for the langfuse bucket. |
 | MINIO_LANGFUSE_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the langfuse bucket. |
 | MINIO_BUCKET_MLFLOW | minio | mlflow | Bucket minio-init creates for the mlflow service account. MLflow stores run artifacts in it. |

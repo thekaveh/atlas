@@ -6114,3 +6114,6 @@ def test_ci_backup_pulls_match_their_manifest_defaults() -> None:
     }
     for default in expected:
         assert workflow.count(f"timeout 5m docker pull {default}\n") == 2, default
+    # The Backend suite's disposable PostgreSQL runs with --pull=never, so it must
+    # name the same digest-pinned reference; the bare tag is never created.
+    assert f"127.0.0.1::5432 \\\n            {_manifest_image('backup', 'BACKUP_IMAGE')}\n" in workflow
