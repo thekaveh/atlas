@@ -1072,7 +1072,7 @@ def _assert_workflow_setup_action_contract(steps):
     assert actions == [
         "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
         "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-        "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+        "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
     ]
 
 

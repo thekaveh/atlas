@@ -18,7 +18,7 @@ capabilities:
   - name: "Managed-bridge loopback guard for arbitrary Python execution"
     status: partial
     verification: tested
-    note: "Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled."
+    note: "Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled. Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`."
   - name: "Viewport screenshots in managed headless mode"
     status: not-supported
     verification: documented
@@ -62,6 +62,9 @@ env:
   - name: BLENDER_MCP_ALLOW_REMOTE
     default: false
     description: "Explicit second opt-in required to bind the managed bridge beyond loopback. Leave false unless you own the network boundary."
+  - name: BLENDER_MCP_ALLOW_CONTAINER_REACH
+    default: false
+    description: "Lets the managed bridge start while JupyterHub or n8n is enabled. Their containers can reach the unauthenticated bridge through host.docker.internal and run arbitrary Python on the host. Leave false unless you accept that."
   - name: BLENDER_MCP_BLENDER_PATH
     default: ""
     description: "Explicit Blender binary for the managed source. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself."

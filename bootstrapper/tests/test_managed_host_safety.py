@@ -488,6 +488,96 @@ def test_blender_mcp_restarts_when_its_port_or_bind_changed(tmp_path, monkeypatc
     assert manager.ensure_running() == ("status", restarts)
 
 
+# ── managed Blender MCP: containers that run user code (#1378) ──────
+# These sit here, not in test_blender_mcp_manager.py, because that module
+# would cross the 600-logical-line ceiling in .maintenance.json.
+
+
+def _blender(tmp_path: Path, **kw) -> BlenderMcpManager:
+    return BlenderMcpManager(tmp_path / "state", port=19876, **kw)
+
+
+def _reach_checks(manager: BlenderMcpManager, name: str) -> list[dict]:
+    return [c for c in manager.preflight().checks if c["name"] == name]
+
+
+@pytest.mark.parametrize("services", [("n8n",), ("JupyterHub",)])
+def test_container_reach_refused_for_jupyterhub_or_n8n(tmp_path, services):
+    from services.blender_mcp_manager import BlenderMcpError
+
+    m = _blender(tmp_path, container_reach_services=services)
+    checks = _reach_checks(m, "container-reach")
+    assert len(checks) == 1 and checks[0]["status"] == "fail"
+    assert services[0] in checks[0]["detail"] and m.preflight().status == "fail"
+    with pytest.raises(BlenderMcpError, match="BLENDER_MCP_ALLOW_CONTAINER_REACH"):
+        m.start()
+
+
+@pytest.mark.parametrize("services", [("n8n",), ("JupyterHub",), ("JupyterHub", "n8n")])
+def test_container_reach_override_downgrades_to_warning(tmp_path, services):
+    m = _blender(tmp_path, container_reach_services=services, allow_container_reach=True)
+    checks = _reach_checks(m, "container-reach")
+    assert len(checks) == 1 and checks[0]["status"] == "warn"
+    assert "BLENDER_MCP_ALLOW_CONTAINER_REACH=true" in checks[0]["detail"]
+
+
+def test_container_reach_clear_when_no_service_enabled(tmp_path):
+    m = _blender(tmp_path)
+    checks = _reach_checks(m, "container-reach")
+    assert len(checks) == 1 and checks[0]["status"] == "ok"
+    assert _reach_checks(m, "container-reach-warn") == []
+
+
+def test_container_reach_warns_but_does_not_refuse_for_open_webui(tmp_path, monkeypatch):
+    import services
+
+    m = _blender(tmp_path, container_warn_services=("Open WebUI",))
+    warns = _reach_checks(m, "container-reach-warn")
+    assert len(warns) == 1 and warns[0]["status"] == "warn" and "Open WebUI" in warns[0]["detail"]
+    assert _reach_checks(m, "container-reach")[0]["status"] == "ok"
+
+    class PastGuard(Exception):
+        pass
+
+    def past_guard(*_a, **_k):
+        raise PastGuard
+
+    # start() gets past both start guards: Open WebUI alone never refuses.
+    monkeypatch.setattr(services, "refuse_untrusted_tracked_pid", past_guard)
+    with pytest.raises(PastGuard):
+        m.start()
+
+
+def test_manager_from_env_collects_container_reach_services():
+    from services.blender_mcp_manager import manager_from_env
+
+    m = manager_from_env({"JUPYTERHUB_SOURCE": "container", "N8N_SOURCE": "disabled"})
+    assert m.container_reach_services == ("JupyterHub",)
+    m = manager_from_env({"JUPYTERHUB_SOURCE": "container", "N8N_SOURCE": "container"})
+    assert m.container_reach_services == ("JupyterHub", "n8n") and not m.allow_container_reach
+    m = manager_from_env({"N8N_SOURCE": "container", "BLENDER_MCP_ALLOW_CONTAINER_REACH": "true"})
+    assert m.container_reach_services == ("n8n",) and m.allow_container_reach
+    m = manager_from_env({})
+    assert m.container_reach_services == () and m.container_warn_services == ()
+    assert not m.allow_container_reach
+    m = manager_from_env({"OPEN_WEB_UI_SOURCE": "container"})
+    assert m.container_warn_services == ("Open WebUI",) and m.container_reach_services == ()
+    assert manager_from_env({"OPEN_WEB_UI_SOURCE": "disabled"}).container_warn_services == ()
+
+
+def test_pool_members_inherit_container_reach_fields(tmp_path):
+    import services.blender_mcp_manager as bm
+
+    base = _blender(
+        tmp_path, container_reach_services=("JupyterHub", "n8n"), allow_container_reach=True,
+        container_warn_services=("Open WebUI",),
+    )
+    member = bm._pool_member(base, 1)
+    assert member.container_reach_services == ("JupyterHub", "n8n")
+    assert member.allow_container_reach is True
+    assert member.container_warn_services == ("Open WebUI",)
+
+
 def _kernel_identity_fixture(tmp_path, monkeypatch, name, start_ticks=b"987654"):
     import services as services_package
 

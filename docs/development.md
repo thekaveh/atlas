@@ -218,7 +218,7 @@ A review run pipes each drafted body through it before filing. On GitHub, `.gith
 
 ## 6. Optional local authorization evaluation
 
-The optional recipe in `examples/promptfoo-security/` exercises the Backend's ownership primitive with four synthetic cases. It uses Promptfoo 0.124.1 without a model, running Atlas stack or viewer. Fixture response text has no authority; the report compares it with actual authorization decisions and appended events.
+The optional recipe in `examples/promptfoo-security/` exercises the Backend's ownership primitive with four synthetic cases. It uses Promptfoo 0.126.0 without a model, running Atlas stack or viewer. Fixture response text has no authority; the report compares it with actual authorization decisions and appended events.
 
 ### 6.1. Supported setup
 

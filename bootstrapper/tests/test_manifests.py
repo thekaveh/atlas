@@ -1036,7 +1036,7 @@ def test_airflow_manifest_loads():
                     "Managed-bridge loopback guard for arbitrary Python execution",
                     "partial",
                     "tested",
-                    "Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled.",
+                    "Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled. Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`.",
                 ),
                 (
                     "Viewport screenshots in managed headless mode",

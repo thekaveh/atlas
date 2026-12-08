@@ -92,7 +92,7 @@ opentelemetry-exporter-prometheus>=0.66b1
 # compatibility ranges of those installed packages so adding Atlas providers
 # cannot leave the final image in a `pip check`-invalid state.
 botocore<1.43.76
-filelock>=4.2.1,<5
+filelock>=4.3.0,<5
 snowflake-connector-python>=4.8.1,<5
 importlib-metadata<9
 protobuf<6.34

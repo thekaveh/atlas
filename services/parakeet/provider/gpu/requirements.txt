@@ -46,6 +46,6 @@ pytorch-lightning>=2.6.6
 Pillow>=13.0.0
 aiohttp>=3.14.4
 setuptools>=84.1.0
-filelock>=4.2.1
+filelock>=4.3.0
 msgpack>=1.2.3
 certifi>=2026.10.19

@@ -199,6 +199,7 @@ printf '%s\n' "$*" >>"$MC_LOG"
 case "$1 $2 $3 $4" in
   "admin policy create local") cp "$6" "$MC_CAPTURE/named-$5.json" ;;
   "admin policy info local") exit 1 ;;
+  "ilm import "*) cat > "$MC_CAPTURE/ilm-${3#local/}.json" ;;
   "admin user svcacct info")
     # argv: admin user svcacct info local <account> [--json]
     if [ "$7" = "--json" ]; then
@@ -433,3 +434,94 @@ def test_jenkins_gets_an_account_that_can_write_only_the_jars_bucket(tmp_path):
     policy = _policy(tmp_path, "named-jenkins-policy.json")
     resources = [r for statement in policy["Statement"] for r in statement["Resource"]]
     assert resources == ["arn:aws:s3:::jars/*", "arn:aws:s3:::jars"]
+
+
+# --- #1360: expiry rules for spark-history and the langfuse events prefix ----
+
+
+def _expiry_rule(tmp_path: Path, bucket: str) -> dict:
+    return json.loads((tmp_path / "capture" / f"ilm-{bucket}.json").read_text(encoding="utf-8"))
+
+
+def test_spark_history_expiry_rule_is_imported_with_its_retention(tmp_path: Path) -> None:
+    result, log = _run_minio_init(
+        tmp_path,
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "30", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0"},
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    rules = _expiry_rule(tmp_path, "spark-history")["Rules"]
+    assert rules == [{
+        "ID": "atlas-spark-history-expire", "Status": "Enabled",
+        "Filter": {"Prefix": ""}, "Expiration": {"Days": 30},
+    }]
+    assert "ilm import local/spark-history" in log
+    assert "ilm rule add" not in log
+
+
+def test_langfuse_events_rule_targets_the_events_prefix(tmp_path: Path) -> None:
+    result, _log = _run_minio_init(
+        tmp_path,
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "90"},
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    rules = _expiry_rule(tmp_path, "langfuse")["Rules"]
+    assert rules[0]["Filter"] == {"Prefix": "events/"}
+    assert rules[0]["Expiration"] == {"Days": 90}
+    assert rules[0]["ID"] == "atlas-langfuse-events-expire"
+
+
+def test_a_retention_of_zero_creates_no_expiry_rule(tmp_path: Path) -> None:
+    result, log = _run_minio_init(
+        tmp_path,
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0"},
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ilm import" not in log
+    assert "no expiry rule for local/spark-history (retention 0)" in result.stdout
+    assert not (tmp_path / "capture" / "ilm-spark-history.json").exists()
+    assert not (tmp_path / "capture" / "ilm-langfuse.json").exists()
+
+
+def test_a_retention_of_zero_removes_the_rule_an_earlier_run_applied(tmp_path: Path) -> None:
+    # Setting a retention back to 0 must stop expiry, not leave the old rule.
+    result, log = _run_minio_init(
+        tmp_path,
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0"},
+    )
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ilm rule rm --id atlas-spark-history-expire local/spark-history" in log
+    assert "ilm rule rm --id atlas-langfuse-events-expire local/langfuse" in log
+
+
+@pytest.mark.parametrize("value", ["abc", "-1", "30d", "1.5"])
+def test_a_non_numeric_retention_fails_closed_before_any_rule(tmp_path: Path, value: str) -> None:
+    result, log = _run_minio_init(tmp_path, {"MINIO_SPARK_HISTORY_RETENTION_DAYS": value})
+
+    assert result.returncode != 0
+    assert "must be a whole number of days" in result.stderr
+    assert "ilm import" not in log
+
+
+def test_expiry_rules_are_replaced_on_rerun_not_duplicated(tmp_path: Path) -> None:
+    # mc ilm import replaces the bucket's configuration; the script must not
+    # call `mc ilm rule add`, which adds a duplicate rule on every run.
+    result, log = _run_minio_init(tmp_path, {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "30"})
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ilm rule add" not in log
+    assert log.count("ilm import local/spark-history") == 1
+
+
+def test_manifest_and_compose_carry_the_retention_variables() -> None:
+    manifest = yaml.safe_load(MINIO_MANIFEST.read_text(encoding="utf-8"))
+    names = {row["name"]: row for row in manifest["env"]}
+    assert names["MINIO_SPARK_HISTORY_RETENTION_DAYS"]["default"] == "30"
+    assert names["MINIO_LANGFUSE_EVENTS_RETENTION_DAYS"]["default"] == "0"
+    compose = yaml.safe_load(MINIO_COMPOSE.read_text(encoding="utf-8"))
+    env = compose["services"]["minio-init"]["environment"]
+    assert env["MINIO_SPARK_HISTORY_RETENTION_DAYS"] == "${MINIO_SPARK_HISTORY_RETENTION_DAYS}"
+    assert env["MINIO_LANGFUSE_EVENTS_RETENTION_DAYS"] == "${MINIO_LANGFUSE_EVENTS_RETENTION_DAYS}"

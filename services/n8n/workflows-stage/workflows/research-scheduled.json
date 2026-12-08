@@ -71,6 +71,10 @@
       "name": "Start Research Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
       "position": [
         680,
         300
@@ -78,7 +82,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Restore each scheduled request after HTTP Request replaced item JSON.\nconst requests = $('Define Research Topics').all();\nreturn $input.all().map((item, index) => ({\n  ...(requests[index]?.json || {}),\n  sessionId: item.json.session_id,\n  status: item.json.status || 'running'\n}));"
+        "jsCode": "// Restore each request item after HTTP Request replaced it with the response.\n// A start that failed after its retries comes back as an error item.\nconst requests = $('Define Research Topics').all();\nreturn $input.all().map((item, index) => {\n  const request = requests[index]?.json || {};\n  const sessionId = item.json.session_id;\n  if (!sessionId) {\n    const error = item.json.error;\n    const message = typeof error === 'string' ? error : (error && error.message) || 'research start failed';\n    return { ...request, sessionId: null, status: 'failed', errorMessage: message };\n  }\n  return { ...request, sessionId, status: item.json.status || 'running' };\n});"
       },
       "id": "d7e8f9g0-h1i2-j3k4-l5m6-n7o8p9q0r1s2",
       "name": "Track Sessions",
@@ -105,7 +109,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Recreate status requests from the durable tracked session items.\nreturn $('Track Sessions').all().map(item => ({ ...item.json }));"
+        "jsCode": "// Poll only the starts that succeeded. Keep one sentinel when none started.\nconst started = $('Track Sessions').all()\n  .map(item => ({ ...item.json, skipStatusCheck: false }))\n  .filter(item => item.sessionId);\nreturn started.length ? started : [{ skipStatusCheck: true }];"
       },
       "id": "f1g2h3i4-j5k6-l7m8-n9o0-p1q2r3s4t5u6",
       "name": "Prepare Status Checks",
@@ -114,6 +118,38 @@
       "position": [
         1340,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "status-check-required",
+              "leftValue": "={{ $json.skipStatusCheck }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "started-sessions-guard",
+      "name": "Has Started Sessions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1450,
+        150
       ]
     },
     {
@@ -142,7 +178,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Join status responses to their scheduled requests by session id.\nconst sessions = $('Track Sessions').all().map(item => item.json);\nconst sessionStatuses = $input.all().map(item => {\n  const response = item.json;\n  const original = sessions.find(session => session.sessionId === response.session_id) || {};\n  return {\n    ...original,\n    sessionId: response.session_id || original.sessionId,\n    status: response.status,\n    errorMessage: response.error_message || null\n  };\n});\nconst completedCount = sessionStatuses.filter(item => item.status === 'completed').length;\nconst failedCount = sessionStatuses.filter(item => ['failed', 'cancelled'].includes(item.status)).length;\nreturn [{\n  allCompleted: completedCount + failedCount === sessionStatuses.length,\n  completedCount,\n  failedCount,\n  sessionStatuses\n}];"
+        "jsCode": "// Join status responses to their scheduled requests by session id.\nconst sessions = $('Track Sessions').all().map(item => item.json);\nconst polled = $input.all().map(item => item.json).filter(response => response.session_id);\nconst polledStatuses = polled.map(response => {\n  const original = sessions.find(session => session.sessionId === response.session_id) || {};\n  return {\n    ...original,\n    sessionId: response.session_id || original.sessionId,\n    status: response.status,\n    errorMessage: response.error_message || null\n  };\n});\nconst sessionStatuses = [...polledStatuses, ...sessions.filter(session => !session.sessionId)];\nconst completedCount = sessionStatuses.filter(item => item.status === 'completed').length;\nconst failedCount = sessionStatuses.filter(item => ['failed', 'cancelled'].includes(item.status)).length;\nreturn [{\n  allCompleted: completedCount + failedCount === sessionStatuses.length,\n  completedCount,\n  failedCount,\n  sessionStatuses\n}];"
       },
       "id": "scheduled-status-analysis",
       "name": "Analyze Scheduled Status",
@@ -396,7 +432,25 @@
       "main": [
         [
           {
+            "node": "Has Started Sessions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Started Sessions?": {
+      "main": [
+        [
+          {
             "node": "Check All Statuses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze Scheduled Status",
             "type": "main",
             "index": 0
           }
