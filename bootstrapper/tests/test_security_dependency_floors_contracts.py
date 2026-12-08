@@ -210,8 +210,10 @@ def test_asset_worker_toolchain_uses_an_audited_npm_lock() -> None:
 
     assert package["dependencies"]["@gltf-transform/cli"] == "4.5.1"
     assert package["overrides"]["sharp"] == "0.35.5"
-    # Clears GHSA-3g3m-2fjr-6pw4 (glob 10) and GHSA-g3hv-75wg-m249 (minimatch 9).
-    assert package["overrides"]["glob"] == "14.0.3"
+    # Clears GHSA-3g3m-2fjr-6pw4 (glob 10) and GHSA-g3hv-75wg-m249 (minimatch 9);
+    # 14.0.8 also clears GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g (glob <=14.0.5)
+    # and resolves minimatch 11.0.11 past GHSA-cf2h-pxjq-68xw, -c859-jr93-m5j4, -hqmv-qgp3-jx75.
+    assert package["overrides"]["glob"] == "14.0.8"
     assert "package-lock.json" in dockerfile
     assert "npm ci --omit=dev" in dockerfile
     assert "npm install -g" not in dockerfile

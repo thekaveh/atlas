@@ -6,5 +6,5 @@ RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     curl=8.23.0-r0 \
     jq=1.8.2-r0 \
-    postgresql17-client=17.11-r0 \
-    python3=3.14.10-r1
+    postgresql17-client=17.12-r0 \
+    python3=3.14.10-r2

@@ -8,7 +8,7 @@ certifi>=2026.10.19
 transformers>=5.10.0
 setuptools>=84.1.0
 fsspec>=2026.6.0
-filelock>=4.2.1
+filelock>=4.3.0
 torch==2.13.0
 torchvision==0.28.0
 Pillow>=13.0.0
