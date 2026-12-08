@@ -113,7 +113,7 @@ Only `BACKEND_N8N_API_TOKEN` is route-scoped. The web and worker containers also
 - More examples are staged under `services/n8n/workflows-stage/workflows/`. `comfyui-image-generation.json` also lists the active ComfyUI models at `GET webhook/comfyui-models`.
 - Code nodes enforce the parameter ranges. In `research-batch.json`, `Process Batch Request` checks query count and length, loop limits and the search API.
 - In `comfyui-image-generation.json`, `Validate Request` checks image size, steps and CFG scale.
-- The batch and scheduled research examples start all their queries at the same time. The Backend admits `RESEARCH_MAX_CONCURRENT` research sessions (default `4`) and answers more starts with `429`. A `429` stops the whole run, so the batch example accepts at most 4 queries. Raise `RESEARCH_MAX_CONCURRENT` before you raise that limit.
+- The batch and scheduled research examples start all their queries at the same time. The Backend admits `RESEARCH_MAX_CONCURRENT` research sessions (default `4`) and answers more starts with `429`. The start nodes retry a `429` up to 5 times, 2 seconds apart. A start that still fails is listed under `failures` with its error message, and the other queries continue. The batch example still accepts at most 4 queries. Raise `RESEARCH_MAX_CONCURRENT` before you raise that limit.
 
 Secure every webhook before activation. The legacy bundled POST `/research` fixture has no webhook authentication or credential declaration. Each staged webhook fixture names an `Atlas Webhook Header Auth` credential. Create a local n8n **Header Auth** credential with that name, select it on the webhook node, and give callers the same header and value.
 
