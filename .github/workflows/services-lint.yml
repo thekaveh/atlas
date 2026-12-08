@@ -45,7 +45,9 @@ jobs:
     # One bootstrapper pass with the container-backed backup/restore
     # integration tests (near 40 minutes on its own) plus the Backend suite.
     # The Python 3.11 pass and the MCP and asset suites run in parallel jobs.
-    timeout-minutes: 90
+    # With branch coverage the test step alone took 93 minutes on 2026-12-08
+    # (cancelled at 97% under the old 90-minute bound), so allow 150.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
