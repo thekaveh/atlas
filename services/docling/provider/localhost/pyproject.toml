@@ -17,7 +17,7 @@ dependencies = [
     "certifi>=2026.10.19",
     "fsspec>=2026.6.0",
     # The supported Python floor admits the fixed filelock major.
-    "filelock>=4.2.1",
+    "filelock>=4.3.0",
     # SciPy 1.15.3's macOS wheel fails native import on the reviewed host.
     # Keep the non-macOS branch unchanged.
     "scipy>=1.16.0; sys_platform == 'darwin'",

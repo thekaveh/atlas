@@ -158,6 +158,6 @@ def test_seed_harness_and_drills_mirror_the_deployed_images():
     assert supabase["SUPABASE_DB_IMAGE"] == seed_harness.DB_IMAGE
     assert supabase["SUPABASE_DB_IMAGE"] == role_boundaries.POSTGRES_IMAGE
     assert supabase["SUPABASE_DB_INIT_IMAGE"] == role_boundaries.INIT_IMAGE
-    # The restore drill runs the backup service's own scripts on its image tag.
+    # The restore drill runs the backup service's own scripts on its exact image (#2210).
     backup_image = _image_defaults("services/backup/service.yml")["BACKUP_IMAGE"]
-    assert backup_image.startswith(restore_safety.POSTGRES_IMAGE + "@sha256:"), backup_image
+    assert backup_image == restore_safety.POSTGRES_IMAGE, backup_image

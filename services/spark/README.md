@@ -51,7 +51,7 @@ Spark workers run `python3 -` to write `core-site.xml`. A custom `SPARK_IMAGE` m
 
 ## 4. Integration with the stack
 
-- **MinIO** — `spark-history` reads `s3a://spark-history/` for event logs. The `spark-init` container creates the bucket on first start (idempotent).
+- **MinIO** — `spark-history` reads `s3a://spark-history/` for event logs. The `spark-init` container creates the bucket on first start (idempotent). `minio-init` also applies an expiry rule to it: `MINIO_SPARK_HISTORY_RETENTION_DAYS` (30 by default; `0` creates no rule and removes the one an earlier run applied). Event logs older than the window are deleted, so the History UI stops listing those jobs (#1360).
 - **Iceberg REST** — Spark Connect ships a default `lakehouse` catalog at `http://iceberg-rest:8181`. It uses warehouse `s3a://lakehouse/`, MinIO path-style S3 settings, the scoped Iceberg MinIO service account and `client.region=us-east-1`. The config is present even when `ICEBERG_REST_SOURCE=disabled`; Spark still starts for ML-only users, and only lakehouse SQL fails until the catalog is enabled.
 - **MinIO credentials** — the worker, Spark Connect and history server use the scoped `MINIO_SPARK_*` account, not MinIO root. The keys come from `AWS_*` environment variables, not command lines (#1884). Its policy covers the Spark history, lakehouse, jars, checkpoints and landing buckets. Any other bucket returns Access Denied unless the job supplies its own credentials, as the Airflow lakehouse DAG does. The one-shot `spark-init` uses the MinIO root pair to create the spark-history bucket.
 - **Supabase Postgres** — Spark JDBC connector available; users add `--jars postgresql.jar` and point at `jdbc:postgresql://supabase-db:5432/${SUPABASE_DB_NAME}`. No pre-wired connection.

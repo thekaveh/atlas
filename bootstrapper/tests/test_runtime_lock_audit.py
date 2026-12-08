@@ -1128,7 +1128,7 @@ def test_airflow_snowflake_repair_retains_reviewed_base_compatibility():
     assert "snowflake-connector-python>=4.8.1,<5" in declarations
     locked = check_test_locks._pins(root / "requirements-locked.txt")
     assert locked.get("snowflake-connector-python") == "4.8.1"
-    assert locked.get("filelock") == "4.2.1"
+    assert locked.get("filelock") == "4.3.3"
     # Published ranges of the base image's snowflake-snowpark-python 1.55.0,
     # snowflake-sqlalchemy 1.11.1, apache-airflow-providers-snowflake 6.17.0 and
     # flower 2.1.0, and of the overlay's virtualenv 21.14.13. They exclude

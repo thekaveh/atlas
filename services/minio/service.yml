@@ -21,7 +21,7 @@ capabilities:
   - name: "Highly available storage lifecycle controls"
     status: not-supported
     verification: documented
-    note: "The stock single-node deployment configures no replication, object versioning, lifecycle retention, or server-side encryption policy."
+    note: "The stock single-node deployment configures no replication, object versioning, or server-side encryption policy. `minio-init` can apply expiry rules to the `spark-history` bucket and the Langfuse `events/` prefix when their retention variables are non-zero; see `MINIO_SPARK_HISTORY_RETENTION_DAYS` and `MINIO_LANGFUSE_EVENTS_RETENTION_DAYS` (#1360)."
 
 # Extra Kong hostname for the S3 API (port 9000), distinct from the console
 # row's minio.localhost (port 9001). Lets external s3-compatible tools use a
@@ -193,6 +193,12 @@ env:
   - name: MINIO_BUCKET_LANGFUSE
     description: "Bucket minio-init creates for the langfuse service account. Langfuse uses it for event, media and batch-export uploads."
     default: langfuse
+  - name: MINIO_SPARK_HISTORY_RETENTION_DAYS
+    description: "Days before minio-init's expiry rule deletes Spark event logs in the spark-history bucket. 0 creates no rule and removes an earlier one. The History Server is off by default, so the logs are read only when it is enabled."
+    default: "30"
+  - name: MINIO_LANGFUSE_EVENTS_RETENTION_DAYS
+    description: "Days before the expiry rule deletes Langfuse's raw events under events/ in the langfuse bucket. 0 (the default) creates no rule and removes an earlier one. Langfuse may read those events again; confirm that before a non-zero value."
+    default: "0"
   - name: MINIO_LANGFUSE_ACCESS_KEY
     default: ""
     secret: true

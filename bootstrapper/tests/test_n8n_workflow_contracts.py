@@ -65,6 +65,25 @@ process.stdout.write(JSON.stringify(output));
     )
 
 
+def _run_items_node(code: str, *, items: list[dict], references: dict[str, list[dict]]) -> list[dict]:
+    harness = f"""
+const items = {json.dumps(items)};
+const references = {json.dumps(references)};
+const $input = {{ all: () => items.map(json => ({{ json }})), first: () => ({{ json: items[0] }}) }};
+const $ = (name) => ({{ all: () => references[name].map(json => ({{ json }})) }});
+const output = (() => {{
+{code}
+}})();
+process.stdout.write(JSON.stringify(output));
+"""
+    if shutil.which("node") is None:
+        pytest.skip("node CLI unavailable")
+    done = subprocess.run(["node"], input=harness, text=True, capture_output=True, check=False)
+    assert done.returncode == 0, done.stderr
+    # Code nodes may return bare objects; n8n wraps those as {json: ...}.
+    return [entry.get("json", entry) for entry in json.loads(done.stdout)]
+
+
 def _reachable_nodes(workflow: dict) -> set[str]:
     connections = workflow.get("connections", {})
     roots = {
@@ -166,6 +185,9 @@ def test_multi_session_research_flows_poll_and_report_all_failed_runs() -> None:
         )
         connections = workflow["connections"]
         assert connections["Prepare Status Checks"]["main"][0][0]["node"] == (
+            "Has Started Sessions?"
+        )
+        assert connections["Has Started Sessions?"]["main"][0][0]["node"] == (
             "Check All Statuses"
         )
         assert connections["All Completed?"]["main"][1][0]["node"].startswith(
@@ -358,6 +380,105 @@ def test_research_batch_rejects_unbounded_or_invalid_requests() -> None:
     for payload in invalid_payloads:
         rejected = _run_code_node(process, input_payload={"body": payload})
         assert rejected.returncode != 0, payload
+
+
+# (file, start node, session node, request node, analysis node) per #1353.
+_RESEARCH_FAN_OUTS = (
+    ("research-batch.json", "Start Individual Research", "Collect Session IDs",
+     "Process Batch Request", "Analyze Batch Status"),
+    ("research-scheduled.json", "Start Research Tasks", "Track Sessions",
+     "Define Research Topics", "Analyze Scheduled Status"),
+)
+
+
+def test_research_start_nodes_retry_and_continue_on_failure() -> None:
+    # The Backend answers excess starts with 429; one exhausted start must
+    # not fail the whole run (#1353).
+    for filename, start, _, _, analyze in _RESEARCH_FAN_OUTS:
+        workflow = _load(ROOT / "services/n8n/workflows-stage/workflows" / filename)
+        node = next(node for node in workflow["nodes"] if node["name"] == start)
+        assert node["retryOnFail"] is True, filename
+        assert 2 <= node["maxTries"] <= 5, filename
+        assert 0 < node["waitBetweenTries"] <= 5000, filename
+        assert node["onError"] == "continueRegularOutput", filename
+        assert not {"retryOnFail", "maxTries", "onError"} & set(node["parameters"])
+        guard = workflow["connections"]["Has Started Sessions?"]["main"]
+        assert [[link["node"] for link in output] for output in guard] == [
+            ["Check All Statuses"],
+            [analyze],
+        ], filename
+
+
+def test_research_session_nodes_mark_a_failed_start_per_query() -> None:
+    requests = [{"query": "a", "index": 0}, {"query": "b", "index": 1}, {"query": "c", "index": 2}]
+    responses = [
+        {"session_id": "s-0", "status": "running"},
+        {"error": {"message": "429 - too many research sessions"}},
+        {"session_id": "s-2"},
+    ]
+    for filename, _, collect, request_node, _ in _RESEARCH_FAN_OUTS:
+        workflow = _load(ROOT / "services/n8n/workflows-stage/workflows" / filename)
+        sessions = _run_items_node(
+            _code_node(workflow, collect),
+            items=responses,
+            references={request_node: requests},
+        )
+        assert [(s["query"], s["sessionId"], s["status"]) for s in sessions] == [
+            ("a", "s-0", "running"),
+            ("b", None, "failed"),
+            ("c", "s-2", "running"),
+        ], filename
+        assert sessions[1]["errorMessage"] == "429 - too many research sessions"
+        assert "errorMessage" not in sessions[0]
+        string_error = _run_items_node(
+            _code_node(workflow, collect),
+            items=[{"error": "socket hang up"}],
+            references={request_node: requests[:1]},
+        )
+        assert string_error[0]["errorMessage"] == "socket hang up", filename
+
+
+def test_research_status_checks_poll_only_started_sessions() -> None:
+    tracked = [
+        {"query": "a", "sessionId": "s-0", "status": "running"},
+        {"query": "b", "sessionId": None, "status": "failed", "errorMessage": "429"},
+    ]
+    failed_only = [{"query": "b", "sessionId": None, "status": "failed", "errorMessage": "429"}]
+    for filename, _, collect, _, _ in _RESEARCH_FAN_OUTS:
+        workflow = _load(ROOT / "services/n8n/workflows-stage/workflows" / filename)
+        prepare = _code_node(workflow, "Prepare Status Checks")
+        polled = _run_items_node(prepare, items=[{}], references={collect: tracked})
+        assert polled == [{**tracked[0], "skipStatusCheck": False}], filename
+        none_started = _run_items_node(prepare, items=[{}], references={collect: failed_only})
+        assert none_started == [{"skipStatusCheck": True}], filename
+
+
+def test_research_analysis_counts_failed_starts() -> None:
+    tracked = [
+        {"batchId": "b1", "totalQueries": 2, "query": "a", "sessionId": "s-0", "status": "running"},
+        {"batchId": "b1", "totalQueries": 2, "query": "b", "sessionId": None,
+         "status": "failed", "errorMessage": "429"},
+    ]
+    for filename, _, collect, _, analyze in _RESEARCH_FAN_OUTS:
+        workflow = _load(ROOT / "services/n8n/workflows-stage/workflows" / filename)
+        code = _code_node(workflow, analyze)
+        [mixed] = _run_items_node(
+            code,
+            items=[{"session_id": "s-0", "status": "completed"}],
+            references={collect: tracked},
+        )
+        assert [(s["query"], s["status"]) for s in mixed["sessionStatuses"]] == [
+            ("a", "completed"),
+            ("b", "failed"),
+        ], filename
+        assert mixed["sessionStatuses"][1]["errorMessage"] == "429"
+        assert (mixed["completedCount"], mixed["failedCount"], mixed["allCompleted"]) == (1, 1, True)
+        # Every start failed: the guard routes the sentinel straight here.
+        [all_failed] = _run_items_node(
+            code, items=[{"skipStatusCheck": True}], references={collect: tracked[1:]}
+        )
+        assert [s["query"] for s in all_failed["sessionStatuses"]] == ["b"], filename
+        assert (all_failed["completedCount"], all_failed["failedCount"], all_failed["allCompleted"]) == (0, 1, True)
 
 
 def test_all_bundled_workflow_webhooks_match_disclosed_auth_boundaries() -> None:

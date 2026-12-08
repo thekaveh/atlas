@@ -113,7 +113,8 @@ def test_runtime_init_images_bake_their_tools_in_build_contexts() -> None:
         text = dockerfile.read_text(encoding="utf-8")
         assert "apk add --no-cache" in text
         for package in packages:
-            assert re.search(rf"(?:^|\s){re.escape(package)}(?:[=\s\\]|$)", text), (
+            # Exact pins (`pkg=ver`) and quoted floors (`'pkg>=ver'`, #2282) both count.
+            assert re.search(rf"(?:^|\s)'?{re.escape(package)}(?:[=<>'\s\\]|$)", text), (
                 service,
                 package,
             )
