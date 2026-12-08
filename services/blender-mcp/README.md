@@ -38,8 +38,9 @@ Both host sources are development-only: `--profile prod` hides and rejects them.
 | `BLENDER_MCP_ENDPOINT` | generated | Runtime endpoint hint for MCP-client integrations. For both host sources, `./start.sh` resolves it to `tcp://<BLENDER_MCP_HOST>:<BLENDER_MCP_LOCALHOST_PORT>` in `.env`; it is empty when disabled. `./start.sh endpoints export` also emits `ATLAS_BLENDER_MCP_HOST_ENDPOINT=tcp://localhost:<BLENDER_MCP_LOCALHOST_PORT>`; that value always uses `localhost`. |
 | `BLENDER_MCP_STATE_DIR` | `~/.atlas/blender-mcp` | Managed-source state: pinned add-on, generated headless launcher, pid/log. |
 | `BLENDER_MCP_INSTANCES` | `1` | Managed pool size, 1 to 16 (consumer manifest `blender_mcp.instances`). See the pool note below this table. |
-| `BLENDER_MCP_BIND` | `127.0.0.1` | Managed bridge bind. `execute_code` runs arbitrary Python in Blender, so any non-loopback value is refused unless `BLENDER_MCP_ALLOW_REMOTE=true`. The bridge has no authentication. On Docker Desktop, loopback does **not** keep stack containers out: they reach it through `host.docker.internal`. Any container that runs user code (JupyterHub, n8n Code nodes, Open WebUI tools) can then run Python on the host. Linux Docker Engine maps that name to the bridge gateway instead (untested by Atlas). |
+| `BLENDER_MCP_BIND` | `127.0.0.1` | Managed bridge bind. `execute_code` runs arbitrary Python and the bridge has no authentication, so non-loopback values are refused unless `BLENDER_MCP_ALLOW_REMOTE=true`. Loopback does not keep containers out. On Docker Desktop they reach it through `host.docker.internal`; Linux Docker Engine maps that name to the bridge gateway (untested by Atlas). Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`. The default `all` track enables both, so its managed start refuses. |
 | `BLENDER_MCP_ALLOW_REMOTE` | `false` | Second opt-in required before `BLENDER_MCP_BIND` can be non-loopback. Leave `false` unless you own the network boundary. |
+| `BLENDER_MCP_ALLOW_CONTAINER_REACH` | `false` | Lets the managed bridge start (preflight warns instead of failing) while `JUPYTERHUB_SOURCE` or `N8N_SOURCE` is not `disabled`. Their containers can then run arbitrary Python on the host through the bridge. Leave `false` unless you accept that. |
 | `BLENDER_MCP_BLENDER_PATH` | auto-detect | Explicit Blender binary. Atlas manages the MCP **bridge**, not the Blender application — install Blender yourself (preflight fails with guidance otherwise). |
 | `BLENDER_MCP_ADDON_REF` / `_SHA256` | pinned | The exact upstream `ahujasid/blender-mcp` `addon.py` the managed source provisions; a sha mismatch refuses installation. Move both together. |
 | `BLENDER_MCP_ADDON_FILE` | empty | Escape hatch: a local add-on file instead of the pinned download (no sha verification; preflight warns). |
@@ -75,7 +76,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 |---|---|---|---|
 | Host-only Blender MCP bridge | supported | documented | Atlas configures user-run GUI and managed headless host sources; it does not run Blender in a container. |
 | Managed headless scene control | partial | tested | Scene inspection and generated-code commands work through the managed bridge, but GUI-dependent operations are unavailable. |
-| Managed-bridge loopback guard for arbitrary Python execution | partial | tested | Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled. |
+| Managed-bridge loopback guard for arbitrary Python execution | partial | tested | Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled. Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`. |
 | Viewport screenshots in managed headless mode | not-supported | documented | Headless Blender has no VIEW_3D context, so use the user-run GUI source when viewport screenshots are required. |
 
 ## 6. Security & Guardrails
@@ -84,6 +85,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 - Use a separate OS account, VM, or machine without sensitive files for experiments.
 - Keep `BLENDER_MCP_SOURCE=disabled` unless you are actively using a trusted local Blender session.
 - Do not expose the Blender MCP socket on public interfaces. For `managed-localhost`, keep `BLENDER_MCP_BIND=127.0.0.1` and `BLENDER_MCP_ALLOW_REMOTE=false`. For the user-run `localhost` source, the Blender add-on sets the bind; keep it on loopback. `BLENDER_MCP_HOST` sets only the endpoint hint, not the bind address.
+- Loopback does not keep stack containers out: they reach the bridge through `host.docker.internal`. `managed-localhost` preflight and start fail while `JUPYTERHUB_SOURCE` or `N8N_SOURCE` is not `disabled`. Disable both (the `gen-ai-creative` track does) rather than set `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`. An enabled Open WebUI gets a `container-reach-warn` preflight warning, not a refusal; let only trusted admins add Open WebUI tools and functions.
 - Do not add a Kong route without a separate design review covering auth, network reachability, tool approval, and prompt-injection behavior.
 - Do not paste Atlas database, cloud-provider, Supabase, MinIO, or GitHub credentials into host MCP client configuration for this bridge.
 
