@@ -214,6 +214,7 @@ def test_asset_worker_toolchain_uses_an_audited_npm_lock() -> None:
     # 14.0.8 also clears GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g (glob <=14.0.5)
     # and resolves minimatch 11.0.11 past GHSA-cf2h-pxjq-68xw, -c859-jr93-m5j4, -hqmv-qgp3-jx75.
     assert package["overrides"]["glob"] == "14.0.8"
+    assert package["overrides"]["minimatch"] == "11.0.11"
     assert "package-lock.json" in dockerfile
     assert "npm ci --omit=dev" in dockerfile
     assert "npm install -g" not in dockerfile
