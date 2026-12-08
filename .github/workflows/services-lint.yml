@@ -45,9 +45,10 @@ jobs:
     # One bootstrapper pass with the container-backed backup/restore
     # integration tests (near 40 minutes on its own) plus the Backend suite.
     # The Python 3.11 pass and the MCP and asset suites run in parallel jobs.
-    # With branch coverage the test step alone took 93 minutes on 2026-12-08
-    # (cancelled at 97% under the old 90-minute bound), so allow 150.
-    timeout-minutes: 150
+    # With branch coverage the test step alone took 93 and then 107 minutes
+    # on 2026-12-08 (cancelled at 97% under the old 90-minute bound), before
+    # the Backend suite runs, so allow 180.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,7 +204,8 @@ jobs:
           # store run against a real, disposable PostgreSQL. Each fixture
           # provisions its own schema (the ledger applies its seed script).
           docker run -d --pull=never --name "$PG_CONTAINER" \
-            -e POSTGRES_PASSWORD=ci -p 127.0.0.1::5432 postgres:17.11-alpine
+            -e POSTGRES_PASSWORD=ci -p 127.0.0.1::5432 \
+            postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
           for attempt in $(seq 1 120); do
             if docker exec "$PG_CONTAINER" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
               break
@@ -250,7 +252,7 @@ jobs:
     # suites finish. Those suites still run in `lint` and `python-floor`.
     name: Bootstrapper suite without Docker (fast)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
