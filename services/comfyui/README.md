@@ -63,7 +63,7 @@ Managed Apple-Silicon / Metal (MPS) overrides (`SOURCE=managed-localhost-mps`; s
 ```bash
 COMFYUI_MPS_LOCALHOST_PORT=8188             # fixed host port; URL is http://host.docker.internal:8188 (named _LOCALHOST_ so the slot allocator leaves it fixed)
 COMFYUI_MPS_LISTEN=127.0.0.1                # bind address; set 0.0.0.0 on Linux container engines (§9.1)
-COMFYUI_MPS_REF=v0.27.0                     # pinned upstream ComfyUI git ref the managed host checks out (mirrors COMFYUI_REF)
+COMFYUI_MPS_REF=v0.27.0                     # pinned upstream ComfyUI git ref the managed host checks out (independent of COMFYUI_REF)
 COMFYUI_MPS_TORCH_PIN="torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0"   # pinned Metal Torch; bump with COMFYUI_MPS_REF
 COMFYUI_MPS_STATE_DIR=~/.atlas/comfyui-mps  # Atlas-owned host state dir: pinned checkout + venv + pid/log/status files
 COMFYUI_MPS_MODELS_PATH=~/Documents/ComfyUI/models   # existing host models dir reused via extra_model_paths (no duplicate weights)
@@ -367,7 +367,7 @@ Single catalog entry `hunyuan3d-2` (`mesh_model`, fp16), roughly 4.9 GB on disk,
 
 ### 10.2. Pinned artifact
 
-The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 support predates Atlas's pinned ComfyUI ref (`COMFYUI_REF` / `COMFYUI_MPS_REF`, default `v0.27.0`).
+The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 nodes (`comfy_extras/nodes_hunyuan3d.py`) exist in `v0.27.0` (managed MPS path, `COMFYUI_MPS_REF`) and not in `v0.2.7` (container core, `COMFYUI_REF`).
 
 ### 10.3. Core-node workflow
 

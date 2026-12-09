@@ -91,7 +91,7 @@ The same pattern works for `spark_default`. Use direct `airflow.settings.Session
 
 1. `spark_smoke` checks that the Spark cluster answers through Spark Connect at `sc://spark-connect:15002` (`pyspark[connect]`). It does not use the seeded `spark_default` Connection, which points at `spark://spark-master:7077` for `SparkSubmitOperator` DAGs.
 2. `summarize_via_litellm` calls LiteLLM's chat-completions endpoint through `OpenAIHook.get_conn()`. It defaults to `ollama/qwen3.8:latest`. With `--llm-provider-source none` and `CLOUD_OPENAI_SOURCE=enabled`, switch to a cloud model such as `gpt-4o-mini`.
-3. `list_minio_buckets` calls `S3Hook.list_buckets()` against `minio_default`.
+3. `list_minio_buckets` calls `head_bucket` on the landing bucket (`MINIO_BUCKET_ICEBERG_LANDING`, default `landing`) through `minio_default`. The scoped `spark` key lacks `ListAllMyBuckets`, so the task does not list buckets.
 
 A commented LangChain block at the end of the file shows chain-based LLM steps in a `PythonOperator`. It reads the LiteLLM URL and key from the seeded `litellm_default` Connection. Apache publishes no LangChain provider, so wrap chains in a Python callable.
 
@@ -126,9 +126,12 @@ AtlasSparkSubmitOperator(
         "spark.sql.catalog.lakehouse.uri": "http://iceberg-rest:8181",
         "spark.eventLog.enabled": "true",
         "spark.eventLog.dir": "s3a://spark-history/",
+        "spark.standalone.submit.waitAppCompletion": "true",
     },
 )
 ```
+
+Without `spark.standalone.submit.waitAppCompletion`, `submit()` returns while the driver still runs, and the single REST status check then fails the task.
 
 Validation flow:
 

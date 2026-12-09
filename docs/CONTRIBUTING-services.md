@@ -563,21 +563,21 @@ Append the Qdrant entry to `sections` → `services` → `service-guides` → `c
 
 ```yaml
 - id: service-qdrant
-  number: 5.2.62
+  number: 5.2.<next>
   title: qdrant
   source: services/qdrant/README.md
   diagrams:
   - service-qdrant
 ```
 
-Here, `5.2.62` stands for the next sequential number after the last `service-guides` child.
+Here, `5.2.<next>` stands for the number after the last `service-guides` child in `docs/manifest.yaml`. Use that number, not the placeholder.
 Use the service folder name as the `title`, as the existing guide entries do.
 Keep existing page IDs and numbers unchanged; wiki page URLs derive from the stable IDs.
 
 Set the canonical README's first H1 to the same page number:
 
 ```markdown
-# 5.2.62. Qdrant
+# 5.2.<next>. Qdrant
 ```
 
 Add the diagram entry to the manifest's top-level `diagrams` list:
