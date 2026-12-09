@@ -109,8 +109,15 @@ def test_renamed_ragas_symbol_is_a_503_with_the_pin(monkeypatch):
 
     main = _fresh_main(monkeypatch)
     from fastapi.testclient import TestClient
+    import rag_eval_service
 
     monkeypatch.setitem(sys.modules, "ragas.metrics.collections", types.ModuleType("ragas.metrics.collections"))
+    # The real runner imports Ragas' analytics, which leaves its uuid.json open
+    # and trips -W error; call the guarded constructor directly (ticket step 6).
+    monkeypatch.setattr(
+        main, "evaluate_rag_records",
+        lambda _request: rag_eval_service._metric_objects(["faithfulness"], llm=None, embeddings=None),
+    )
     response = TestClient(main.app).post(
         "/api/rag/evaluate",
         json={"records": [{"question": "q", "answer": "a", "contexts": ["c"]}], "metrics": ["faithfulness"]},
@@ -174,3 +181,14 @@ def test_evaluator_errors_hide_upstream_text_and_backend_auth_is_upstream():
     wrapped = InstructorRetryException("retries exhausted")
     wrapped.__cause__ = BadModel("unknown model")
     assert type(_evaluation_error(wrapped)).__name__ == "RagEvaluationError"
+
+
+def test_openapi_documents_metric_inputs_and_null_scores(monkeypatch):
+    """#2262: the schema says which inputs each metric needs and what null means."""
+    main = _fresh_main(monkeypatch)
+    schemas = main.app.openapi()["components"]["schemas"]
+    record = next(v for k, v in schemas.items() if k.startswith("RagEvaluationRecord"))
+    result = next(v for k, v in schemas.items() if k.startswith("RagEvaluationResult"))
+    assert "faithfulness" in record["properties"]["contexts"]["description"]
+    assert "context_recall" in record["properties"]["ground_truth"]["description"]
+    assert "null" in result["properties"]["scores"]["description"]

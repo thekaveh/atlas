@@ -356,6 +356,15 @@ RAGAS_EMBEDDINGS_MODEL=           # empty = LITELLM_EMBEDDING_MODEL
 
 `POST /api/rag/evaluate` scores question, answer and context records with the Ragas metrics `faithfulness`, `answer_relevancy`, `context_precision` and `context_recall`. Evaluator model calls go through LiteLLM. `context_precision` and `context_recall` also require `ground_truth`. `/docs` serves the full schema.
 
+| Metric | Required record inputs |
+|---|---|
+| `answer_relevancy` | `question`, `answer` |
+| `faithfulness` | `question`, `answer`, non-empty `contexts` |
+| `context_precision` | `question`, `answer`, non-empty `contexts`, `ground_truth` |
+| `context_recall` | `question`, `answer`, non-empty `contexts`, `ground_truth` |
+
+`answer_relevancy` also needs an embeddings model (`RAGAS_EMBEDDINGS_MODEL` or `LITELLM_EMBEDDING_MODEL`, or `embeddings_model` in the request). That model is not a record input. A record that lacks an input a requested metric needs gets `null` for that metric. The request still returns `200`.
+
 Chunking and evaluation use a separate Backend pool. A burst of slow evaluations cannot stall job-status, ingestion or other thread-backed routes.
 
 ```bash
@@ -371,6 +380,7 @@ BACKEND_HEAVY_WORK_TIMEOUT_SECONDS=600   # wait per call, then 504; the slot fre
 | `/api/chunk`, `/api/rag/evaluate` | `502` | Fixed detail (`Chunking failed`, `RAG evaluation failed`): the chunker failed, or the evaluator failed with `raise_exceptions=true`. The cause is logged, not returned. |
 | `/api/chunk`, `/api/rag/evaluate` | `503` / `504` | Missing dependency or full pool / past the deadline. |
 | `/api/rag/evaluate` with `raise_exceptions=false` (default) | `200` | A failed metric is `null`; `metadata.metric_errors[<metric>]` names only the exception type. |
+| `/api/rag/evaluate` | `200` | A metric the record cannot support (missing `contexts` or `ground_truth`) scores `null`. It has no `metadata.metric_errors` entry. A failed metric also scores `null`, but it has an entry. |
 | `GET /workflows` | `503` / `502` | n8n is unreachable / n8n returned an HTTP error or an invalid workflow inventory. |
 | `POST /research/{session_id}/cancel` | `404` / `409` | Unknown or foreign session / session not running. |
 
