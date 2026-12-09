@@ -111,7 +111,7 @@ Cluster deploy mode is the default: the driver runs on a Spark worker, which alr
 - fails the task unless `:6066` reports `FINISHED` with success;
 - kills the cluster driver through `:6066` when the task is killed, marked failed or times out (the smoke DAG sets a 30-minute `execution_timeout`).
 
-The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings, credentials and application arguments:
+The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. `scripts/smoke_airflow_spark_hook.py` runs the wrapper against that provider inside the built image; the Final-image scan job runs it. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings, credentials and application arguments:
 
 ```python
 AtlasSparkSubmitOperator(
