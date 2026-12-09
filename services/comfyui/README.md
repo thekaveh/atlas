@@ -83,6 +83,8 @@ COMFYUI_SCALE / COMFYUI_INIT_SCALE
 
 **Init flow.** At start, the bootstrapper resolves the selected models and custom nodes from `COMFYUI_USER_MODELS` and the catalogs, and writes a manifest to `volumes/comfyui/`. `comfyui-init` downloads the models into `comfyui-models`. Downloads are SHA-256 verified; an interrupted download restarts from the beginning, and verified files are kept. Each file must finish within `COMFYUI_DOWNLOAD_TOTAL_TIMEOUT_SECONDS` (default 7200); raise it on slow links. The ComfyUI AI-Dock provisioning hook clones the allowlisted nodes into `comfyui-custom-nodes`.
 
+A model URL can carry a token, such as `?token=`. `comfyui-init` passes each URL to `wget` through a private mode-0600 file (`wget -i`), so it never appears in process arguments. The download log hides URLs.
+
 Selected models and nodes are required for readiness, whether or not they have a checksum; `provisioning_required: false` opts an advisory asset out.
 
 Each provisioner publishes `provisioning`, `ready` or `failed` for its exact plan into its volume. The healthcheck passes only on a matching `ready` and then probes `/system_stats`. A failed required model makes `comfyui-init` exit nonzero; optional failures only warn. Re-running `./start.sh` retries failed work and reuses verified files. The manifest and TSV formats are documented in the `comfyui_resolver` module and `services/comfyui/provisioning/provision_custom_nodes.sh`.

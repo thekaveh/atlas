@@ -33,6 +33,7 @@ PARTIAL_PATH=
 LOCK_PATH=
 LOCK_PROOF_PATH=
 DOWNLOAD_LOG=
+URL_FILE=
 TRANSFER_PID=
 HEARTBEAT_PID=
 MODELS_ROOT_RESOLVED=
@@ -82,6 +83,10 @@ cleanup_transfer() {
   if [ -n "$DOWNLOAD_LOG" ]; then
     rm -f "$DOWNLOAD_LOG"
     DOWNLOAD_LOG=
+  fi
+  if [ -n "$URL_FILE" ]; then
+    rm -f "$URL_FILE"
+    URL_FILE=
   fi
   if [ -n "$HEARTBEAT_PID" ]; then
     kill "$HEARTBEAT_PID" 2>/dev/null || true
@@ -550,11 +555,16 @@ download_one() {
   PARTIAL_PATH=$(mktemp "${dest}.part.XXXXXX")
   chmod 600 "$PARTIAL_PATH"
   DOWNLOAD_LOG=$(mktemp "${TMPDIR:-/tmp}/comfyui-download.XXXXXX")
+  # The URL can carry a token (?token=...); wget -i reads it from a private
+  # file, so it never appears in argv where `ps` shows it to any host user (#2308).
+  URL_FILE=$(mktemp "${TMPDIR:-/tmp}/comfyui-url.XXXXXX")
+  chmod 600 "$URL_FILE"
+  printf '%s\n' "$url" > "$URL_FILE"
 
   transfer_rc=0
   timeout -k 10 "$TOTAL_TIMEOUT" wget \
     --timeout="$CONNECT_TIMEOUT" --tries="$DOWNLOAD_RETRIES" \
-    -O "$PARTIAL_PATH" "$url" >"$DOWNLOAD_LOG" 2>&1 &
+    -i "$URL_FILE" -O "$PARTIAL_PATH" >"$DOWNLOAD_LOG" 2>&1 &
   TRANSFER_PID=$!
   wait "$TRANSFER_PID" || transfer_rc=$?
   TRANSFER_PID=
