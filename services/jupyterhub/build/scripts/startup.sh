@@ -189,18 +189,17 @@ echo "Your work directory: /home/jovyan/work"
 echo "Sample notebooks: /home/jovyan/work/examples"
 echo ""
 
-# Forward every CMD token to the next stage of the launch chain — typically
+# Hand off to upstream's start.sh (#2304). It runs the start-notebook.d and
+# before-notebook.d hook directories, then execs every CMD token — typically
 # `start-notebook.sh <flags...>` per the compose `command:` block. The flags
 # (e.g. --ServerApp.allow_origin=${JUPYTER_ALLOW_ORIGIN}, empty by default)
-# ride through unchanged: start-notebook.sh
-# passes its own "$@" to `jupyter lab`, where each --ServerApp.<name>=<value>
-# sets a Traitlet on the Jupyter Server.
+# ride through unchanged: start-notebook.sh passes its own "$@" to
+# `jupyter lab`, where each --ServerApp.<name>=<value> sets a Traitlet.
 #
-# Why `exec` (not just `"$@"`)? `exec` replaces this shell process with the
-# next stage so signals (SIGTERM on `docker stop`) reach `jupyter lab`
-# directly. Without `exec`, the shell would still own PID 1 and would have
-# to forward signals manually.
+# Why `exec`? It replaces this shell so signals (SIGTERM on `docker stop`)
+# reach `jupyter lab` directly. Compose `init: true` keeps docker-init as PID 1
+# to reap orphans.
 #
-# See services/jupyterhub/README.md §10.3 for the full ENTRYPOINT → CMD
-# → start-notebook.sh → jupyter lab chain.
-exec "$@"
+# See services/jupyterhub/README.md §10.3 for the full ENTRYPOINT → start.sh
+# → CMD → start-notebook.sh → jupyter lab chain.
+exec start.sh "$@"
