@@ -115,6 +115,7 @@ class PluginManifest:
     response_buffering: bool | None = None
     env: tuple[dict, ...] = ()
     depends_on: tuple[str, ...] = ()
+    required: bool = False
     source_dir: Path | None = None
 
     @property
@@ -197,6 +198,7 @@ def load_plugin_manifest(plugin_dir: Path) -> PluginManifest | None:
         response_buffering=raw.get("response_buffering"),
         env=tuple(raw.get("env", ())),
         depends_on=tuple(raw.get("depends_on", ())),
+        required=raw.get("required", False),
         source_dir=plugin_dir,
     )
 
