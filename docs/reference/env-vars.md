@@ -374,7 +374,7 @@
 | ICEBERG_REST_POSTGRES_JDBC_SHA512 | iceberg-rest | 3759e7160591863e5100361298943df94488a6e4ee03936d20723638142fe8038c9a6a47fa8ee7e424f4ef09bb351edc89dfe2ae4acdfc0f92699a8b00196c5c | SHA-512 digest required for the PostgreSQL JDBC driver selected above. Update both values together. |
 | ICEBERG_REST_SCALE | iceberg-rest |  | Set by ./start.sh from ICEBERG_REST_SOURCE; do not edit. 1 runs iceberg-rest, 0 does not. |
 | ICEBERG_REST_INIT_SCALE | iceberg-rest |  | Set by ./start.sh from ICEBERG_REST_SOURCE; do not edit. 1 runs iceberg-rest-init, 0 does not. |
-| ICEBERG_REST_IMAGE | iceberg-rest | apache/iceberg-rest-fixture:1.10.1 | Base image for the local Atlas build. Atlas layers the PostgreSQL JDBC driver onto the Apache fixture image. |
+| ICEBERG_REST_IMAGE | iceberg-rest | apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f | Base image for the local Atlas build. Atlas layers the PostgreSQL JDBC driver onto the Apache fixture image. |
 | ICEBERG_REST_INIT_IMAGE | iceberg-rest | postgres:15.19-alpine | Container image for `iceberg-rest-init`. |
 | JENKINS_SOURCE | jenkins | disabled | Deployment source for Jenkins: container or disabled. The container source requires MINIO_SOURCE to be enabled. |
 | JENKINS_PORT | jenkins | 63090 | Host port for the Jenkins Web UI (in-container 8080). |

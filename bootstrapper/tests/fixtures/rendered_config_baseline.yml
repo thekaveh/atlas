@@ -1349,7 +1349,7 @@ services:
       context: '{REPO_ROOT}/services/iceberg-rest/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/iceberg-rest-fixture:1.10.1
+        BASE_IMAGE: apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f
         POSTGRES_JDBC_SHA512: 3759e7160591863e5100361298943df94488a6e4ee03936d20723638142fe8038c9a6a47fa8ee7e424f4ef09bb351edc89dfe2ae4acdfc0f92699a8b00196c5c
         POSTGRES_JDBC_VERSION: 42.7.12
     container_name: atlas-iceberg-rest
