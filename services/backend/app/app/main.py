@@ -21,6 +21,7 @@ import sys
 import traceback
 from datetime import datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 from n8n_client import N8nClient, N8nResponseError
 from research_service import ResearchCapacityError, ResearchService
@@ -623,6 +624,25 @@ async def list_plugins() -> PluginInventoryResponse:
     appear with ``manifest: false`` and minimal metadata.
     """
     return PluginInventoryResponse(plugins=PLUGIN_INVENTORY)
+
+
+class VersionResponse(BaseModel):
+    revision: str
+    plugin_lock_sha256: Optional[str] = None
+    code_mode: str
+
+
+@app.get("/version", response_model=VersionResponse, dependencies=[Depends(require_service_principal)])
+async def version() -> VersionResponse:
+    """Build identity (#2289): the revision baked at image build, the plugin
+    lock hash (null without a lock) and the code mode. Never a secret."""
+    lock = Path("/opt/atlas-plugins.lock")
+    digest = hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else None
+    return VersionResponse(
+        revision=os.getenv("ATLAS_BUILD_REVISION", "unknown"),
+        plugin_lock_sha256=digest,
+        code_mode=os.getenv("BACKEND_CODE_MODE", "bind"),
+    )
 
 
 class AsyncJobQueuedResponse(BaseModel):

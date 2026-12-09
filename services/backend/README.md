@@ -356,6 +356,15 @@ RAGAS_EMBEDDINGS_MODEL=           # empty = LITELLM_EMBEDDING_MODEL
 
 `POST /api/rag/evaluate` scores question, answer and context records with the Ragas metrics `faithfulness`, `answer_relevancy`, `context_precision` and `context_recall`. Evaluator model calls go through LiteLLM. `context_precision` and `context_recall` also require `ground_truth`. `/docs` serves the full schema.
 
+| Metric | Required record inputs |
+|---|---|
+| `answer_relevancy` | `question`, `answer` |
+| `faithfulness` | `question`, `answer`, non-empty `contexts` |
+| `context_precision` | `question`, `answer`, non-empty `contexts`, `ground_truth` |
+| `context_recall` | `question`, `answer`, non-empty `contexts`, `ground_truth` |
+
+`answer_relevancy` also needs an embeddings model (`RAGAS_EMBEDDINGS_MODEL` or `LITELLM_EMBEDDING_MODEL`, or `embeddings_model` in the request). That model is not a record input. A record that lacks an input a requested metric needs gets `null` for that metric. The request still returns `200`.
+
 Chunking and evaluation use a separate Backend pool. A burst of slow evaluations cannot stall job-status, ingestion or other thread-backed routes.
 
 ```bash
@@ -371,10 +380,23 @@ BACKEND_HEAVY_WORK_TIMEOUT_SECONDS=600   # wait per call, then 504; the slot fre
 | `/api/chunk`, `/api/rag/evaluate` | `502` | Fixed detail (`Chunking failed`, `RAG evaluation failed`): the chunker failed, or the evaluator failed with `raise_exceptions=true`. The cause is logged, not returned. |
 | `/api/chunk`, `/api/rag/evaluate` | `503` / `504` | Missing dependency or full pool / past the deadline. |
 | `/api/rag/evaluate` with `raise_exceptions=false` (default) | `200` | A failed metric is `null`; `metadata.metric_errors[<metric>]` names only the exception type. |
+| `/api/rag/evaluate` | `200` | A metric the record cannot support (missing `contexts` or `ground_truth`) scores `null`. It has no `metadata.metric_errors` entry. A failed metric also scores `null`, but it has an entry. |
 | `GET /workflows` | `503` / `502` | n8n is unreachable / n8n returned an HTTP error or an invalid workflow inventory. |
 | `POST /research/{session_id}/cancel` | `404` / `409` | Unknown or foreign session / session not running. |
 
 `/workflows` calls the n8n public API with `N8N_API_KEY`. n8n issues that key only in its UI (Settings → n8n API). Until you set it in `.env` and recreate the Backend, `GET /workflows` returns `502`.
+
+### 3.9. Build identity
+
+`GET /version` needs the internal token, like `/plugins`. It returns `revision`, `plugin_lock_sha256` and `code_mode`, and never a secret or an image digest.
+
+```bash
+curl -H "Authorization: Bearer ${BACKEND_INTERNAL_API_TOKEN}" http://localhost:${BACKEND_PORT}/version
+```
+
+- `revision` is the Atlas commit baked in when the image was built. `./start.sh` passes it as the `ATLAS_REVISION` build argument. An image built another way reports `unknown`.
+- In `bind` mode (`code_mode`, the default), the bind-mounted code can differ from that revision.
+- `plugin_lock_sha256` is `null` until the image carries a plugin lock (#1042).
 
 ## 4. Architecture & wiring
 

@@ -430,7 +430,7 @@ cd infra
 
 - **`env backfill`** is additive and idempotent. It keeps existing nonblank values and fills eligible empty assignments from nonblank `.env.example` defaults. Exported assignments and intentional empty settings stay unchanged. A new `*_PORT` goes on your `BASE_PORT` block, not the default block. It prints the keys it added or filled, grouped by section.
 - **`compose validate`** runs `docker compose config -q` on the assembled stack, including every `services/_user/<name>/compose.yml`. It rewrites common missing-variable failures into a service and variable summary, then prints Compose's raw stderr.
-- **`doctor`** does not start containers. It checks manifest validity, Compose, `_user` overlay env references, plugin directories, model sidecars, consumer endpoints and tracked-file cleanliness of the Atlas checkout. Docker checks report `skipped` when Docker is unavailable.
+- **`doctor`** does not start containers. It checks manifest validity, Compose, `_user` overlay env references, plugin directories, model sidecars, consumer endpoints and tracked-file cleanliness of the Atlas checkout. A missing plugin directory or an invalid `requirements.txt` line fails the plugins check. Docker checks report `skipped` when Docker is unavailable.
 - **`endpoints assert`** fails when a field your code reads is missing ([§6.5](#65-exporting-the-endpoint-contract-endpoints-export)).
 
 **Manifest values in `.env`.** Before the first start, `doctor` and `compose validate` write the manifest values into `.env`, so the compose files resolve. Later refreshes and the four derived keys: [Consumer Manifest Reference §3.4](../reference/consumer-manifest.md#34-manifest-values-and-derived-keys-in-env).
@@ -514,7 +514,7 @@ A consumer with a RAG corpus declares ingestion profiles, and Atlas owns the job
 
 #### 6.3.5. Declaring LightRAG query profiles with `lightrag_query_profiles`
 
-A query profile is a named bundle of LightRAG per-query settings, such as "graph-rag local k=30". A plugin can read the registry to select it by name. Generated LiteLLM aliases imply an unserved Backend `/chat/completions` endpoint; doctor warns about their missing route head. Contract: [Consumer Manifest Reference §12](../reference/consumer-manifest.md#12-lightrag_query_profiles).
+A query profile is a named bundle of LightRAG per-query settings, such as "graph-rag local k=30". A plugin can read the registry to select it by name. Atlas does not serve generated LiteLLM aliases. A plugin serves them under `route_prefix: /chat`, and doctor warns about their missing route head. Contract: [Consumer Manifest Reference §12](../reference/consumer-manifest.md#12-lightrag_query_profiles).
 
 **LightRAG roles on native bindings.** To run the EXTRACT role on native Ollama, set `LIGHTRAG_EXTRACT_LLM_MODEL`, `LIGHTRAG_EXTRACT_LLM_BINDING=ollama`, its `_BINDING_HOST` and `LIGHTRAG_EXTRACT_LLM_BINDING_API_KEY`. LightRAG needs a key for a role on its own binding, and Ollama ignores it, so any string such as `ollama` works. Atlas caps that role's output with `LIGHTRAG_EXTRACT_OLLAMA_LLM_NUM_PREDICT` (default `4096`) and `LIGHTRAG_EXTRACT_OLLAMA_LLM_NUM_CTX` (default `16384`).
 

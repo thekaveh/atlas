@@ -465,6 +465,8 @@ def test_litellm_alias_generates_row(tmp_path: Path) -> None:
     # Approved Backend base; its implied OpenAI endpoint has no built-in handler.
     assert alias.api_base == "http://backend:8000"
     assert alias.model == "openai/graph-rag-local-wide"
+    compiled = json.loads(compile_lightrag_query_profiles_file(config.lightrag_query_profiles))
+    assert compiled["profiles"][0]["litellm_alias"] == "graph-rag-local-wide"
     row = alias.to_row()
     info = row["model_info"]
     assert info["atlas_lightrag_profile"] == "graph-local-wide"

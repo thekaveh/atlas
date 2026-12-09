@@ -124,7 +124,7 @@ _Engine-only manifests (speaches, chatterbox) are not listed — they're selecte
 | Data | Supabase Realtime | 63018 | — |
 | Data | Supabase Studio | — (Kong only) | supabase-studio.localhost |
 | Data | MinIO Console | 63021 | minio.localhost |
-| Data | Apache Iceberg REST Catalog | 63022 | — |
+| Data | Apache Iceberg REST Catalog | — | — |
 | Data | Neo4j Graph DB | 63024 | graph.localhost |
 | Data | Redis | 63025 | — |
 | Data | Apache Spark | 63027 | spark.localhost |

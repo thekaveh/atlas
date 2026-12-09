@@ -795,6 +795,12 @@ jobs:
                 uv run --project bootstrapper python scripts/smoke_mlflow_gateway_guard.py \
                   --image "$image_tag"
               fi
+              if [ "$context|$dockerfile" = "services/airflow/build|Dockerfile" ] && [ "$platform" = "linux/amd64" ]; then
+                docker run --rm --entrypoint python \
+                  -v "$GITHUB_WORKSPACE/scripts/smoke_airflow_spark_hook.py:/smoke.py:ro" \
+                  -v "$GITHUB_WORKSPACE/services/airflow/dags:/opt/airflow/dags:ro" \
+                  "$image_tag" /smoke.py
+              fi
               # 30m: the Zeppelin image (thousands of jars plus two conda
               # environments, read back through the Docker daemon) spends
               # more than 10 minutes in Trivy's analysis phase on a hosted

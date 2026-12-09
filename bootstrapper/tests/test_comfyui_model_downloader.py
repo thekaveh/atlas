@@ -118,12 +118,14 @@ if [ "${1:-}" = "--help" ]; then
   [ "${TEST_TOOLCHECK_FAIL:-0}" = "1" ] && exit 1
   exit 0
 fi
+printf '%s\n' "$*" >> "${TEST_WGET_ARGV:-/dev/null}"
 out=
 url=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -O) out="$2"; shift 2 ;;
     --timeout=*|--tries=*) shift ;;
+    -i) url=$(cat "$2"); shift 2 ;;
     *) url="$1"; shift ;;
   esac
 done
@@ -350,6 +352,23 @@ def test_wrong_download_hash_never_becomes_the_target(tmp_path: Path) -> None:
     assert "secret" not in result.stdout + result.stderr
     assert not (models / "checkpoints/model.bin").exists()
     _assert_no_transfer_debris(models)
+
+
+def test_model_url_is_passed_to_wget_by_file_not_argv(tmp_path: Path) -> None:
+    """#2308: the URL (it can carry ?token=) reaches wget through `-i FILE`."""
+    url = IMMUTABLE_HF_URL + "?token=abc"
+    _, models, _, _, env = _setup(tmp_path, _row(url=url))
+    argv_log = tmp_path / "wget-argv"
+    env["TEST_WGET_ARGV"] = str(argv_log)
+    result = subprocess.run(
+        ["sh", str(SCRIPT)], env=env, text=True, capture_output=True, timeout=10, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    argv = argv_log.read_text()
+    assert "token=abc" not in argv and "huggingface.co" not in argv
+    assert " -i " in f" {argv}"
+    assert not list((tmp_path / "tmp").glob("comfyui-url.*"))
+    assert (models / "checkpoints/model.bin").read_bytes() == PAYLOAD
 
 
 def test_failed_replacement_never_destroys_existing_target(tmp_path: Path) -> None:

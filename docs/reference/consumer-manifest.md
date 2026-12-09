@@ -263,6 +263,7 @@ connect_timeout: 120000            # optional; milliseconds
 write_timeout: 120000              # optional; milliseconds
 read_timeout: 900000               # optional; milliseconds
 request_buffering: false           # optional; stream uploads to the plugin
+required: true                     # optional; a failed load stops Backend startup
 depends_on: [litellm, weaviate]    # optional; dependency services
 env:
   - name: TABLEAU_EXECUTION
@@ -277,6 +278,7 @@ env:
 - **Inventory.** `GET /plugins` lists each mounted plugin. It shows name, route prefix, health and docs paths, auth mode, timeouts, buffering flags (`kong_route`) and declared env. It also shows load status (`loaded` / `skipped` / `error`). Secret values show as `***`; variable names and flags are visible. `/plugins` needs a Backend service token (for example `BACKEND_INTERNAL_API_TOKEN`), whatever `BACKEND_KONG_AUTH` is.
 - **Validation.** The seam validates declared env at boot, and `./start.sh doctor` checks it again before launch. Both report missing required variables and enum or type mismatches by plugin and variable name. Secret values are never printed.
 - **Malformed manifest.** A malformed `plugin.yml` does not fall back to manifest-less loading. That plugin is not loaded (status `error`, with the validation message). The other plugins stay healthy.
+- **Required plugin.** `required: true` makes Backend startup stop with `RequiredPluginError` when the plugin is not `loaded`. This holds in every mode. A malformed `plugin.yml` cannot declare it, and a plugin directory that is missing is not detected.
 - **Conflicts.** Atlas rejects duplicate plugin names, overlapping prefixes, and prefixes that shadow a reserved built-in route name, before mounting. It skips a plugin whose router has a path outside its declared `route_prefix`. The schema lists the reserved names. A manifest-less plugin cannot mount a path under another plugin's prefix, and a manifest cannot declare a prefix over such a path. A path parameter such as `/up/{name}` counts from its literal start.
 - **Route types.** Unless `auth` is `open`, a plugin router may hold only FastAPI routes (`@router.get`, `@router.websocket`, …). Atlas refuses a Starlette `router.add_route` or `add_websocket_route` handler, because the auth dependency cannot apply to it.
 - **Auth.** `auth: key-auth` puts Kong key-auth on the plugin's `route_prefix`, and FastAPI checks the same `BACKEND_KONG_API_KEY`, so the direct port cannot bypass it. `auth: open` is an explicit public opt-out. `auth: inherit`, and plugins without a manifest, use the Backend identity boundary. Distinct per-prefix credentials are not supported yet.
@@ -491,7 +493,15 @@ On `./start.sh`, the bootstrapper validates and normalizes each profile and hash
 - **Model references.** `query_llm_model` and `embedding_model` are model handles (a LiteLLM alias or `provider/model`), never secrets.
 - **Rerank.** `enable_rerank: true` is rejected at load unless `LIGHTRAG_RERANK_ADAPTER_ENABLED=true`, in `.env` or in a manifest's `env`. Reranking also needs `LIGHTRAG_SOURCE` and `TEI_RERANKER_SOURCE` enabled; `doctor`'s `lightrag-rerank-adapter` check warns when one is disabled. Why LightRAG needs the backend adapter: [Backend API §5.1](../../services/backend/README.md).
 - **Ownership.** Profile names are globally unique, and a removed manifest drops only its own profiles. With no profiles, LightRAG keeps its single default. The registry holds only settings and model names, never credentials.
-- **`litellm_alias`** emits a consumer-owned [`litellm_models`](#9-litellm_models) row. Its Backend base implies `/chat/completions`, which Atlas does not serve. Doctor warns because that base has no route head to validate. The alias remains unusable until an integration serves that endpoint.
+- **`litellm_alias`** emits a consumer-owned [`litellm_models`](#9-litellm_models) row. Atlas does not serve it. LiteLLM posts to `http://backend:8000/chat/completions` and sends the alias as `model`. A consumer plugin serves it as follows:
+    1. Declare `route_prefix: /chat` in the plugin manifest and serve `POST /completions`. Only one plugin can own `/chat`.
+    2. Set `auth: open` in `plugin.yml`. Generated rows send the dummy key `sk-noauth`, which `inherit` and `key-auth` reject.
+    3. Read the registry file named by `LIGHTRAG_QUERY_PROFILES_FILE`. Select the profile whose `litellm_alias` equals `model`.
+    4. Answer only for profiles whose `consumer` is yours. Return HTTP 404 with an OpenAI-style error body for an unknown or foreign alias.
+    5. Call LightRAG `/query` with the profile's settings. Precedence is request, then profile, then the `LIGHTRAG_QUERY_*` default.
+    6. Return an OpenAI chat-completion body. For `stream: true`, return server-sent events that end with `data: [DONE]`.
+
+  `auth: open` leaves `/chat` without authentication, so keep `HOST_BIND_IP` at its loopback default. Doctor warns for each generated alias row, because its base has no route head. The alias stays unusable until a plugin serves it. To serve under your own prefix and key, declare a `litellm_models` row with `api_key_var` instead.
 
 ---
 

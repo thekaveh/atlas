@@ -111,6 +111,10 @@
       "type": "array",
       "items": {"type": "string"},
       "description": "Optional list of upstream dependency names (e.g. litellm, weaviate, lightrag, n8n) surfaced for health/visibility. Documentation-only in v1; reserved as a versioned extension point for future narrow resource hooks."
+    },
+    "required": {
+      "type": "boolean",
+      "description": "Optional. true means the deployment is wrong without this plugin. When the plugin is not loaded, Backend startup stops with RequiredPluginError. Default false."
     }
   }
 }

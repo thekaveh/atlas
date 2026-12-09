@@ -358,6 +358,10 @@ def _run_jupyter_startup(tmp_path, settings):
     script = tmp_path / "owned-startup.sh"
     script.write_text(STARTUP_FILE.read_text().replace("/home/jovyan", str(home)))
     assert "/home/jovyan" not in script.read_text()
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "start.sh").write_text('#!/bin/sh\nexec "$@"\n')  # upstream start.sh stand-in
+    (fake_bin / "start.sh").chmod(0o755)
     proof = tmp_path / "owned-launch.json"
     recorder = (
         "import json,os,sys; from pathlib import Path; "
@@ -368,7 +372,7 @@ def _run_jupyter_startup(tmp_path, settings):
         ["/bin/bash", "-c", 'umask 027; exec "$@"', "owned-launch",
          "/bin/bash", str(script), sys.executable, "-c", recorder, str(proof),
          "--owned=two words", "literal$argument"],
-        env={"PATH": os.defpath, "HOME": str(home), "NEO4J_PASSWORD": "test-only-neo4j", **settings},
+        env={"PATH": f"{fake_bin}:{os.defpath}", "HOME": str(home), "NEO4J_PASSWORD": "test-only-neo4j", **settings},
         capture_output=True, text=True, timeout=5,
     )
     assert result.returncode == 0, result.stderr
@@ -511,3 +515,8 @@ def test_notebook_cell_helper_leaves_process_environment_unchanged(tmp_path, cas
                 if before.get(name) != os.environ.get(name)
             )
             assert changed == []
+
+
+def test_startup_hands_off_to_upstream_start_sh():
+    """#2304: start.sh runs the upstream hook directories, then the CMD."""
+    assert STARTUP_FILE.read_text().rstrip().splitlines()[-1] == 'exec start.sh "$@"'

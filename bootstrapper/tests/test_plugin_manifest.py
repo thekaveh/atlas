@@ -119,6 +119,15 @@ def test_timeout_fields_reject_values_outside_kong_integer_contract(
         load_plugin_manifest(_pkg(tmp_path, "timed", body))
 
 
+def test_required_flag_loads_and_must_be_a_boolean(tmp_path):
+    """#2290: the bootstrapper agrees with the Backend model on `required`."""
+    body = "plugin_manifest_version: 1\nname: demo-plugin\nroute_prefix: /demo\nrequired: true\n"
+    assert load_plugin_manifest(_pkg(tmp_path, "yes", body)).required is True
+    assert load_plugin_manifest(_pkg(tmp_path, "default", body.replace("required: true\n", ""))).required is False
+    with pytest.raises(PluginManifestError):
+        load_plugin_manifest(_pkg(tmp_path, "bad", body.replace("true", '"yes"')))
+
+
 def test_malformed_manifest_raises(tmp_path):
     with pytest.raises(PluginManifestError):
         load_plugin_manifest(_pkg(tmp_path, "plug", "name: [unclosed\n"))

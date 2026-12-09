@@ -296,7 +296,7 @@ Before launching, a configuration summary inside the same anchored info-box show
 
 You confirm to launch (the **Launch the stack with this configuration?** step is the wizard's final question), or cancel to exit without changes. Atlas records `.env` before setup first writes it. **No — exit without starting** puts that copy back, and so does `Ctrl+C` before the launch begins. A fresh install is left with no `.env`. A `--cold` start has already removed the volumes before the wizard opened, and that stays done.
 
-Under `--no-tui`, the summary lists the `.env` keys this run changes, with secret values hidden. Answering `n` puts `.env` back the same way. A setup step that fails keeps what it wrote, so a retry starts from the normalized sources (#1044).
+Under `--no-tui`, the summary lists the `.env` keys this run changes, with secret values hidden. Answering `n` puts `.env` back the same way. A setup step that fails keeps what it wrote, in both the Textual wizard and `--no-tui`, so a retry starts from the normalized sources (#1044).
 
 ### 8.1. What "started" means, and what it does not
 
@@ -371,7 +371,7 @@ The four ways out are distinct:
 | Stop (`Ctrl+S` twice, or `./stop.sh`) | containers stop | kept | not deleted (volumes kept) |
 | Cold stop (`Ctrl+X` twice, or `./stop.sh --cold`) | containers stop | kept | **deleted** (Compose-managed volumes) |
 
-Of these four exit actions, only cold stop deletes data, and only after the second `Ctrl+X` or with the `--cold` flag. Cancelling never deletes anything. Declining the `--no-tui` pre-launch summary starts nothing and keeps the configuration written so far. Under `--cold`, the cold cleanup has already run by then (volumes removed, `.env` recreated), and the cancel message says so.
+Of these four exit actions, only cold stop deletes data, and only after the second `Ctrl+X` or with the `--cold` flag. Cancelling never deletes anything. Declining the pre-launch summary starts nothing and puts `.env` back, as the wizard's **No** does. Under `--cold`, the cold cleanup has already run by then (volumes removed, `.env` recreated), and the cancel message says so.
 
 ## 10. Navigation
 
@@ -471,7 +471,22 @@ Startup also writes `.env` without a flag. It adds keys that are new in `.env.ex
 
 A consumer manifest's `env.values` apply again on each start, so the keys it declares return to its values. A key it does not declare keeps the value from the last run, for example `OLLAMA_USER_MODELS` after `--ollama-models ""`.
 
-For a one-off configuration, stop the stack and copy `.env`. Then run and stop, and restore the copy.
+For a one-run configuration, give the run its own env file. Stop the running stack first. Two stacks from one checkout share generated files such as `volumes/api/kong-dynamic.yml`.
+
+```bash
+install -m 600 .env /tmp/atlas-smoke.env    # private copy; keeps your keys, project name and volumes
+ATLAS_ENV_FILE=/tmp/atlas-smoke.env ./start.sh --comfyui-source disabled --ollama-models ""
+ATLAS_ENV_FILE=/tmp/atlas-smoke.env ./stop.sh
+```
+
+Every flag, migration and generated key then goes to `/tmp/atlas-smoke.env`. Your `.env` stays unchanged. Delete the copy when you finish, because it holds your keys. Skip the copy to start from `.env.example`. Then pass `--project <name>` so the run does not reuse your volumes. A relative path starts at the repository root, and `GENAI_ENV_FILE` is a deprecated alias.
+
+### 13.2. Starting with no local models
+
+LiteLLM always runs, and it needs one upstream. Validation refuses `LLM_PROVIDER_SOURCE=none` when every cloud provider is disabled and vLLM Metal is off. Use one of two ways:
+
+- Enable a cloud provider. Pass `--openai-api-key-file`, `--anthropic-api-key-file` or `--openrouter-api-key-file`; each enables its provider and keeps the key out of argv. Then `--llm-provider-source none` is valid.
+- Keep an Ollama source and pass `--ollama-models "" --ollama-custom-models ""`. Ollama then starts with no models.
 
 ## 14. Requirements
 

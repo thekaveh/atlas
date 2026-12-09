@@ -3,9 +3,10 @@
 Trivy's ``--show-suppressed`` JSON lists every finding an ignore row
 suppressed, but not which row did it. This attributes each one the way Trivy
 matches rows: the same vulnerability ID, then the row's package URLs or path
-globs when the row has them. Each scan prints one ``COVERAGE`` line, and
+globs when the row has them. Each scan prints one ``COVERAGE`` line and one
+``SUPPRESSED`` line per used row (the PURL and path of what it hid), and
 ``--summarize`` folds the lines from many scan logs into a per-row report:
-which images each row covers, and which rows cover nothing.
+which images each row covers, where, and which rows cover nothing.
 
 Coverage is evidence for a review, not a gate: this never fails on findings.
 """
@@ -31,6 +32,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.container_security import load_image_scans  # noqa: E402
 
 MARKER = "COVERAGE"
+SUPPRESSED = "SUPPRESSED"
 FINDING = "FINDING"
 _TRIVY_ATTEMPTS = 3
 
@@ -116,6 +118,29 @@ def attribute(
     return used, unexplained
 
 
+def suppressed_locations(
+    report: dict, rows: Sequence[Row], source: str = ".trivyignore.yaml",
+) -> dict[int, set[str]]:
+    """Map each used row index to the PURL and path of every finding it suppressed."""
+    by_id: dict[str, list[Row]] = defaultdict(list)
+    for row in rows:
+        by_id[row.id].append(row)
+    found: dict[int, set[str]] = defaultdict(set)
+    for finding_id, purl, paths in _suppressed_findings(report, source):
+        for row in by_id.get(finding_id, ()):
+            if row_matches(row, finding_id, purl, paths):
+                found[row.index].add(f"{purl or '-'} @ {paths[0] if paths else '-'}")
+    return found
+
+
+def suppressed_lines(label: str, platform: str, found: dict[int, set[str]]) -> list[str]:
+    """One SUPPRESSED line per used row, its locations sorted (#1289)."""
+    return [
+        f"{SUPPRESSED}\t{label}\t{platform}\t{index}\t" + "; ".join(sorted(found[index]))
+        for index in sorted(found)
+    ]
+
+
 def open_findings(report: dict, label: str, platform: str) -> list[str]:
     """One FINDING line per HIGH/CRITICAL finding no ignore row suppressed.
 
@@ -180,6 +205,9 @@ def run_scans(
             emitted = [f"{MARKER}\t{label}\t{platform}\tSCAN-FAILED\t-"]
         else:
             emitted = [coverage_line(label, platform, *attribute(report, rows, ignorefile.as_posix()))]
+            emitted += suppressed_lines(
+                label, platform, suppressed_locations(report, rows, ignorefile.as_posix()),
+            )
             emitted += open_findings(report, label, platform)
         for line in emitted:
             print(line, flush=True)
@@ -193,16 +221,22 @@ class _Coverage:
     scanned: set[str]
     failed: set[str]
     unexplained: set[str]
+    places: dict[tuple[int, str], set[str]]
 
 
 def _fold(lines: Iterable[str]) -> _Coverage:
-    folded = _Coverage(defaultdict(set), set(), set(), set())
+    folded = _Coverage(defaultdict(set), set(), set(), set(), defaultdict(set))
     for line in lines:
         fields = line.rstrip("\n").split("\t")
-        if len(fields) != 5 or fields[0] != MARKER:
+        if len(fields) != 5:
             continue
-        _, label, platform, used, extra = fields
+        kind, label, platform, used, extra = fields
         target = f"{label} [{platform}]"
+        if kind == SUPPRESSED:  # `used` is the row index, `extra` its locations
+            folded.places[(int(used), target)].update(extra.split("; "))
+            continue
+        if kind != MARKER:
+            continue
         if used == "SCAN-FAILED":
             folded.failed.add(target)
             continue
@@ -224,7 +258,17 @@ def summarize(lines: Iterable[str], rows: Sequence[Row]) -> str:
         covered = sorted(folded.images.get(row.index, ()))
         status = f"{len(covered)}" if covered else "UNUSED"
         report.append(f"ROW {row.index}\t{row.id}\t{status}\t" + "; ".join(covered))
+    ids = {row.index: row.id for row in rows}
+    for index, target in sorted(folded.places):
+        locations = "; ".join(sorted(folded.places[(index, target)]))
+        report.append(f"LOCATIONS\t{index}\t{ids.get(index, '?')}\t{target}\t{locations}")
     return "\n".join(report)
+
+
+def _from_marker(line: str) -> str:
+    """The text from the first COVERAGE or SUPPRESSED marker; CI adds a time prefix."""
+    starts = [line.find(marker) for marker in (MARKER, SUPPRESSED) if marker in line]
+    return line[min(starts):] if starts else ""
 
 
 def _require_shard_in_range(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -256,7 +300,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             line for path in args.summarize
             for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
         ]
-        print(summarize((line[line.find(MARKER):] for line in lines if MARKER in line), rows))
+        print(summarize(filter(None, map(_from_marker, lines)), rows))
         return 0
     if args.local_image:
         targets = [(args.label or args.local_image, args.local_image, args.platform, "docker")]

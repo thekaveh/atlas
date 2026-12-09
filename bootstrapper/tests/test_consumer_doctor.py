@@ -379,6 +379,67 @@ def test_doctor_accepts_common_plugin_requirement_markers(tmp_path, monkeypatch)
     assert checks["plugins"]["details"]["requirement_entries"] == 1
 
 
+def _plugins_check(tmp_path, monkeypatch, plugins_env: str, files: dict[Path, str] | None = None):
+    """Run `doctor --format json` with BACKEND_PLUGINS_DIR set (#2257)."""
+    import start as start_module
+
+    for path, body in (files or {}).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    _write_base_env(tmp_path, extra=f"BACKEND_PLUGINS_DIR={plugins_env}\n")
+    _patch_starter_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        start_module.DockerManager,
+        "validate_compose_config",
+        lambda self: (0, "", "", ["docker", "compose", "config", "-q"]),
+    )
+    result = CliRunner().invoke(start_module.main, ["doctor", "--format", "json"])
+    payload = json.loads(result.output)
+    return result, payload, {entry["id"]: entry for entry in payload["checks"]}
+
+
+def test_doctor_fails_on_missing_plugin_directories(tmp_path, monkeypatch) -> None:
+    present = tmp_path / "present"
+    present.mkdir()
+    missing_a, missing_b = tmp_path / "gone-a", tmp_path / "gone-b"
+    joined = os.pathsep.join([str(present), str(missing_a), str(missing_b)])
+    result, payload, checks = _plugins_check(tmp_path, monkeypatch, joined)
+    assert checks["plugins"]["status"] == "fail"
+    assert result.exit_code != 0 and payload["ok"] is False
+    problems = checks["plugins"]["details"]["problems"]
+    assert any(str(missing_a) in p for p in problems) and any(str(missing_b) in p for p in problems)
+
+
+def test_doctor_fails_when_a_plugin_dir_part_is_a_file(tmp_path, monkeypatch) -> None:
+    afile = tmp_path / "not-a-dir"
+    afile.write_text("", encoding="utf-8")
+    _, _, checks = _plugins_check(tmp_path, monkeypatch, str(afile))
+    assert checks["plugins"]["status"] == "fail"
+    assert str(afile) in checks["plugins"]["message"]
+
+
+def test_doctor_fails_on_an_invalid_requirement_line(tmp_path, monkeypatch) -> None:
+    req = tmp_path / "plugins" / "requirements.txt"
+    _, _, checks = _plugins_check(
+        tmp_path, monkeypatch, str(tmp_path / "plugins"), {req: "fastapi=>0.115\n"}
+    )
+    assert checks["plugins"]["status"] == "fail"
+    assert f"{req}:1" in checks["plugins"]["message"]
+    assert "fastapi" not in checks["plugins"]["message"].split(":1")[1]
+
+
+def test_doctor_accepts_option_continuation_and_url_requirement_lines(tmp_path, monkeypatch) -> None:
+    req = tmp_path / "plugins" / "requirements.txt"
+    body = (
+        "-r other.txt\n--hash=sha256:abc\n# comment\n"
+        "requests>=2,\\\n  <3  # inline\n"
+        "pkg @ https://example.com/pkg.whl\n"
+    )
+    _, _, checks = _plugins_check(tmp_path, monkeypatch, str(tmp_path / "plugins"), {req: body})
+    assert checks["plugins"]["status"] == "pass"
+    assert checks["plugins"]["details"]["requirement_entries"] == 4
+
+
 # ─── Managed Apple-Silicon/Metal ComfyUI preflight (#335) ───────────────
 
 def _stub_compose_ok(monkeypatch) -> None:

@@ -96,18 +96,18 @@ elif command -v python3 >/dev/null 2>&1; then
             else
                 echo "Creating Atlas bootstrapper environment at $BOOTSTRAPPER_VENV..." >&2
             fi
-            if ! python3 -c "$PYTHON_SUPPORTED"; then
+            if ! python3 -c "$PYTHON_SUPPORTED" >&2; then
                 echo "❌ Atlas requires Python 3.11 or newer." >&2
                 exit 1
             fi
-            if ! python3 -m venv "$BOOTSTRAPPER_VENV"; then
+            if ! python3 -m venv "$BOOTSTRAPPER_VENV" >&2; then
                 echo "❌ Could not create the Atlas bootstrapper virtual environment." >&2
                 echo "   Install the Python venv module or install uv, then retry." >&2
                 exit 1
             fi
             # venv creation can retain an older bin/python symlink. Never
             # install into or launch an interpreter below the supported floor.
-            if ! "$VENV_PYTHON" -c "$PYTHON_SUPPORTED"; then
+            if ! "$VENV_PYTHON" -c "$PYTHON_SUPPORTED" >&2; then
                 echo "❌ Atlas requires Python 3.11 or newer." >&2
                 echo "   The existing environment still has an unsupported interpreter." >&2
                 echo "   Delete $BOOTSTRAPPER_VENV and rerun this command to recreate it." >&2
@@ -120,7 +120,7 @@ elif command -v python3 >/dev/null 2>&1; then
         fi
         # The scripts run from this directory, so install only the locked
         # runtime closure, not the bootstrapper itself (no build-backend fetch).
-        if "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade --constraint "$BOOTSTRAPPER_LOCK" --requirement "$BOOTSTRAPPER_LOCK"; then
+        if "$VENV_PYTHON" -m pip install --disable-pip-version-check --upgrade --constraint "$BOOTSTRAPPER_LOCK" --requirement "$BOOTSTRAPPER_LOCK" >&2; then
             # Stamp only AFTER a successful install, so a failed run retries.
             printf '%s\n' "$WANT_STAMP" > "$DEPS_STAMP" 2>/dev/null || true
         else
