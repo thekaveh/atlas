@@ -174,8 +174,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -188,8 +188,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -202,8 +202,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -216,8 +216,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -230,8 +230,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -244,8 +244,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -258,8 +258,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -273,8 +273,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -287,8 +287,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -301,8 +301,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -315,8 +315,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -329,8 +329,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -343,8 +343,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -357,8 +357,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Scoped to that adapter jar, since the PURL also matched
       the copy in Trino's ClickHouse plugin, which this rationale does not cover
       (#1289). Remove this exception when Apache publishes a fixture release
@@ -373,8 +373,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Scoped to that adapter jar, since the PURL also matched
       the copy in Trino's ClickHouse plugin, which this rationale does not cover
       (#1289). Remove this exception when Apache publishes a fixture release
@@ -389,8 +389,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -403,8 +403,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -417,8 +417,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -431,8 +431,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -445,8 +445,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -459,8 +459,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -473,11 +473,121 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
+
+  - id: CVE-2026-136270
+    purls:
+      - "pkg:deb/ubuntu/libc-bin@2.35-0ubuntu3.11?distro=ubuntu-22.04"
+      - "pkg:deb/ubuntu/libc6@2.35-0ubuntu3.11?distro=ubuntu-22.04"
+      - "pkg:deb/ubuntu/locales@2.35-0ubuntu3.11?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      glibc 2.35-0ubuntu3.11 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 2.35-0ubuntu3.19). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2026-45447
+    purls:
+      - "pkg:deb/ubuntu/openssl@3.0.2-0ubuntu1.20?distro=ubuntu-22.04"
+      - "pkg:deb/ubuntu/libssl3@3.0.2-0ubuntu1.20?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      OpenSSL 3.0.2-0ubuntu1.20 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 3.0.2-0ubuntu1.25). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2026-84782
+    purls:
+      - "pkg:deb/ubuntu/openssl@3.0.2-0ubuntu1.20?distro=ubuntu-22.04"
+      - "pkg:deb/ubuntu/libssl3@3.0.2-0ubuntu1.20?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      OpenSSL 3.0.2-0ubuntu1.20 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 3.0.2-0ubuntu1.30). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2026-109518
+    purls:
+      - "pkg:deb/ubuntu/apt@2.4.14?distro=ubuntu-22.04"
+      - "pkg:deb/ubuntu/libapt-pkg6.0@2.4.14?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      apt 2.4.14 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 2.4.15ubuntu0.1). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2025-68973
+    purls:
+      - "pkg:deb/ubuntu/gpgv@2.2.27-3ubuntu2.4?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      gpgv 2.2.27-3ubuntu2.4 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 2.2.27-3ubuntu2.5). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2026-111497
+    purls:
+      - "pkg:deb/ubuntu/libbrotli1@1.0.9-2build6?distro=ubuntu-22.04"
+    expired_at: 2027-03-08
+    statement: >-
+      brotli 1.0.9-2build6 in the Ubuntu 22.04 layer of the pinned
+      apache/iceberg-rest-fixture:1.10.1 base, reported by the remote base scan
+      (fixed in 1.0.9-2ubuntu0.1). services/iceberg-rest/build/Dockerfile runs
+      apt-get upgrade, so the image Atlas builds and runs carries the fixed
+      package; the exception only lets the reviewed remote base scan pass. The
+      exact-version PURL would also match an unpatched copy of this version in
+      another Ubuntu 22.04 image; none of the local Final-image scan images
+      reports it at develop 1c181e77. Owner-accepted on 2026-12-09 (#2195).
+      Remove at the next fixture pin refresh.
+
+  - id: CVE-2026-102554
+    paths:
+      - "usr/lib/iceberg-rest/iceberg-rest-adapter.jar"
+    expired_at: 2027-03-08
+    statement: >-
+      apache/iceberg-rest-fixture 1.10.1 is the newest published tag and bundles
+      guava 33.4.8-jre inside its shaded iceberg-rest-adapter.jar (fixed in
+      33.7.2); replacing individual shaded classes would create an unsupported
+      catalog server. Atlas keeps the catalog disabled by default
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network,
+      with no host port (#1455) and no Kong route, and the lakehouse track is
+      operator-driven. Scoped to the adapter jar. Owner-accepted on 2026-12-09
+      (#2195). Remove when Apache publishes a fixture release carrying the fix.
+
   - id: CVE-2026-75595
     purls:
       - "pkg:maven/io.netty/netty-handler@4.1.124.Final"
@@ -487,8 +597,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -501,8 +611,8 @@ vulnerabilities:
       this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server. Atlas
       keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network and a loopback-bound host port
-      (HOST_BIND_IP=127.0.0.1:) with no Kong route, and the lakehouse track is
+      exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove this exception when Apache publishes a fixture
       release carrying the fix (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -515,8 +625,8 @@ vulnerabilities:
       jetty-security 11.0.26 inside its shaded iceberg-rest-adapter.jar;
       replacing individual shaded classes would create an unsupported catalog
       server. Atlas keeps the catalog disabled by default
-      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network and
-      a loopback-bound host port (HOST_BIND_IP=127.0.0.1:) with no Kong route,
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route,
       and the lakehouse track is operator-driven. Split out of the lakehouse row
       whose PURL also matched this copy, and scoped to the adapter jar (#1289).
       Remove this exception when Apache publishes a fixture release carrying the
@@ -531,8 +641,8 @@ vulnerabilities:
       jetty-http 11.0.26 inside its shaded iceberg-rest-adapter.jar; replacing
       individual shaded classes would create an unsupported catalog server.
       Atlas keeps the catalog disabled by default
-      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network and
-      a loopback-bound host port (HOST_BIND_IP=127.0.0.1:) with no Kong route,
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route,
       and the lakehouse track is operator-driven. Split out of the lakehouse row
       whose PURL also matched this copy, and scoped to the adapter jar (#1289).
       Remove this exception when Apache publishes a fixture release carrying the
@@ -5279,8 +5389,8 @@ vulnerabilities:
       jackson-databind 2.18.4 inside its shaded iceberg-rest-adapter.jar;
       replacing individual shaded classes would create an unsupported catalog
       server. Atlas keeps the catalog disabled by default
-      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network and
-      a loopback-bound host port with no Kong route, and the lakehouse track is
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove when Apache publishes a fixture release carrying
       jackson-databind 2.18.10 or newer (#1312).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -5556,8 +5666,8 @@ vulnerabilities:
       an unsupported catalog server. The flaw is quadratic regular-expression
       backtracking in jackson-core when JSON input has databind coerce a long
       stringified number into a numeric field. Atlas keeps the catalog disabled
-      by default (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose
-      network and a loopback-bound host port with no Kong route, and the
+      by default (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the
       lakehouse track is operator-driven. Remove when Apache publishes a fixture
       release carrying Jackson 2.18.11 or newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -5573,8 +5683,8 @@ vulnerabilities:
       an unsupported catalog server. The flaw is an unbounded error message that
       jackson-core builds for a malformed token, only in parsers created from a
       java.io.DataInput source. Atlas keeps the catalog disabled by default
-      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network and
-      a loopback-bound host port with no Kong route, and the lakehouse track is
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove when Apache publishes a fixture release carrying
       Jackson 2.18.11 or newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -5590,9 +5700,8 @@ vulnerabilities:
       an unsupported catalog server. The flaw is an unbounded deserializer cache
       in jackson-databind when name-based polymorphism has a defaultImpl
       fallback and the input sends many distinct unknown type IDs. Atlas keeps
-      the catalog disabled by default (ICEBERG_REST_SOURCE=disabled), exposes it
-      only on the Compose network and a loopback-bound host port with no Kong
-      route, and the lakehouse track is operator-driven. Remove when Apache
+      the catalog disabled by default (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is operator-driven. Remove when Apache
       publishes a fixture release carrying Jackson 2.18.11 or newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
@@ -5607,8 +5716,8 @@ vulnerabilities:
       an unsupported catalog server. The flaw is quadratic resolution of
       @JsonIdentityInfo forward references inside collections and maps in
       jackson-databind. Atlas keeps the catalog disabled by default
-      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network and
-      a loopback-bound host port with no Kong route, and the lakehouse track is
+      (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is
       operator-driven. Remove when Apache publishes a fixture release carrying
       Jackson 2.18.11 or newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
@@ -5928,9 +6037,8 @@ vulnerabilities:
       non-blocking (async) parser lets a JSON number fed in small chunks without
       a terminator grow past maxNumberLength, bounded only by maxStringLength;
       only callers that use NonBlockingJsonParser are affected. Atlas keeps the
-      catalog disabled by default (ICEBERG_REST_SOURCE=disabled), exposes it
-      only on the Compose network and a loopback-bound host port with no Kong
-      route, and the lakehouse track is operator-driven. Remove when Apache
+      catalog disabled by default (ICEBERG_REST_SOURCE=disabled), exposes it only on the Compose network, with no host port (#1455)
+      and no Kong route, and the lakehouse track is operator-driven. Remove when Apache
       publishes a fixture release carrying Jackson 2.18.11 or newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
