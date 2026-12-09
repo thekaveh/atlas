@@ -279,6 +279,26 @@ def summarize_launch(
     return LaunchResult(outcome=outcome, rows=tuple(rows))
 
 
+def verification_payload(
+    probes: Iterable[tuple[str, str, str]],
+    health: ProbeOutcome,
+    not_started: Iterable[str] = (),
+) -> dict[str, Any]:
+    """The result block as data, for the ``--detach --json`` summary (#2332).
+
+    The same verdict ``summarize_launch`` states, plus each stage's status, so
+    automation can tell a verified launch from a degraded or unverified one.
+    """
+    probes = _as_outcomes(probes)
+    return {
+        "outcome": _verdict(probes, health, tuple(not_started)),
+        "health": {"status": health.outcome, "detail": health.detail},
+        "probes": [
+            {"name": p.name, "status": p.outcome, "detail": p.detail} for p in probes
+        ],
+    }
+
+
 def build_skip_rows(names: Iterable[str]) -> list[tuple[str, str]]:
     """What the image build says when it leaves failed optional images out (#989).
 

@@ -317,7 +317,7 @@ def _finish_linear_startup(
             assert summary_payload is not None
             capture = io.StringIO()
             with redirect_stdout(capture):
-                ok = starter.show_detached_status_summary(json_output=True)
+                ok = starter.show_detached_status_summary(json_output=True, probes=outcomes)
             summary_payload[0] = capture.getvalue()
         else:
             ok = starter.show_detached_status_summary(json_output=False)

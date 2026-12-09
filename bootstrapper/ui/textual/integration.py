@@ -23,7 +23,7 @@ from pathlib import Path
 from textual.app import App
 from textual.binding import Binding
 
-from core.launch_outcome import record_interrupt as _record_interrupt
+from core.launch_outcome import DETACH, record_interrupt as _record_interrupt
 
 
 _THEME_PATH = Path(__file__).parent / "theme.css"
@@ -1341,6 +1341,9 @@ def _run_app_with_process_cleanup(app) -> None:
 
     with cleanup_active_processes_on_sigterm():
         app.run()
+    # A ctrl+q detach leaves the stack running; say so on the plain terminal (#2332).
+    if getattr(app, "detached", False):
+        print(f"Detached — {DETACH.consequences}; ./stop.sh stops them")
 
 
 def run_setup_flow(
