@@ -424,6 +424,35 @@ async def test_finish_result_cleanup_error_releases_slot_and_retries_file(
 
 
 @_run_async
+async def test_failed_jobs_free_slots_but_keep_records_until_ttl(monkeypatch, tmp_path):
+    """#1792: a failed job frees its slot once cleanup succeeds, but its status
+    record stays until the TTL; cleanup_expired then removes every record."""
+    adapter_app = _load_app_module(monkeypatch)
+    now = [100.0]
+    registry = adapter_app.JobRegistry(
+        root=tmp_path, max_jobs=1, result_ttl_seconds=5, clock=lambda: now[0]
+    )
+
+    async def worker(_path, _name):
+        raise RuntimeError("conversion failed")
+
+    for index in range(3):
+        reservation = await registry.reserve()
+        assert reservation is not None
+        upload = tmp_path / f"upload-{index}.pdf"
+        upload.write_bytes(b"upload")
+        task_id = await registry.start(
+            reservation, upload_path=upload, upload_name=upload.name, worker=worker
+        )
+        await registry._jobs[task_id].task
+
+    assert len(registry._jobs) == 3 and registry._occupied == 0
+    now[0] += 6
+    await registry.cleanup_expired()
+    assert len(registry._jobs) == 0
+
+
+@_run_async
 async def test_persistent_cleanup_failure_retains_capacity_until_retry_succeeds(
     monkeypatch, tmp_path
 ):
