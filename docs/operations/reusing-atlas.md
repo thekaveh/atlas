@@ -430,7 +430,7 @@ cd infra
 
 - **`env backfill`** is additive and idempotent. It keeps existing nonblank values and fills eligible empty assignments from nonblank `.env.example` defaults. Exported assignments and intentional empty settings stay unchanged. A new `*_PORT` goes on your `BASE_PORT` block, not the default block. It prints the keys it added or filled, grouped by section.
 - **`compose validate`** runs `docker compose config -q` on the assembled stack, including every `services/_user/<name>/compose.yml`. It rewrites common missing-variable failures into a service and variable summary, then prints Compose's raw stderr.
-- **`doctor`** does not start containers. It checks manifest validity, Compose, `_user` overlay env references, plugin directories, model sidecars, consumer endpoints and tracked-file cleanliness of the Atlas checkout. Docker checks report `skipped` when Docker is unavailable.
+- **`doctor`** does not start containers. It checks manifest validity, Compose, `_user` overlay env references, plugin directories, model sidecars, consumer endpoints and tracked-file cleanliness of the Atlas checkout. A missing plugin directory or an invalid `requirements.txt` line fails the plugins check. Docker checks report `skipped` when Docker is unavailable.
 - **`endpoints assert`** fails when a field your code reads is missing ([§6.5](#65-exporting-the-endpoint-contract-endpoints-export)).
 
 **Manifest values in `.env`.** Before the first start, `doctor` and `compose validate` write the manifest values into `.env`, so the compose files resolve. Later refreshes and the four derived keys: [Consumer Manifest Reference §3.4](../reference/consumer-manifest.md#34-manifest-values-and-derived-keys-in-env).
