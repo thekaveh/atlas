@@ -181,3 +181,14 @@ def test_evaluator_errors_hide_upstream_text_and_backend_auth_is_upstream():
     wrapped = InstructorRetryException("retries exhausted")
     wrapped.__cause__ = BadModel("unknown model")
     assert type(_evaluation_error(wrapped)).__name__ == "RagEvaluationError"
+
+
+def test_openapi_documents_metric_inputs_and_null_scores(monkeypatch):
+    """#2262: the schema says which inputs each metric needs and what null means."""
+    main = _fresh_main(monkeypatch)
+    schemas = main.app.openapi()["components"]["schemas"]
+    record = next(v for k, v in schemas.items() if k.startswith("RagEvaluationRecord"))
+    result = next(v for k, v in schemas.items() if k.startswith("RagEvaluationResult"))
+    assert "faithfulness" in record["properties"]["contexts"]["description"]
+    assert "context_recall" in record["properties"]["ground_truth"]["description"]
+    assert "null" in result["properties"]["scores"]["description"]

@@ -96,9 +96,19 @@ class RagEvaluationRecord(BaseModel):
     # contextless record (e.g. a graph-RAG answer with no exposed text chunks)
     # is still valid — context-requiring metrics are reported not_evaluable (#597).
     contexts: List[Annotated[str, Field(max_length=32_000)]] = Field(
-        min_length=0, max_length=50
+        min_length=0, max_length=50,
+        description=(
+            "Retrieved passages. May be empty. `faithfulness`, `context_precision` "
+            "and `context_recall` need at least one."
+        ),
     )
-    ground_truth: Optional[str] = Field(default=None, max_length=16000)
+    ground_truth: Optional[str] = Field(
+        default=None, max_length=16000,
+        description=(
+            "Reference answer. `context_precision` and `context_recall` need it. "
+            "Without it those metrics score null."
+        ),
+    )
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -114,7 +124,12 @@ class RagEvaluationRequest(BaseModel):
 
 class RagEvaluationResult(BaseModel):
     record_index: int
-    scores: Dict[str, Optional[float]]
+    scores: Dict[str, Optional[float]] = Field(
+        description=(
+            "Score per requested metric. A metric the record cannot support, or a "
+            "metric that failed, is null. Failed metrics are named in metadata.metric_errors."
+        ),
+    )
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
