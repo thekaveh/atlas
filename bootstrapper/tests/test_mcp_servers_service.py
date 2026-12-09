@@ -334,6 +334,19 @@ def test_mcp_servers_docs_describe_consumers_guardrails_and_deferred_gateways() 
         assert expected in readme
 
 
+def test_mcp_servers_readme_records_the_accepted_trust_boundary() -> None:
+    """#1781: the accepted caller boundary has an owner and a review date."""
+    readme = README.read_text()
+
+    for expected in (
+        "### 6.1. Accepted trust boundary",
+        "- Callers:",
+        "- Owner:",
+        "- Review by: 2027-03-04",
+    ):
+        assert expected in readme
+
+
 @pytest.mark.parametrize(
     "sql",
     [
