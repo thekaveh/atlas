@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1757,
+      "tracked_files": 1758,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,7 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_08_issue_464": "Issue #464 from base ebed1206 (integrate/queue-2026-12-08): tracked_files 1757 -> 1758 attributes exactly one addition: docs/research/evaluations/lemonade-server.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_08_issue_2289": "Issue #2289 from base ebed1206 (integrate/queue-2026-12-08): tracked_files 1756 -> 1757 attributes exactly one addition: services/backend/app/app/tests/test_version_route.py (the GET /version route tests). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1061": "Issue #1061 orchestration-backends desk evaluation from base 1dc548ea (develop): tracked_files 1748 -> 1749 attributes exactly one addition: docs/research/evaluations/orchestration-backends.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1065": "Issue #1065 run-provenance desk evaluation from base b1e7f8dc (develop): tracked_files 1749 -> 1750 attributes exactly one addition: docs/research/evaluations/run-provenance.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
