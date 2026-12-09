@@ -296,7 +296,7 @@ Before launching, a configuration summary inside the same anchored info-box show
 
 You confirm to launch (the **Launch the stack with this configuration?** step is the wizard's final question), or cancel to exit without changes. Atlas records `.env` before setup first writes it. **No — exit without starting** puts that copy back, and so does `Ctrl+C` before the launch begins. A fresh install is left with no `.env`. A `--cold` start has already removed the volumes before the wizard opened, and that stays done.
 
-Under `--no-tui`, the summary lists the `.env` keys this run changes, with secret values hidden. Answering `n` puts `.env` back the same way. A setup step that fails keeps what it wrote, so a retry starts from the normalized sources (#1044).
+Under `--no-tui`, the summary lists the `.env` keys this run changes, with secret values hidden. Answering `n` puts `.env` back the same way. A setup step that fails keeps what it wrote, in both the Textual wizard and `--no-tui`, so a retry starts from the normalized sources (#1044).
 
 ### 8.1. What "started" means, and what it does not
 
@@ -371,7 +371,7 @@ The four ways out are distinct:
 | Stop (`Ctrl+S` twice, or `./stop.sh`) | containers stop | kept | not deleted (volumes kept) |
 | Cold stop (`Ctrl+X` twice, or `./stop.sh --cold`) | containers stop | kept | **deleted** (Compose-managed volumes) |
 
-Of these four exit actions, only cold stop deletes data, and only after the second `Ctrl+X` or with the `--cold` flag. Cancelling never deletes anything. Declining the `--no-tui` pre-launch summary starts nothing and keeps the configuration written so far. Under `--cold`, the cold cleanup has already run by then (volumes removed, `.env` recreated), and the cancel message says so.
+Of these four exit actions, only cold stop deletes data, and only after the second `Ctrl+X` or with the `--cold` flag. Cancelling never deletes anything. Declining the pre-launch summary starts nothing and puts `.env` back, as the wizard's **No** does. Under `--cold`, the cold cleanup has already run by then (volumes removed, `.env` recreated), and the cancel message says so.
 
 ## 10. Navigation
 
