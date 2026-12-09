@@ -65,8 +65,12 @@ RUN groupadd --system --gid 1001 appgroup && \
       --uid 1001 --gid appgroup appuser && \
     chmod +x /usr/local/bin/configure-backend.sh
 
+# Build revision reported by the authenticated GET /version (#2289). Declared
+# after the dependency and user layers so a new revision rebuilds only this.
+ARG ATLAS_REVISION=unknown
 ENV HOME=/home/appuser \
-    XDG_CACHE_HOME=/home/appuser/.cache
+    XDG_CACHE_HOME=/home/appuser/.cache \
+    ATLAS_BUILD_REVISION=${ATLAS_REVISION}
 
 # Switch to the non-root user
 USER appuser

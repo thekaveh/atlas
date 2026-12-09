@@ -419,6 +419,7 @@ services:
       context: '{REPO_ROOT}/services/backend/app'
       dockerfile: Dockerfile
       args:
+        ATLAS_REVISION: unknown
         BASE_IMAGE: python:3.12.14-bookworm@sha256:581429e3df12d76e6af4be5ab7d0e7fc2013eb57dc23d2de691411c8efdbb970
     container_name: atlas-backend
     depends_on:
@@ -452,6 +453,7 @@ services:
       ATLAS_OTEL_ENABLED: 'false'
       BACKEND_CORS_ALLOW_ORIGIN_REGEX: ''
       BACKEND_CORS_ORIGINS: '*'
+      BACKEND_CODE_MODE: bind
       BACKEND_DEV_RELOAD: 'false'
       BACKEND_HEAVY_WORK_CONCURRENCY: '4'
       BACKEND_HEAVY_WORK_TIMEOUT_SECONDS: '600'
