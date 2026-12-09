@@ -135,7 +135,7 @@ class _Starter:
             self.configured_env["BASE_PORT"] = str(base_port)
         return True
 
-    def show_detached_status_summary(self, *, json_output=False):
+    def show_detached_status_summary(self, *, json_output=False, probes=()):
         if json_output:
             print(json.dumps({"ok": self.healthy, "services": []}))
         return self.healthy

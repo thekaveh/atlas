@@ -447,8 +447,10 @@ from core.launch_outcome import (
     ProbeSkipped,
     build_skip_rows,
     cancel_notice,
+    detached_health,
     launch_cancelled_notice,
     started_without,
+    verification_payload,
 )
 from utils.localhost_validator import LocalhostValidator
 from core.config_parser import (
@@ -4475,7 +4477,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
     def show_detached_status_summary(
         self,
         *,
-        json_output: bool = False,
+        json_output: bool = False, probes=(),
         grace_seconds: float = 120.0,
         poll_interval_seconds: float = 2.0,
         poll_rows=None,
@@ -4487,8 +4489,8 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         Grace-aware (#677/#681): a service still ``health=starting`` at the
         summary moment is re-polled within a bounded window before classifying,
         so the final summary never false-fails on a mid-probe healthcheck. The
-        ``--json`` payload carries ``converged_after_grace`` so automation can
-        tell a health race apart from a first-pass-healthy start.
+        ``--json`` payload carries ``converged_after_grace`` (a health race, not a
+        first-pass-healthy start) and ``verification`` for ``probes`` (#2332).
         """
         services, converged, waited, error = self._poll_until_converged(
             grace_seconds=grace_seconds,
@@ -4504,6 +4506,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
                 "services": [],
                 "converged_after_grace": False,
                 "not_started": list(self.skipped_builds),
+                "verification": verification_payload(probes, detached_health(False), self.skipped_builds),
             }
             if json_output:
                 print(json.dumps(payload, indent=2, sort_keys=True))
@@ -4522,6 +4525,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
             # Images that failed to build were left out of `up` (#989); the
             # stack still counts as started, but automation must see the gap.
             "not_started": list(self.skipped_builds),
+            "verification": verification_payload(probes, detached_health(ok), self.skipped_builds),
         }
 
         if json_output:
