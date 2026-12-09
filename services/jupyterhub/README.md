@@ -246,7 +246,7 @@ VS Code's Jupyter extension can use this container as the **remote kernel** for 
 
 ### 10.3. What's pre-configured on the stack side
 
-The image `ENTRYPOINT` (`build/scripts/startup.sh`, set in `services/jupyterhub/build/Dockerfile`) runs the upstream `start-notebook.sh`. The compose `command:` (`services/jupyterhub/compose.yml`) adds three Jupyter Server flags for remote kernels across the Docker network:
+The image `ENTRYPOINT` (`build/scripts/startup.sh`, set in `services/jupyterhub/build/Dockerfile`) does the Atlas setup, then hands off to upstream `start.sh`. `start.sh` runs the `/usr/local/bin/start-notebook.d/` and `before-notebook.d/` hook scripts, then the upstream `start-notebook.sh`. The base image ships one hook upstream, `before-notebook.d/10activate-conda-env.sh`. Mount your own scripts into those directories to run them at start. The compose `command:` (`services/jupyterhub/compose.yml`) adds three Jupyter Server flags for remote kernels across the Docker network:
 
 - `--ServerApp.allow_origin=${JUPYTER_ALLOW_ORIGIN}`: empty by default, which keeps Jupyter's same-origin check. Token-authenticated clients such as VS Code skip this check.
 - `--ServerApp.allow_remote_access=True`: admits connections from the Docker bridge network.
