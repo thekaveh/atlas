@@ -72,6 +72,10 @@ Model, MCP, skill and sandbox configuration does **not** use env catalogs. `true
 
 A timed-out provider write can still finish on the server. Its key stays pending and remains valid. Legacy alias keys also remain valid. Reconcile these keys only after all earlier provider writes are known to have finished. The initializer never deletes pending or legacy keys automatically.
 
+An install from before the key-rotation fix can still hold a LiteLLM key with the exact alias `trueforge`. After the first start of the new init, TrueForge uses a `trueforge-<uuid>` key and no longer uses the legacy key.
+
+To retire the legacy key, first check two things. The init log must not say "falling back to the master key", and the `atlas-litellm` provider must work. Then delete the key with the alias `trueforge` in the LiteLLM admin UI, under Virtual Keys. Do not delete a `trueforge-<uuid>` key.
+
 Successful serialized runs retire settled generation keys. Concurrent successes can leave additional confirmed generations, which a later serialized run retires. Logs report retained-key counts without credential values or hashes.
 
 The pinned [LiteLLM key API](https://github.com/BerriAI/litellm/blob/b36fb1dc191620e8ff2b3a43854c05f5189cd813/litellm/proxy/management_endpoints/key_management_endpoints.py) and [TrueForge provider API](https://github.com/truefoundry/trueforge/blob/8b1d98e/packages/trueforge/src/apis/modelProviders.ts#L101) define the endpoint contracts.
