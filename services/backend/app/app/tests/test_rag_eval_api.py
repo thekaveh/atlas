@@ -103,6 +103,23 @@ def test_evaluator_failure_is_a_502_with_a_fixed_detail(monkeypatch):
     assert response.json()["detail"] == "RAG evaluation failed"
 
 
+def test_renamed_ragas_symbol_is_a_503_with_the_pin(monkeypatch):
+    """#2261: an ImportError on a renamed Ragas symbol is a dependency error."""
+    import types
+
+    main = _fresh_main(monkeypatch)
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setitem(sys.modules, "ragas.metrics.collections", types.ModuleType("ragas.metrics.collections"))
+    response = TestClient(main.app).post(
+        "/api/rag/evaluate",
+        json={"records": [{"question": "q", "answer": "a", "contexts": ["c"]}], "metrics": ["faithfulness"]},
+    )
+
+    assert response.status_code == 503
+    assert "ragas==0.4.4" in response.json()["detail"]
+
+
 def test_workflows_route_maps_an_unreachable_n8n_to_503(monkeypatch):
     import httpx
 

@@ -213,6 +213,15 @@ def _eligible_metrics(
     return eligible
 
 
+def _import_failure_name(exc: ImportError) -> str:
+    """The module, and on Python 3.12+ the symbol, an import failed on (#2261).
+
+    Never ``str(exc)``: it can hold a file path."""
+    module = exc.name or "unknown module"
+    symbol = getattr(exc, "name_from", None)  # Python 3.12 and later
+    return f"{module}.{symbol}" if symbol else module
+
+
 def _metric_objects(metric_names: list[str], *, llm, embeddings):
     """Construct the requested Ragas metric instances for the pinned
     ``ragas==0.4.4`` runtime.
@@ -231,10 +240,10 @@ def _metric_objects(metric_names: list[str], *, llm, embeddings):
             ContextRecall,
             Faithfulness,
         )
-    except ModuleNotFoundError as exc:
+    except ImportError as exc:
         raise RagEvaluationDependencyError(
-            "Ragas metric dependencies are not installed; install ragas==0.4.4 "
-            "and langchain-community>=0.3.0,<0.4"
+            f"Ragas metric dependencies are missing or incompatible ({_import_failure_name(exc)}); "
+            "install ragas==0.4.4 and langchain-community>=0.3.0,<0.4"
         ) from exc
 
     if "answer_relevancy" in metric_names and embeddings is None:
@@ -315,9 +324,10 @@ async def _run_ragas_evaluation_async(
         from openai import AsyncOpenAI
         from ragas.embeddings import OpenAIEmbeddings
         from ragas.llms import llm_factory
-    except ModuleNotFoundError as exc:
+    except ImportError as exc:
         raise RagEvaluationDependencyError(
-            "Ragas evaluation dependencies are not installed or are incompatible"
+            f"Ragas evaluation dependencies are missing or incompatible ({_import_failure_name(exc)}); "
+            "install ragas==0.4.4"
         ) from exc
 
     # ragas 0.4.4's collections metrics require the modern InstructorLLM
