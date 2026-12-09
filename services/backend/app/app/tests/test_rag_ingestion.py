@@ -1342,6 +1342,15 @@ def test_schema_drift_missing_profiles_file(tmp_path):
         load_profiles(str(bad))
 
 
+def test_load_profiles_reads_env_file(tmp_path, monkeypatch):
+    path = tmp_path / "profiles.json"
+    path.write_text(json.dumps({"profiles": [{"consumer": "c", "name": "env-profile"}]}), encoding="utf-8")
+    monkeypatch.setenv("RAG_INGESTION_PROFILES_FILE", str(path))
+    assert [p.name for p in load_profiles()] == ["env-profile"]
+    monkeypatch.delenv("RAG_INGESTION_PROFILES_FILE")
+    assert load_profiles() == []
+
+
 @pytest.mark.parametrize("live_redis", [False, True])
 def test_partial_retry_after_failure_creates_fresh_run(tmp_path, monkeypatch, live_redis):
     # A failed job is not a dedup candidate: re-submitting the same corpus under

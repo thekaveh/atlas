@@ -491,7 +491,15 @@ On `./start.sh`, the bootstrapper validates and normalizes each profile and hash
 - **Model references.** `query_llm_model` and `embedding_model` are model handles (a LiteLLM alias or `provider/model`), never secrets.
 - **Rerank.** `enable_rerank: true` is rejected at load unless `LIGHTRAG_RERANK_ADAPTER_ENABLED=true`, in `.env` or in a manifest's `env`. Reranking also needs `LIGHTRAG_SOURCE` and `TEI_RERANKER_SOURCE` enabled; `doctor`'s `lightrag-rerank-adapter` check warns when one is disabled. Why LightRAG needs the backend adapter: [Backend API §5.1](../../services/backend/README.md).
 - **Ownership.** Profile names are globally unique, and a removed manifest drops only its own profiles. With no profiles, LightRAG keeps its single default. The registry holds only settings and model names, never credentials.
-- **`litellm_alias`** emits a consumer-owned [`litellm_models`](#9-litellm_models) row. Its Backend base implies `/chat/completions`, which Atlas does not serve. Doctor warns because that base has no route head to validate. The alias remains unusable until an integration serves that endpoint.
+- **`litellm_alias`** emits a consumer-owned [`litellm_models`](#9-litellm_models) row. Atlas does not serve it. LiteLLM posts to `http://backend:8000/chat/completions` and sends the alias as `model`. A consumer plugin serves it as follows:
+    1. Declare `route_prefix: /chat` in the plugin manifest and serve `POST /completions`. Only one plugin can own `/chat`.
+    2. Set `auth: open` in `plugin.yml`. Generated rows send the dummy key `sk-noauth`, which `inherit` and `key-auth` reject.
+    3. Read the registry file named by `LIGHTRAG_QUERY_PROFILES_FILE`. Select the profile whose `litellm_alias` equals `model`.
+    4. Answer only for profiles whose `consumer` is yours. Return HTTP 404 with an OpenAI-style error body for an unknown or foreign alias.
+    5. Call LightRAG `/query` with the profile's settings. Precedence is request, then profile, then the `LIGHTRAG_QUERY_*` default.
+    6. Return an OpenAI chat-completion body. For `stream: true`, return server-sent events that end with `data: [DONE]`.
+
+  `auth: open` leaves `/chat` without authentication, so keep `HOST_BIND_IP` at its loopback default. Doctor warns for each generated alias row, because its base has no route head. The alias stays unusable until a plugin serves it. To serve under your own prefix and key, declare a `litellm_models` row with `api_key_var` instead.
 
 ---
 
