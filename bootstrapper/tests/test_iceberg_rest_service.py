@@ -111,7 +111,7 @@ def test_iceberg_rest_env_example_contract() -> None:
     for expected in (
         "ICEBERG_REST_SOURCE=disabled",
         "ICEBERG_REST_PORT=",
-        "ICEBERG_REST_IMAGE=apache/iceberg-rest-fixture:1.10.1",
+        "ICEBERG_REST_IMAGE=apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f",
         "ICEBERG_REST_POSTGRES_JDBC_VERSION=42.7.12",
         "ICEBERG_REST_POSTGRES_JDBC_SHA512=3759e7160591863e5100361298943df9",
         "ICEBERG_DB_USER=iceberg",
@@ -173,7 +173,7 @@ def test_iceberg_rest_compose_contract() -> None:
 
     rest = services["iceberg-rest"]
     assert rest["build"]["context"] == "./build"
-    assert rest["build"]["args"]["BASE_IMAGE"] == "${ICEBERG_REST_IMAGE:-apache/iceberg-rest-fixture:1.10.1}"
+    assert rest["build"]["args"]["BASE_IMAGE"] == "${ICEBERG_REST_IMAGE:-apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f}"
     assert rest["build"]["args"]["POSTGRES_JDBC_VERSION"] == "${ICEBERG_REST_POSTGRES_JDBC_VERSION:-42.7.12}"
     assert rest["build"]["args"]["POSTGRES_JDBC_SHA512"].startswith(
         "${ICEBERG_REST_POSTGRES_JDBC_SHA512:-3759e7160591863e5100361298943df9"
