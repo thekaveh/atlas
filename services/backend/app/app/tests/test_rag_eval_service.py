@@ -402,3 +402,18 @@ def test_dependency_error_propagates_as_503_not_400(monkeypatch):
 
     with pytest.raises(RagEvaluationDependencyError):
         evaluate_rag_records(request, runner=boom_runner)
+
+
+def test_renamed_ragas_symbol_is_a_dependency_error(monkeypatch):
+    """#2261: a renamed metric class is a 503 dependency error, not a 502."""
+    import sys
+    import types
+
+    from rag_eval_service import RagEvaluationDependencyError, _metric_objects
+
+    monkeypatch.setitem(sys.modules, "ragas.metrics.collections", types.ModuleType("ragas.metrics.collections"))
+    with pytest.raises(RagEvaluationDependencyError) as info:
+        _metric_objects(["faithfulness"], llm=None, embeddings=None)
+    assert "ragas==0.4.4" in str(info.value)
+    assert "AnswerRelevancy" in str(info.value)
+    assert "/" not in str(info.value)
