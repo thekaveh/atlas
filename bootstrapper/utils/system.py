@@ -219,7 +219,28 @@ def compose_env(compose_cmd: list) -> dict:
         if not resolved or _normalized_project(resolved) != project:
             env["PROJECT_NAME"] = project
     _redis_compose_environment(env, compose_cmd)
+    if _BUILDING_COMMANDS & set(compose_cmd) and not env.get("ATLAS_REVISION"):
+        env["ATLAS_REVISION"] = _atlas_revision()
     return env
+
+
+# Compose subcommands that can build an image, so need ATLAS_REVISION.
+_BUILDING_COMMANDS = frozenset({"build", "up", "create", "run"})
+
+
+def _atlas_revision() -> str:
+    """The checkout's commit, baked into the Backend image for GET /version
+    (#2289); `unknown` when git is missing or this is not a checkout. The
+    value is informational, so no failure here may break a compose command."""
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(Path(__file__).resolve().parents[2]),
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        revision = out.stdout.strip() if out.returncode == 0 else ""
+    except Exception:
+        return "unknown"
+    return revision or "unknown"
 
 
 # Database index of each Redis URL ServiceConfig derives from REDIS_PASSWORD.

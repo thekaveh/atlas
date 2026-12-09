@@ -198,6 +198,8 @@ The client imports credentials through a private per-run `0600` configuration fi
 
 **Secret exposure.** The default Compose wiring passes the HMAC key and S3 credentials as container environment variables. The OpenSSL CLI receives the HMAC `hexkey` option in its short-lived process arguments. Administrators with Docker inspection or host process-inspection access can therefore see them.
 
+The HMAC key on `openssl` argv is an accepted exception (#1381). It appears at seven call sites: two in `backup-all.sh`, two in `database-snapshots.sh`, one in `restore-databases.sh` and two in `restore-postgres.sh`. Each call is a short-lived process. OpenSSL's `-macopt` has no stdin or file form, and a test pins the seven sites.
+
 - Restrict Docker and host access.
 - Never enable shell tracing for these scripts.
 - Use a dedicated, narrowly scoped runner environment.

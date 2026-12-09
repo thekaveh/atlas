@@ -1553,7 +1553,7 @@ def test_supabase_postgres_host_auth_contract_matches_compose():
     ))
 
 
-def test_iceberg_rest_access_contract_matches_host_publish():
+def test_iceberg_rest_access_contract_matches_no_host_publish():
     from pathlib import Path
 
     import yaml
@@ -1563,7 +1563,7 @@ def test_iceberg_rest_access_contract_matches_host_publish():
         (repo_root / "services/iceberg-rest/compose.yml").read_text(encoding="utf-8")
     )
     catalog = compose["services"]["iceberg-rest"]
-    assert catalog["ports"] == ["${HOST_BIND_IP-127.0.0.1:}${ICEBERG_REST_PORT}:8181"]
+    assert "ports" not in catalog
     assert not any(
         "AUTH" in name or "TOKEN" in name for name in catalog["environment"]
     )
@@ -1585,9 +1585,9 @@ def test_iceberg_rest_access_contract_matches_host_publish():
         "documented",
     )
     _assert_text_contract(capability.note, contains=(
-        "Compose-network API and host-published ICEBERG_REST_PORT have no Atlas authentication",
-        "HOST_BIND_IP=127.0.0.1:",
-        "remove the iceberg-rest ports: publish",
+        "has no Atlas authentication",
+        "does not publish it on the host",
+        "accepts cross-site writes",
     ))
 
 

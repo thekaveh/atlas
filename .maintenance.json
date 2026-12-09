@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1756,
+      "tracked_files": 1770,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,14 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_08_issue_1792": "Issue #1792 from base 4a7b8005 (integrate/queue-2026-12-08): tracked_files 1769 -> 1770 attributes exactly one addition: bootstrapper/tests/test_docling_adapter_retention.py (the #1792 retention test, moved out of test_docling_adapter_cleanup.py so that file stays at 599 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_1381": "Issue #1381 from base e9cc5f27 (integrate/queue-2026-12-08): tracked_files 1768 -> 1769 attributes exactly one addition: bootstrapper/tests/test_argv_secret_exceptions.py (pins the accepted HMAC and mc service-account argv sites; test_database_backup_repair_contracts.py is at 600 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_2293": "Issue #2293 from base c14dc979 (integrate/queue-2026-12-08): tracked_files 1765 -> 1768 attributes exactly three additions: bootstrapper/core/consumer_schema.py and bootstrapper/core/consumer_env.py (split out of consumer_manifest.py, which re-exports every moved name) and bootstrapper/tests/test_consumer_schema.py. Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_2290": "Issue #2290 from base c2e3d2fb (integrate/queue-2026-12-08): tracked_files 1764 -> 1765 attributes exactly one addition: services/backend/app/app/tests/test_required_plugins.py (the #2290 required-plugin tests, moved out of test_plugin_seam.py so that file stays at 600 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_2255": "Issue #2255 from base 5d762783 (integrate/queue-2026-12-08): tracked_files 1763 -> 1764 attributes exactly one addition: scripts/smoke_airflow_spark_hook.py (runs RestConfirmingSparkHook against the Airflow image's pinned Spark provider in the Final-image scan job). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_issue_1214_prototype": "Issue #1214 from base 9edfdb5e (integrate/queue-2026-12-08): tracked_files 1758 -> 1763 attributes exactly five additions: examples/redaction-eval/fixtures/v1.json, examples/redaction-eval/redact.py, examples/redaction-eval/measure.py, examples/redaction-eval/redact_proxy.py and bootstrapper/tests/test_redaction_eval.py (the standard-library redaction prototype, its synthetic fixture and its offline tests; not wired into Atlas). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_464": "Issue #464 from base ebed1206 (integrate/queue-2026-12-08): tracked_files 1757 -> 1758 attributes exactly one addition: docs/research/evaluations/lemonade-server.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
+"refresh_notes_2026_12_08_issue_2289": "Issue #2289 from base ebed1206 (integrate/queue-2026-12-08): tracked_files 1756 -> 1757 attributes exactly one addition: services/backend/app/app/tests/test_version_route.py (the GET /version route tests). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1061": "Issue #1061 orchestration-backends desk evaluation from base 1dc548ea (develop): tracked_files 1748 -> 1749 attributes exactly one addition: docs/research/evaluations/orchestration-backends.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1065": "Issue #1065 run-provenance desk evaluation from base b1e7f8dc (develop): tracked_files 1749 -> 1750 attributes exactly one addition: docs/research/evaluations/run-provenance.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_11_30_issue_1214": "Issue #1214 cloud-egress redaction desk evaluation from base d57f2318 (develop): tracked_files 1750 -> 1751 attributes exactly one addition: docs/research/evaluations/cloud-egress-redaction.md (a desk research document; no code, configuration or contract change). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
@@ -104,8 +112,8 @@
       {
         "path": "bootstrapper/core/consumer_manifest.py",
         "symbol": "load_consumer_config",
-        "cyclomatic_complexity": 68,
-        "rationale": "Fail-closed parser for the versioned consumer manifest; each branch emits a distinct validation failure and the contract suite exercises those outcomes. 73 -> 72 in the 2026-10-04 maintenance pass: the LightRAG rerank gate moved to _check_rerank_adapter_gate after the manifest loop so it reads env merged from every manifest. 72 -> 68 on 2026-10-06: writing the plugin/sidecar-derived keys moved into _apply_derived_env, which also rejects a conflicting env.values entry."
+        "cyclomatic_complexity": 58,
+        "rationale": "Fail-closed parser for the versioned consumer manifest; each branch emits a distinct validation failure and the contract suite exercises those outcomes. 73 -> 72 in the 2026-10-04 maintenance pass: the LightRAG rerank gate moved to _check_rerank_adapter_gate after the manifest loop so it reads env merged from every manifest. 72 -> 68 on 2026-10-06: writing the plugin/sidecar-derived keys moved into _apply_derived_env, which also rejects a conflicting env.values entry. 68 -> 58 on #2293: top-level key validation moved to core.consumer_schema.validate_top_level_keys and the env block to core.consumer_env.merge_env_block."
       },
       {
         "path": "bootstrapper/services/service_config.py",
@@ -268,7 +276,7 @@
       {
         "path": "bootstrapper/core/consumer_manifest.py",
         "symbol": "load_consumer_config",
-        "cyclomatic_complexity": 68,
+        "cyclomatic_complexity": 58,
         "rationale": "Fail-closed parser and validator for a versioned external manifest. Its branches correspond to distinct validation errors and are covered by schema and consumer-contract tests."
       },
       {

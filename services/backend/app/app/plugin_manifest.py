@@ -215,6 +215,7 @@ class PluginManifest(BaseModel):
     response_buffering: Optional[bool] = None
     env: list[PluginEnvVar] = Field(default_factory=list)
     depends_on: list[str] = Field(default_factory=list)
+    required: bool = False
 
     @field_validator("plugin_manifest_version")
     @classmethod

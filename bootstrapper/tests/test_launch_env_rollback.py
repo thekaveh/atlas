@@ -118,6 +118,14 @@ def test_an_interrupt_at_any_write_point_restores_env(env, method):
     assert "start_docker_services" not in starter.calls
 
 
+@pytest.mark.parametrize("method", sorted(set(_WRITE_POINTS)))
+def test_a_failed_stage_keeps_its_writes_at_every_write_point(env, method):
+    starter = _Starter(env, fail_at=method)
+    assert linear_startup.run_linear_startup(starter, _options()) == 1
+    assert f"WRITTEN_BY_{method.upper()}=1".encode() in env.read_bytes()
+    assert "start_docker_services" not in starter.calls
+
+
 def test_a_confirmed_launch_keeps_the_new_env(env):
     starter = _Starter(env)
     assert linear_startup.run_linear_startup(starter, _options(detach=True)) == 0

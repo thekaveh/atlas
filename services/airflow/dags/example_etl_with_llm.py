@@ -17,8 +17,8 @@ integrations:
    ``OpenAITriggerBatchOperator``; there is no ``OpenAIOperator``, so we
    use the Hook directly. For richer chains see the commented LangChain
    block at the bottom of this file.
-3. ``list_minio_buckets`` calls ``S3Hook.list_buckets()`` against
-   ``minio_default``.
+3. ``list_minio_buckets`` calls ``head_bucket`` on the landing bucket through
+   ``minio_default``. The scoped spark key lacks ``ListAllMyBuckets``.
 
 This DAG is intentionally tiny — replace with your own DAGs.
 

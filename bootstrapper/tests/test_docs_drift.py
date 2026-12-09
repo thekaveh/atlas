@@ -39,7 +39,7 @@ _REVIEWED_README_CONTRACTS = {
         )
     },
     "iceberg-rest": {
-        "contains": ("host-published API runs without Atlas authentication",),
+        "contains": ("Atlas does not publish the catalog on the host", "has no Atlas authentication"),
         "excludes": ("intentionally internal-only",),
     },
     "redis": {

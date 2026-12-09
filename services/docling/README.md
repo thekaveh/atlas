@@ -68,6 +68,18 @@ established; with the fixed release that question no longer applies.
 
 - A Celery RAG ingestion has its own limits, `RAG_INGESTION_TASK_SOFT_TIME_LIMIT_SECONDS` and `RAG_INGESTION_TASK_TIME_LIMIT_SECONDS`. By default they are the larger of 3840 / 3900 s and the global Celery limits.
 
+### 1.1. Adapter failure-status retention
+
+The LightRAG adapter frees a failed job's slot once its files are removed, but keeps the `failure` status record until `DOCLING_ADAPTER_RESULT_TTL_SECONDS` (default 900) expires. Each `reserve` and `status` call scans the retained records. Median of 100 calls, measured on 2026-12-08 (Python 3.11, Apple Silicon, under load):
+
+| Retained records | Occupied slots | Median `reserve` (ms) | Median `status` (ms) |
+|---:|---:|---:|---:|
+| 1,000 | 0 | 0.034 | 0.034 |
+| 10,000 | 0 | 0.386 | 0.388 |
+| 100,000 | 0 | 4.253 | 4.233 |
+
+Decision: keep the current behavior. At 10,000 retained failures a `reserve` call takes about 0.4 ms, under the 5 ms threshold (#1792).
+
 ## 2. Capabilities & limitations
 
 <a id="3-capabilities-limitations"></a>

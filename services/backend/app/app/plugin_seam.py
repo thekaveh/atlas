@@ -155,6 +155,10 @@ def _ensure_plugin_site() -> Path | None:
     return site_dir
 
 
+class RequiredPluginError(RuntimeError):
+    """A plugin that declared `required: true` did not load (#2290)."""
+
+
 class PluginRequirementsInstallError(RuntimeError):
     """Raised when pip cannot install a plugin requirements file."""
 
@@ -246,6 +250,7 @@ def _inventory_entry(
         "timeouts": manifest.timeout_summary() if manifest else {},
         "kong_route": manifest.kong_route_summary() if manifest else {},
         "depends_on": list(manifest.depends_on) if manifest else [],
+        "required": getattr(manifest, "required", False),
         "env": manifest.env_summary(dict(os.environ)) if manifest else [],
     }
     if error is not None:
@@ -374,6 +379,7 @@ def _load_plugins_from_dir(
         _install_requirements(plugins_dir, installed_requirements)
     except PluginRequirementsInstallError:
         _log.exception("plugin seam: shared plugin requirements failed for %s; skipping root", plugins_dir)
+        _record_required_plugins_of_skipped_root(plugins_dir)
         return
     if str(plugins_dir) not in sys.path:
         sys.path.insert(0, str(plugins_dir))
@@ -459,6 +465,21 @@ def _load_plugins_from_dir(
             )
 
 
+def _record_required_plugins_of_skipped_root(plugins_dir: Path) -> None:
+    """A root skipped for its shared requirements still reports its required plugins."""
+    for entry in sorted(plugins_dir.iterdir()):
+        if not (entry.is_dir() and (entry / "__init__.py").is_file()):
+            continue
+        try:
+            child = load_manifest(entry)
+        except PluginManifestError:
+            continue
+        if child is not None and child.required:
+            PLUGIN_INVENTORY.append(
+                _inventory_entry(child.name, "error", manifest=child, error="shared requirements failed")
+            )
+
+
 def load_plugins(app) -> list[dict]:
     """Discover, validate, and mount plugins; return the plugin inventory.
 
@@ -475,6 +496,9 @@ def load_plugins(app) -> list[dict]:
     seen_prefixes: dict[str, str] = {}
     for plugins_dir in _plugin_roots():
         _load_plugins_from_dir(app, plugins_dir, installed_requirements, seen_names, seen_prefixes)
+    missing = [e["name"] for e in PLUGIN_INVENTORY if e.get("required") and e["status"] != "loaded"]
+    if missing:
+        raise RequiredPluginError("required plugin(s) not loaded: " + ", ".join(sorted(missing)))
     return list(PLUGIN_INVENTORY)
 
 

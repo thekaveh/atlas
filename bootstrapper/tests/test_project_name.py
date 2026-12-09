@@ -788,3 +788,26 @@ def test_storage_commands_address_the_projects_own_spelling(tmp_path, monkeypatc
     assert "MyStack-ollama-data" in result.output
     assert "mystack-other" not in result.output
     assert containers == ["MyStack-ollama"]
+
+
+def test_compose_env_keeps_a_caller_set_atlas_revision(monkeypatch):
+    """The revision baked into the Backend image for GET /version (#2289)."""
+    from utils import system
+
+    monkeypatch.setenv("ATLAS_REVISION", "pinned")
+    monkeypatch.setattr(system, "_atlas_revision", lambda: pytest.fail("git must not run"))
+    assert system.compose_env(["docker", "compose", "build"])["ATLAS_REVISION"] == "pinned"
+
+
+def test_atlas_revision_is_unknown_when_git_fails(monkeypatch):
+    import subprocess
+
+    from utils import system
+
+    def broken(*_args, **_kwargs):
+        raise OSError("git not installed")
+
+    monkeypatch.setattr(subprocess, "run", broken)
+    assert system._atlas_revision() == "unknown"
+    monkeypatch.delenv("ATLAS_REVISION", raising=False)
+    assert system.compose_env(["docker", "compose", "build"])["ATLAS_REVISION"] == "unknown"

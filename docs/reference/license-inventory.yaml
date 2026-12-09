@@ -351,7 +351,7 @@ images:
   - R-BASE
 - service: iceberg-rest
   var: ICEBERG_REST_IMAGE
-  image: apache/iceberg-rest-fixture:1.10.1
+  image: apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f
   upstream: Apache Iceberg REST fixture 1.10.1
   license: Apache-2.0
   url: https://github.com/apache/iceberg/blob/ccb8bc435062171e64bc8b7e5f56e6aed9c5b934/LICENSE

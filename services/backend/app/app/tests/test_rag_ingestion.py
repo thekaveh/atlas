@@ -161,6 +161,22 @@ class KeywordOnlyExtractor:
         return SimpleNamespace(content=f"parsed by {extractor}", extractor=extractor)
 
 
+class DoclingFailsExtractor:
+    """Docling raises (or, with ``empty=True``, returns no text); Tika answers (#2265)."""
+
+    def __init__(self, *, empty: bool = False):
+        self.empty = empty
+        self.calls = []
+
+    async def extract(self, *, extractor=None, chunking=True, **_request):
+        self.calls.append({"extractor": extractor, "chunking": chunking})
+        if extractor == "docling":
+            if self.empty:
+                return SimpleNamespace(content="")
+            raise RuntimeError("docling conversion failed")
+        return SimpleNamespace(content="tika text", extractor="tika")
+
+
 # ── helpers ──────────────────────────────────────────────────────────
 
 def _corpus(tmp_path: Path, monkeypatch, files: dict[str, str]) -> Path:
@@ -1340,6 +1356,15 @@ def test_schema_drift_missing_profiles_file(tmp_path):
     bad.write_text("[not json", encoding="utf-8")
     with pytest.raises(json.JSONDecodeError):
         load_profiles(str(bad))
+
+
+def test_load_profiles_reads_env_file(tmp_path, monkeypatch):
+    path = tmp_path / "profiles.json"
+    path.write_text(json.dumps({"profiles": [{"consumer": "c", "name": "env-profile"}]}), encoding="utf-8")
+    monkeypatch.setenv("RAG_INGESTION_PROFILES_FILE", str(path))
+    assert [p.name for p in load_profiles()] == ["env-profile"]
+    monkeypatch.delenv("RAG_INGESTION_PROFILES_FILE")
+    assert load_profiles() == []
 
 
 @pytest.mark.parametrize("live_redis", [False, True])
@@ -5501,3 +5526,17 @@ def test_runtime_destination_configured_availability_is_significant(tmp_path, mo
     service.deps.lightrag._available = True  # Same URL, injected capability changed.
     second, created = service.submit("showcase-default")
     assert created and second.id != first.id
+
+
+@pytest.mark.parametrize("empty", [False, True], ids=["docling-raises", "docling-empty"])
+def test_a_pdf_falls_back_from_docling_to_tika(empty):
+    """#2265 (#1774 AC3): with ['docling', 'tika', ...], a Docling exception or
+    empty result advances to Tika, and neither parser is asked to chunk."""
+    fake = DoclingFailsExtractor(empty=empty)
+    file = CorpusFile("report.pdf", b"%PDF-1.7 fake", "application/pdf")
+
+    parsed = asyncio.run(ParserAdapter(fake).parse(file, ["docling", "tika", "plain_text"]))
+
+    assert (parsed.parser, parsed.text) == ("tika", "tika text")
+    assert [call["extractor"] for call in fake.calls] == ["docling", "tika"]
+    assert [call["chunking"] for call in fake.calls] == [False, False]
