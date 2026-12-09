@@ -228,14 +228,15 @@ def _fold(lines: Iterable[str]) -> _Coverage:
     folded = _Coverage(defaultdict(set), set(), set(), set(), defaultdict(set))
     for line in lines:
         fields = line.rstrip("\n").split("\t")
-        if len(fields) == 5 and fields[0] == SUPPRESSED:
-            _, label, platform, index, locations = fields
-            folded.places[(int(index), f"{label} [{platform}]")].update(locations.split("; "))
+        if len(fields) != 5:
             continue
-        if len(fields) != 5 or fields[0] != MARKER:
-            continue
-        _, label, platform, used, extra = fields
+        kind, label, platform, used, extra = fields
         target = f"{label} [{platform}]"
+        if kind == SUPPRESSED:  # `used` is the row index, `extra` its locations
+            folded.places[(int(used), target)].update(extra.split("; "))
+            continue
+        if kind != MARKER:
+            continue
         if used == "SCAN-FAILED":
             folded.failed.add(target)
             continue

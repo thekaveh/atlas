@@ -250,7 +250,7 @@ def _inventory_entry(
         "timeouts": manifest.timeout_summary() if manifest else {},
         "kong_route": manifest.kong_route_summary() if manifest else {},
         "depends_on": list(manifest.depends_on) if manifest else [],
-        "required": manifest.required if manifest else False,
+        "required": getattr(manifest, "required", False),
         "env": manifest.env_summary(dict(os.environ)) if manifest else [],
     }
     if error is not None:
