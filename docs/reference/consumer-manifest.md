@@ -263,6 +263,7 @@ connect_timeout: 120000            # optional; milliseconds
 write_timeout: 120000              # optional; milliseconds
 read_timeout: 900000               # optional; milliseconds
 request_buffering: false           # optional; stream uploads to the plugin
+required: true                     # optional; a failed load stops Backend startup
 depends_on: [litellm, weaviate]    # optional; dependency services
 env:
   - name: TABLEAU_EXECUTION
@@ -277,6 +278,7 @@ env:
 - **Inventory.** `GET /plugins` lists each mounted plugin. It shows name, route prefix, health and docs paths, auth mode, timeouts, buffering flags (`kong_route`) and declared env. It also shows load status (`loaded` / `skipped` / `error`). Secret values show as `***`; variable names and flags are visible. `/plugins` needs a Backend service token (for example `BACKEND_INTERNAL_API_TOKEN`), whatever `BACKEND_KONG_AUTH` is.
 - **Validation.** The seam validates declared env at boot, and `./start.sh doctor` checks it again before launch. Both report missing required variables and enum or type mismatches by plugin and variable name. Secret values are never printed.
 - **Malformed manifest.** A malformed `plugin.yml` does not fall back to manifest-less loading. That plugin is not loaded (status `error`, with the validation message). The other plugins stay healthy.
+- **Required plugin.** `required: true` makes Backend startup stop with `RequiredPluginError` when the plugin is not `loaded`. This holds in every mode. A malformed `plugin.yml` cannot declare it, and a plugin directory that is missing is not detected.
 - **Conflicts.** Atlas rejects duplicate plugin names, overlapping prefixes, and prefixes that shadow a reserved built-in route name, before mounting. It skips a plugin whose router has a path outside its declared `route_prefix`. The schema lists the reserved names. A manifest-less plugin cannot mount a path under another plugin's prefix, and a manifest cannot declare a prefix over such a path. A path parameter such as `/up/{name}` counts from its literal start.
 - **Route types.** Unless `auth` is `open`, a plugin router may hold only FastAPI routes (`@router.get`, `@router.websocket`, …). Atlas refuses a Starlette `router.add_route` or `add_websocket_route` handler, because the auth dependency cannot apply to it.
 - **Auth.** `auth: key-auth` puts Kong key-auth on the plugin's `route_prefix`, and FastAPI checks the same `BACKEND_KONG_API_KEY`, so the direct port cannot bypass it. `auth: open` is an explicit public opt-out. `auth: inherit`, and plugins without a manifest, use the Backend identity boundary. Distinct per-prefix credentials are not supported yet.

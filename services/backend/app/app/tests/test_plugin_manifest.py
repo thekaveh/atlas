@@ -145,6 +145,16 @@ def test_wrong_version_raises(tmp_path):
     assert "plugin_manifest_version" in exc.value.message
 
 
+def test_required_flag_loads_and_must_be_a_boolean(tmp_path):
+    """#2290: `required` is an optional top-level boolean."""
+    body = "plugin_manifest_version: 1\nname: demo-plugin\nroute_prefix: /demo\nrequired: true\n"
+    assert load_manifest(_write(tmp_path, body)).required is True
+    with pytest.raises(PluginManifestError):
+        other = tmp_path / "other"
+        other.mkdir()
+        load_manifest(_write(other, body.replace("true", '"yes"')))
+
+
 def test_unknown_field_raises(tmp_path):
     body = "plugin_manifest_version: 1\nname: x\nroute_prefix: /x\nbogus: 1\n"
     with pytest.raises(PluginManifestError):
