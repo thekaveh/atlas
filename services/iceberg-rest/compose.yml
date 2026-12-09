@@ -12,8 +12,9 @@ services:
     restart: unless-stopped
     deploy:
       replicas: ${ICEBERG_REST_SCALE:-0}
-    ports:
-      - "${HOST_BIND_IP-127.0.0.1:}${ICEBERG_REST_PORT}:8181"
+    # Not published on the host: the fixture catalog has no authentication and
+    # accepts cross-site text/plain POSTs, so even a loopback bind let any web
+    # page change tables (#1455). In-stack clients use http://iceberg-rest:8181.
     environment:
       REST_PORT: 8181
       AWS_REGION: ${MINIO_REGION:-us-east-1}
