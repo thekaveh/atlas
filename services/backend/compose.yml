@@ -4,6 +4,7 @@ services:
     build:
       context: ./app
       args:
+        ATLAS_REVISION: ${ATLAS_REVISION:-unknown}
         BASE_IMAGE: ${BACKEND_IMAGE}
     container_name: ${PROJECT_NAME}-backend
     restart: unless-stopped
@@ -78,6 +79,7 @@ services:
       MEDIA_LEDGER_RECOVERY_MAX_CYCLES: ${MEDIA_LEDGER_RECOVERY_MAX_CYCLES:-4}
       BACKEND_CORS_ORIGINS: "${BACKEND_CORS_ORIGINS:-*}"
       BACKEND_CORS_ALLOW_ORIGIN_REGEX: ${BACKEND_CORS_ALLOW_ORIGIN_REGEX:-}
+      BACKEND_CODE_MODE: ${BACKEND_CODE_MODE:-bind}
       BACKEND_DEV_RELOAD: ${BACKEND_DEV_RELOAD:-false}
       DATABASE_URL: ${SUPAVISOR_DATABASE_URL:-postgresql://${BACKEND_DB_USER_URI:?BACKEND_DB_USER_URI is required}:${BACKEND_DB_PASSWORD_URI:?BACKEND_DB_PASSWORD_URI is required}@supabase-db:5432/${SUPABASE_DB_NAME_URI:?SUPABASE_DB_NAME_URI is required}}
       LITELLM_BASE_URL: http://litellm:4000

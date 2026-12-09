@@ -376,6 +376,18 @@ BACKEND_HEAVY_WORK_TIMEOUT_SECONDS=600   # wait per call, then 504; the slot fre
 
 `/workflows` calls the n8n public API with `N8N_API_KEY`. n8n issues that key only in its UI (Settings → n8n API). Until you set it in `.env` and recreate the Backend, `GET /workflows` returns `502`.
 
+### 3.9. Build identity
+
+`GET /version` needs the internal token, like `/plugins`. It returns `revision`, `plugin_lock_sha256` and `code_mode`, and never a secret or an image digest.
+
+```bash
+curl -H "Authorization: Bearer ${BACKEND_INTERNAL_API_TOKEN}" http://localhost:${BACKEND_PORT}/version
+```
+
+- `revision` is the Atlas commit baked in when the image was built. `./start.sh` passes it as the `ATLAS_REVISION` build argument. An image built another way reports `unknown`.
+- In `bind` mode (`code_mode`, the default), the bind-mounted code can differ from that revision.
+- `plugin_lock_sha256` is `null` until the image carries a plugin lock (#1042).
+
 ## 4. Architecture & wiring
 
 **Request flow.** Open WebUI sends chat completions straight to LiteLLM (`http://litellm:4000/v1`); the Backend is not in that path. Open WebUI's bundled memory tool and filter call Backend memory routes, such as `POST /memory/recall`. Other callers, such as n8n, JupyterHub and downstream consumers, reach the Backend directly or through Kong at `api.localhost`.
