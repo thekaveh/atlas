@@ -91,7 +91,7 @@ The same pattern works for `spark_default`. Use direct `airflow.settings.Session
 
 1. `spark_smoke` checks that the Spark cluster answers through Spark Connect at `sc://spark-connect:15002` (`pyspark[connect]`). It does not use the seeded `spark_default` Connection, which points at `spark://spark-master:7077` for `SparkSubmitOperator` DAGs.
 2. `summarize_via_litellm` calls LiteLLM's chat-completions endpoint through `OpenAIHook.get_conn()`. It defaults to `ollama/qwen3.8:latest`. With `--llm-provider-source none` and `CLOUD_OPENAI_SOURCE=enabled`, switch to a cloud model such as `gpt-4o-mini`.
-3. `list_minio_buckets` calls `S3Hook.list_buckets()` against `minio_default`.
+3. `list_minio_buckets` calls `head_bucket` on the landing bucket (`MINIO_BUCKET_ICEBERG_LANDING`, default `landing`) through `minio_default`. The scoped `spark` key lacks `ListAllMyBuckets`, so the task does not list buckets.
 
 A commented LangChain block at the end of the file shows chain-based LLM steps in a `PythonOperator`. It reads the LiteLLM URL and key from the seeded `litellm_default` Connection. Apache publishes no LangChain provider, so wrap chains in a Python callable.
 
@@ -111,7 +111,7 @@ Cluster deploy mode is the default: the driver runs on a Spark worker, which alr
 - fails the task unless `:6066` reports `FINISHED` with success;
 - kills the cluster driver through `:6066` when the task is killed, marked failed or times out (the smoke DAG sets a 30-minute `execution_timeout`).
 
-The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings, credentials and application arguments:
+The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. `scripts/smoke_airflow_spark_hook.py` runs the wrapper against that provider inside the built image; the Final-image scan job runs it. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings, credentials and application arguments:
 
 ```python
 AtlasSparkSubmitOperator(
@@ -126,9 +126,12 @@ AtlasSparkSubmitOperator(
         "spark.sql.catalog.lakehouse.uri": "http://iceberg-rest:8181",
         "spark.eventLog.enabled": "true",
         "spark.eventLog.dir": "s3a://spark-history/",
+        "spark.standalone.submit.waitAppCompletion": "true",
     },
 )
 ```
+
+Without `spark.standalone.submit.waitAppCompletion`, `submit()` returns while the driver still runs, and the single REST status check then fails the task.
 
 Validation flow:
 

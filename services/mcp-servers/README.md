@@ -95,6 +95,15 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 For a local Backend ownership exercise, see the [optional authorization recipe](../../docs/development.md#6-optional-local-authorization-evaluation). Its synthetic cases do not establish per-consumer MCP authorization or tenant isolation.
 
+### 6.1. Accepted trust boundary
+
+- Callers: operator-run containers on the single-host `backend` network, enabled on purpose.
+- Assumptions: one operator, a laptop or workstation, `MCP_SERVERS_SOURCE=disabled` by default, loopback host publish.
+- Owner: `thekaveh` (maintainer).
+- Review by: 2027-03-04, or when caller authentication (#2281) ships, whichever is first.
+
+Neo4j roles need Enterprise Edition, and Atlas ships Community. The Neo4j tool will therefore limit `CALL` to a procedure allowlist (#2312) instead of using a read-only role. Until then it admits any `CALL db.*` procedure.
+
 ## 7. Troubleshooting
 
 - If startup fails with a Neo4j or SearXNG dependency error, enable the missing service or keep `MCP_SERVERS_SOURCE=disabled`.

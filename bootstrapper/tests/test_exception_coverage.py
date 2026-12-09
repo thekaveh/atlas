@@ -199,9 +199,10 @@ def test_selected_policy_cli_uses_one_policy_through_scan_and_report(monkeypatch
         ]
     else:
         finding = f"FINDING\t{label}\tlinux/arm64\tCVE-OPEN\tdemo\t1\t2\timg"
+        hidden = f"SUPPRESSED\t{label}\tlinux/arm64\t0\t- @ img"
         assert captured.out.splitlines() == [
-            expected + "0\t-", finding, "== COVERAGE summary (2 scans) ==",
-            expected + "0\t-", finding,
+            expected + "0\t-", hidden, finding, "== COVERAGE summary (3 scans) ==",
+            expected + "0\t-", hidden, finding,
         ]
     assert len(state.calls) == min(failures + 1, 3)
     assert captured.err.count("controlled scan refusal") == failures
@@ -240,3 +241,38 @@ def test_a_shard_outside_the_shard_count_is_an_argument_error(capsys):
             coverage.main(argv)
         assert exc.value.code == 2, argv
     assert "--shard must be in [0, --shards)" in capsys.readouterr().err
+
+
+def test_suppressed_locations_name_each_rows_purl_and_path() -> None:
+    rows = (coverage.Row(0, "CVE-9", (), ()),)
+    report = {"Results": [_finding("CVE-9", purl="pkg:npm/x@1")]}
+
+    assert coverage.suppressed_locations(report, rows) == {0: {"pkg:npm/x@1 @ img"}}
+
+
+def test_summary_adds_locations_and_keeps_the_row_lines() -> None:
+    lines = [
+        "COVERAGE\tsvc/a\tlinux/amd64\t0,2\t-",
+        "SUPPRESSED\tsvc/a\tlinux/amd64\t0\tpkg:apk/alpine/libssl3@3.5.7-r0 @ img",
+        "COVERAGE\tsvc/b\tlinux/arm64\t2\t-",
+    ]
+    report = coverage.summarize(lines, _rows()).splitlines()
+
+    assert "ROW 2\tCVE-2\t2\tsvc/a [linux/amd64]; svc/b [linux/arm64]" in report
+    assert "ROW 1\tCVE-1\tUNUSED\t" in report
+    assert report[-1] == "LOCATIONS\t0\tCVE-1\tsvc/a [linux/amd64]\tpkg:apk/alpine/libssl3@3.5.7-r0 @ img"
+
+
+def test_time_prefixed_suppressed_lines_reach_the_summary(tmp_path, capsys) -> None:
+    rows_file = tmp_path / "rows.yaml"
+    rows_file.write_text("vulnerabilities:\n  - id: CVE-9\n", encoding="utf-8")
+    log = tmp_path / "scan.log"
+    log.write_text(
+        "2026-12-08T00:00:00Z COVERAGE\tdemo\tlinux/amd64\t0\t-\n"
+        "2026-12-08T00:00:01Z SUPPRESSED\tdemo\tlinux/amd64\t0\tpkg:npm/x@1 @ img\n",
+        encoding="utf-8",
+    )
+
+    assert coverage.main(["--summarize", str(log), "--ignorefile", str(rows_file)]) == 0
+
+    assert "LOCATIONS\t0\tCVE-9\tdemo [linux/amd64]\tpkg:npm/x@1 @ img" in capsys.readouterr().out.splitlines()

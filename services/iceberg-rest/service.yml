@@ -20,7 +20,7 @@ capabilities:
   - name: "Authenticated Iceberg REST API access"
     status: not-supported
     verification: documented
-    note: "The Compose-network API and host-published ICEBERG_REST_PORT have no Atlas authentication. Keep the default HOST_BIND_IP=127.0.0.1:, or remove the iceberg-rest ports: publish, before use on shared hosts."
+    note: "The Compose-network API has no Atlas authentication, and Atlas does not publish it on the host. A Compose overlay can publish ICEBERG_REST_PORT; the published catalog accepts cross-site writes."
 
 containers:
   - iceberg-rest
@@ -28,7 +28,7 @@ containers:
 
 images:
   - var: ICEBERG_REST_IMAGE
-    default: "apache/iceberg-rest-fixture:1.10.1"
+    default: "apache/iceberg-rest-fixture:1.10.1@sha256:f7d679d30ac9c640bdeb2c015dff533cd3c8f1c7d491ebcb5d436f9a42db1d6f"
     container: iceberg-rest
     notes: "Base image for the local Atlas build. Atlas layers the PostgreSQL JDBC driver onto the Apache fixture image."
   - var: ICEBERG_REST_INIT_IMAGE
@@ -49,7 +49,7 @@ env:
     description: "Deployment source for the Iceberg REST catalog: container or disabled. The container source requires MINIO_SOURCE to be enabled."
     default: disabled
   - name: ICEBERG_REST_PORT
-    description: "Host port for the Iceberg REST Catalog API (in-container 8181)."
+    description: "Reserved port slot for the Iceberg REST Catalog API (in-container 8181). Not published on the host; a Compose overlay can publish it."
   - name: ICEBERG_DB_USER
     description: "Scoped Postgres login for the catalog JDBC store (database iceberg). Supabase db-init (05-scoped-roles.sh) creates it."
     default: iceberg

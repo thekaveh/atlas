@@ -24,6 +24,7 @@ the schema file is the shared source of truth for the field grammar.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -114,6 +115,7 @@ class PluginManifest:
     response_buffering: bool | None = None
     env: tuple[dict, ...] = ()
     depends_on: tuple[str, ...] = ()
+    required: bool = False
     source_dir: Path | None = None
 
     @property
@@ -196,6 +198,7 @@ def load_plugin_manifest(plugin_dir: Path) -> PluginManifest | None:
         response_buffering=raw.get("response_buffering"),
         env=tuple(raw.get("env", ())),
         depends_on=tuple(raw.get("depends_on", ())),
+        required=raw.get("required", False),
         source_dir=plugin_dir,
     )
 
@@ -300,6 +303,54 @@ def derive_route_timeouts(
         if timeouts:
             policies.append((manifest.name, manifest.route_prefix, timeouts))
     return policies
+
+
+_REQ_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+_REQ_OP = r"(?:===|==|!=|<=|>=|~=|<|>)"
+_REQ_NAMED = re.compile(
+    rf"^{_REQ_NAME}\s*(?:\[[^\]]*\])?\s*"
+    rf"(?:{_REQ_OP}\s*[^\s,;]+(?:\s*,\s*{_REQ_OP}\s*[^\s,;]+)*)?\s*(?:;.*)?$"
+)
+_REQ_AT_URL = re.compile(rf"^{_REQ_NAME}\s*(?:\[[^\]]*\])?\s*@\s*\S+(?:\s*;.*)?$")
+_REQ_PATH_PREFIXES = ("git+", "http://", "https://", "./", "../", "/")
+
+
+def _logical_requirement_lines(text: str) -> list[tuple[int, str]]:
+    """(first line number, text) per requirement: backslash lines joined, inline comments removed."""
+    rows: list[tuple[int, str]] = []
+    pending, first = "", 0
+    for number, raw in enumerate(text.splitlines(), 1):
+        first = first if pending else number
+        line = pending + raw
+        pending = line[:-1] + " " if line.endswith("\\") else ""
+        if pending:
+            continue
+        line = re.sub(r"(^|\s)#.*$", "", line).strip()
+        if line:
+            rows.append((first, line))
+    if pending.strip():
+        rows.append((first, pending.strip()))
+    return rows
+
+
+def _requirement_line_valid(line: str) -> bool:
+    return (
+        line.startswith("-")
+        or line.startswith(_REQ_PATH_PREFIXES)
+        or bool(_REQ_NAMED.match(line))
+        or bool(_REQ_AT_URL.match(line))
+    )
+
+
+def check_requirements_file(path: Path) -> tuple[int, list[str]]:
+    """Count the valid lines of a plugin requirements.txt and name each invalid one (#2257)."""
+    rows = _logical_requirement_lines(path.read_text(encoding="utf-8"))
+    problems = [
+        f"{path}:{number}: not a valid requirement line"
+        for number, line in rows
+        if not _requirement_line_valid(line)
+    ]
+    return len(rows) - len(problems), problems
 
 
 def validate_plugin_env(manifest: PluginManifest, env: dict[str, str]) -> list[str]:

@@ -128,9 +128,9 @@ services:
     #
     # Full launch chain after this override (see README §10.3):
     #   PID 1      = docker-init                 (compose `init: true`; reaps orphans)
-    #   ENTRYPOINT = /usr/local/bin/startup.sh   (our wrapper; exec "$@")
+    #   ENTRYPOINT = /usr/local/bin/startup.sh   (Atlas setup, then exec start.sh "$@")
+    #   start.sh   = upstream: runs start-notebook.d and before-notebook.d hooks, then exec CMD
     #   CMD        = [the list below]
-    #   →  startup.sh start-notebook.sh <flags>
     #   →  start-notebook.sh <flags>             (upstream docker-stacks boot)
     #   →  jupyter lab <flags>                   (the three flags land here)
     #

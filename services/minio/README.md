@@ -111,7 +111,7 @@ Built-in credentials are auto-generated to `.env` and exposed as `MINIO_<NAME>_A
 
 **Accepted exception: service-account secrets on the `mc` command line (#1381).** `minio-init` passes each service-account secret to `mc admin user svcacct add` or `edit` as `--secret-key`. The pinned `pgsty/mc` image takes that flag only as a value, with no stdin, environment or file form.
 
-The secret is in the `mc` argv for each call. Each call runs once per consumer at `minio-init` start and exits at once. The root credential and alias use stdin, and the secret stays out of the container log (#1974). Removing the exception needs an `mc` release that takes the secret from a non-argv source.
+The secret is in the `mc` argv for each call. Each call runs once per consumer at `minio-init` start and exits at once. The root credential and alias use stdin, and the secret stays out of the container log (#1974). Removing the exception needs an `mc` release that takes the secret from a non-argv source. The maintainer accepted this exception on 2026-12-04.
 
 <a id="6-consumer-integration-recipe-for-follow-up-prs"></a>
 
