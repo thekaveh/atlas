@@ -1393,12 +1393,6 @@ services:
         max-size: 10m
     networks:
       backend-network: null
-    ports:
-    - mode: ingress
-      host_ip: 127.0.0.1
-      target: 8181
-      published: '63022'
-      protocol: tcp
     restart: unless-stopped
   iceberg-rest-init:
     container_name: atlas-iceberg-rest-init

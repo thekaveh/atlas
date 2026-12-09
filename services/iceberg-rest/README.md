@@ -6,9 +6,16 @@ Apache Iceberg REST Catalog provides Atlas' table catalog for the data-engineeri
 
 ## 2. Access
 
-In-stack clients use `http://iceberg-rest:8181`. Compose also publishes `ICEBERG_REST_PORT` on the host, loopback-only by default (`HOST_BIND_IP=127.0.0.1:`). The Compose-network API is unauthenticated, and the host-published API runs without Atlas authentication.
+In-stack clients use `http://iceberg-rest:8181`. Atlas does not publish the catalog on the host. The API has no Atlas authentication and accepts cross-site `text/plain` POSTs. If the port were published, even on loopback, a web page in your browser could rename tables. `ICEBERG_REST_PORT` stays reserved in the port block.
 
-Loopback does not stop web pages in your browser. Until open issue #1455 is fixed, the catalog accepts cross-site `text/plain` POSTs (table renames, metadata commits) from any origin. Remove the `ports:` entry in `services/iceberg-rest/compose.yml` when no host client needs it. Before you expose the stack on a shared network, firewall the port or remove the entry.
+To reach the catalog from the host, publish the port with a Compose overlay listed under `compose_overlays` ([consumer manifest §5](../../docs/reference/consumer-manifest.md#5-compose_overlays)). The published catalog accepts cross-site writes, so use it only on a trusted workstation.
+
+```yaml
+services:
+  iceberg-rest:
+    ports:
+      - "127.0.0.1:${ICEBERG_REST_PORT}:8181"
+```
 
 ## 3. Configuration
 
@@ -41,11 +48,11 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Persistent Iceberg REST catalog | supported | tested | Atlas layers the PostgreSQL JDBC driver into the catalog image and persists catalog metadata in Supabase with warehouse objects in MinIO. |
 | Advanced Iceberg table operations | partial | untested | Atlas provides opt-in smoke scripts for merge, time travel, branching, evolution, streaming, and maintenance, but CI does not execute those operations against a live catalog. |
 | External catalog and warehouse sources | not-supported | documented | The stock manifest supports only the in-stack container and requires Atlas Supabase plus MinIO rather than selectable external catalog or object-store modes. |
-| Authenticated Iceberg REST API access | not-supported | documented | The Compose-network API and host-published ICEBERG_REST_PORT have no Atlas authentication. Keep the default HOST_BIND_IP=127.0.0.1:, or remove the iceberg-rest ports: publish, before use on shared hosts. |
+| Authenticated Iceberg REST API access | not-supported | documented | The Compose-network API has no Atlas authentication, and Atlas does not publish it on the host. A Compose overlay can publish ICEBERG_REST_PORT; the published catalog accepts cross-site writes. |
 
 ## 6. Troubleshooting
 
-- `curl -fsS http://localhost:${ICEBERG_REST_PORT}/v1/config` (host) or `http://iceberg-rest:8181/v1/config` (from a container) returns the catalog configuration when the service is healthy.
+- `docker exec <PROJECT_NAME>-iceberg-rest curl -fsS http://localhost:8181/v1/config` returns the catalog configuration when the service is healthy. From another container, use `http://iceberg-rest:8181/v1/config`.
 - If metadata disappears after restart, verify `CATALOG_URI` points at `jdbc:postgresql://supabase-db:5432/iceberg` and not the fixture image's SQLite default.
 - If object writes fail, verify the `iceberg` MinIO service account exists and has access to the configured lakehouse buckets.
 
