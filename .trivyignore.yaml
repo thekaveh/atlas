@@ -68,7 +68,7 @@
 # image-platforms, Trivy 0.74.0, --show-suppressed) found 100 rows suppressing
 # findings in more than one image family, many in images their statements never
 # named. Each now either names every image it covers, with a rationale for that
-# image, or lists the exact paths of its reviewed copies, except the six left
+# image, or lists the exact paths of its reviewed copies, except the rows left
 # open below. Paths come from Trivy 0.74.0 scans on 2026-10-04 (vulnerability
 # DB of 2026-10-03) of the remote images, amd64 and for the jar and wheel rows
 # arm64 too, and of the jars and wheels the local Spark and Zeppelin, Airflow,
@@ -94,16 +94,18 @@
 #   Unchanged 27  Already scoped or named: the 22 Go stdlib 1.24.6 rows (#1288),
 #                 the Spark/Zeppelin jackson and JLine rows, the Silo pcre2 rows
 #                 and the Alpine OpenSSL row.
-#   Open       6  Four of the 100, plus two rows #1329 added after the run, are
-#                 left as they are for a maintainer decision. The TrueForge
-#                 ip-address row also matches n8n's npm CLI and storage-api's
-#                 app dependency, but TrueForge's own path cannot be read from
-#                 the review environment and its amd64 scan is green. The three
-#                 global-npm rows of #1312 match the same path in 13 Node
-#                 images (brace-expansion 2.0.1 to 5.0.9), TrueForge's among
-#                 them. The two pip-vendored urllib3 2.7.0 rows of #1329
-#                 also match crawl4ai's and hermes-agent's own urllib3 2.7.0,
-#                 which no path scope can separate from pip's pathless entry.
+#   Named      3  Settled 2026-12-08 (#1289). The TrueForge ip-address row
+#                 now names n8n's npm CLI and storage-api's app dependency. The
+#                 two pip-vendored urllib3 2.7.0 rows of #1329 name crawl4ai's
+#                 and hermes-agent's own urllib3 2.7.0, which no path scope can
+#                 separate from pip's pathless entry; #2301 evaluates the image
+#                 upgrades that would clear them.
+#   Open       3  The three global-npm rows of #1312 match the same path in 13
+#                 Node images (brace-expansion 2.0.1 to 5.0.9), TrueForge's
+#                 among them. They, and the GHSA-r7wm-3cxj-wff9 rows, wait for
+#                 a coverage run that records suppressed paths (#2302).
+#                 `scripts/exception_coverage.py` now prints those paths as
+#                 SUPPRESSED and LOCATIONS lines.
 #
 # Blender 4.5.16 (asset-baker, #1002 criterion 3) ships CPython 3.11 under
 # /opt/blender/4.5/python. Its certifi 2026.10.19 drops the emSign ECC Root CA - G3
@@ -4831,6 +4833,10 @@ vulnerabilities:
       settings API — no anonymous user-supplied URLs exist, and the container egress
       is the internal compose network. The most reachable finding of this image's set;
       check first at the next pin bump.
+      The PURL also matches two other images (#1289 coverage review). n8nio/n8n: the copy sits in
+      the bundled npm CLI, which n8n-init runs only as `npm ci` against the
+      committed lockfile and registry (services/n8n/README.md §4). supabase/storage-api:
+      an application dependency; exposure not verified; accepted risk until #2301.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   - id: CVE-2026-73566
@@ -5144,8 +5150,7 @@ vulnerabilities:
     statement: >-
       msgpack 1.1.2 listed in pip 26.2.1's own _vendor/vendor.txt inside the
       apache/airflow:3.3.2 base; Trivy reports it without a file path, so only
-      the exact PURL can scope it. pip 26.2.1 is the newest release and vendors
-      the same version, so no upgrade clears it. The vendored copy serves only
+      the exact PURL can scope it. The vendored copy serves only
       pip's HTTP cache while pip itself runs at build time; Airflow imports the
       site-packages msgpack, which the overlay lock pins at the fixed 1.2.3.
       Cleared by a pip release that re-vendors msgpack >= 1.2.1.
@@ -5172,8 +5177,8 @@ vulnerabilities:
       the exact PURL can scope it. pip vendors only pkg_resources from it, while
       the path traversal sits in setuptools.package_index, which pip neither
       vendors nor calls. The installed site-packages setuptools is pinned at
-      84.1.0 by the overlay lock. pip 26.2.1 is the newest release, so no
-      upgrade clears it; re-review when pip re-vendors a newer setuptools.
+      84.1.0 by the overlay lock. Re-review when pip re-vendors a newer
+      setuptools.
       The same PURL matches the pip 26.2.1 inventory in the
       quay.io/jupyter/datascience-notebook base (#1289 coverage review), where
       it is the same build-only component; services/jupyterhub drops it from
@@ -5750,11 +5755,13 @@ vulnerabilities:
       - "pkg:pypi/urllib3@2.7.0"
     expired_at: 2027-02-12
     statement: >-
-      urllib3 2.7.0 listed in pip 26.2.1's own _vendor/vendor.txt, in the
-      Airflow image (from the apache/airflow:3.3.2 base) and the JupyterHub
-      image; Trivy reports it without a file path, so only the exact PURL can
-      scope it. pip 26.2.1 is the newest release and vendors this version, so no
-      upgrade clears it. The flaw applies target-server TLS settings to an HTTPS
+      urllib3 2.7.0 is the copy vendored in pip 26.2.1 (_vendor/vendor.txt). Trivy
+      reports it without a file path, so only the exact PURL can scope it. The
+      PURL also matches the urllib3 2.7.0 that the unclecode/crawl4ai and
+      nousresearch/hermes-agent images carry (reported by the 2026-10-04 review,
+      not re-verified). pip 26.3 vendors urllib3 2.8.0, and the Airflow, MLflow
+      and JupyterHub builds install pip 26.3. Accepted until #2301 reports a fixed tag.
+      The flaw applies target-server TLS settings to an HTTPS
       proxy connection, which matters only when traffic goes through an HTTPS
       proxy with its own TLS settings. The vendored copy serves only pip itself,
       which Atlas runs at image build time and no service calls at runtime;
@@ -5762,7 +5769,7 @@ vulnerabilities:
       JupyterHub terminal, and Atlas configures no pip proxy. Every runtime lock
       in this repository pins the site-packages urllib3 at the fixed 2.8.0,
       which the runtime-lock audit checks independently of this file. Remove
-      when a pip release vendors urllib3 2.8.0 or newer (#1329).
+      when the crawl4ai and hermes-agent images ship urllib3 2.8.0 or newer (#2301). Added with the October advisories (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   - id: CVE-2026-97689
@@ -5770,19 +5777,21 @@ vulnerabilities:
       - "pkg:pypi/urllib3@2.7.0"
     expired_at: 2027-02-12
     statement: >-
-      urllib3 2.7.0 listed in pip 26.2.1's own _vendor/vendor.txt, in the
-      Airflow image (from the apache/airflow:3.3.2 base) and the JupyterHub
-      image; Trivy reports it without a file path, so only the exact PURL can
-      scope it. pip 26.2.1 is the newest release and vendors this version, so no
-      upgrade clears it. The flaw is an unbounded chunk-size buffer in the
+      urllib3 2.7.0 is the copy vendored in pip 26.2.1 (_vendor/vendor.txt). Trivy
+      reports it without a file path, so only the exact PURL can scope it. The
+      PURL also matches the urllib3 2.7.0 that the unclecode/crawl4ai and
+      nousresearch/hermes-agent images carry (reported by the 2026-10-04 review,
+      not re-verified). pip 26.3 vendors urllib3 2.8.0, and the Airflow, MLflow
+      and JupyterHub builds install pip 26.3. Accepted until #2301 reports a fixed tag.
+      The flaw is an unbounded chunk-size buffer in the
       chunked-response parser, so a malicious server can exhaust memory. The
       vendored copy serves only pip itself, which Atlas runs at image build time
       and no service calls at runtime; outside the build, pip runs only when an
       operator invokes it in a JupyterHub terminal, and Atlas configures no pip
       proxy. Every runtime lock in this repository pins the site-packages
       urllib3 at the fixed 2.8.0, which the runtime-lock audit checks
-      independently of this file. Remove when a pip release vendors urllib3
-      2.8.0 or newer (#1329).
+      independently of this file. Remove when the crawl4ai and hermes-agent images
+      ship urllib3 2.8.0 or newer (#2301). Added with the October advisories (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   - id: CVE-2026-97687

@@ -224,7 +224,7 @@ jobs:
               if [ "$COVERAGE" = true ]; then
                 uv run --project bootstrapper python -m scripts.exception_coverage \
                   --local-image "$image_tag" --label "$context" --platform "$platform" --ignore-unfixed \
-                  | grep -E '^(COVERAGE|FINDING)[[:space:]]' | tee -a "$coverage_lines"
+                  | grep -E '^(COVERAGE|FINDING|SUPPRESSED)[[:space:]]' | tee -a "$coverage_lines"
                 docker image rm "$image_tag"
                 image_tag=""
                 continue
