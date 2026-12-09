@@ -5508,6 +5508,7 @@ def _resolve_plugin_dirs(starter: "AtlasStarter", env_values: dict | None = None
 
 
 def _doctor_check_plugins(starter: "AtlasStarter") -> dict:
+    from core.plugin_manifest import check_requirements_file
     env_values = starter.config_parser.parse_env_file()
     raw_path = env_values.get("BACKEND_PLUGINS_DIR", "").strip()
     if not raw_path:
@@ -5516,6 +5517,7 @@ def _doctor_check_plugins(starter: "AtlasStarter") -> dict:
             "pass",
             "No BACKEND_PLUGINS_DIR configured.",
         )
+    problems: list[str] = []
     plugin_dirs_to_check: list[Path] = []
     for raw_part in raw_path.split(os.pathsep):
         raw_part = raw_part.strip()
@@ -5524,14 +5526,10 @@ def _doctor_check_plugins(starter: "AtlasStarter") -> dict:
         plugins_dir = Path(raw_part).expanduser()
         if not plugins_dir.is_absolute():
             plugins_dir = starter.config_parser.root_dir / plugins_dir
-        if not plugins_dir.exists():
-            return _doctor_result(
-                "plugins",
-                "skipped",
-                f"Plugin directory does not exist: {plugins_dir}",
-            )
+        if not plugins_dir.is_dir():
+            problems.append(f"Plugin directory does not exist or is not a directory: {plugins_dir}")
+            continue
         plugin_dirs_to_check.append(plugins_dir)
-    problems: list[str] = []
     requirement_files = 0
     requirement_entries = 0
     plugin_names: list[str] = []
@@ -5541,11 +5539,9 @@ def _doctor_check_plugins(starter: "AtlasStarter") -> dict:
                 if not req.exists():
                     continue
                 requirement_files += 1
-                for line in req.read_text(encoding="utf-8").splitlines():
-                    stripped = line.strip()
-                    if not stripped or stripped.startswith("#"):
-                        continue
-                    requirement_entries += 1
+                entries, bad_lines = check_requirements_file(req)
+                requirement_entries += entries
+                problems.extend(bad_lines)
             except OSError as exc:
                 problems.append(f"{req} could not be read: {exc}")
         plugin_names.extend(path.name for path in plugins_dir.iterdir() if path.is_dir())
