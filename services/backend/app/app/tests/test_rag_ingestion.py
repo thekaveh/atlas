@@ -168,7 +168,7 @@ class DoclingFailsExtractor:
         self.empty = empty
         self.calls = []
 
-    async def extract(self, *, content, filename, content_type, extractor=None, chunking=True):
+    async def extract(self, *, extractor=None, chunking=True, **_request):
         self.calls.append({"extractor": extractor, "chunking": chunking})
         if extractor == "docling":
             if self.empty:
