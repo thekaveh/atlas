@@ -117,6 +117,45 @@ def test_stdout_is_clean_json_through_system_python(tmp_path: Path) -> None:
     assert "📦" in result.stderr
 
 
+def test_forced_pip_install_keeps_stdout_pure_json(tmp_path: Path) -> None:
+    """#2256: a stale stamp forces the locked pip install; its output goes to stderr."""
+    sh, dirname = shutil.which("sh"), shutil.which("dirname")
+    if not (sh and dirname):
+        pytest.skip("requires sh and dirname on PATH")
+    run_sh = tmp_path / "_run.sh"
+    shutil.copy(_RUN_SH, run_sh)
+    for name in ("pyproject.toml", "requirements-locked.txt"):
+        shutil.copy(_RUN_SH.parent / name, tmp_path / name)
+    (tmp_path / "probe.py").write_text('print(\'{"ok": true}\')\n', encoding="utf-8")
+    venv = _bootstrapper_python_wrapper(tmp_path, self_dir=tmp_path)
+    stamp = venv / ".atlas-deps-stamp"
+    stamp.write_text("stale\n", encoding="utf-8")
+    python = venv / "bin" / "python"
+    python.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "-m" ] && [ "$2" = "pip" ]; then echo "Collecting stub-package"; exit 0; fi\n'
+        f"exec {shlex.quote(sys.executable)} \"$@\"\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "PATH": _path_without_uv(tmp_path, sh, dirname),
+           "ATLAS_BOOTSTRAPPER_VENV": str(venv)}
+    result = subprocess.run([sh, str(run_sh), "probe.py"], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"ok": True}
+    assert "Collecting stub-package" in result.stderr
+    assert stamp.read_text(encoding="utf-8").strip() == _dependency_stamp(tmp_path)
+
+
+def test_system_python_install_commands_keep_stdout_off_the_json_stream() -> None:
+    text = _RUN_SH.read_text(encoding="utf-8")
+    branch = text[text.index("elif command -v python3"):text.rindex('exec "$VENV_PYTHON"')]
+    prefixes = ("if ! python3 -c", "if ! python3 -m venv", 'if ! "$VENV_PYTHON" -c', 'if "$VENV_PYTHON" -m pip install')
+    guarded = [ln for ln in branch.splitlines() if ln.strip().startswith(prefixes)]
+    assert len(guarded) == 4
+    for line in guarded:
+        assert ">&2; then" in line, line
+
+
 def test_uv_branch_installs_only_the_runtime_dependency_set(tmp_path: Path) -> None:
     """The uv branch must not sync the dev group (pytest, mkdocs, radon, ...)
     into the operator launcher venv; the pip branch installs only the locked
