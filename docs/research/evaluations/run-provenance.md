@@ -1,6 +1,6 @@
 # Run provenance: desk evaluation (#1065)
 
-Status: desk research only. Criterion 1 (field mapping) is done from source. Criteria 2 to 6 are not met. No go or no-go, and no schema is written. Snapshot: `develop` at `1dc548ea`, 2026-11-30.
+Status: decision recorded, go (2026-12-08). Criteria 1 and 2 are met from source; the prototype is #2294. No schema is written here. Snapshot: `develop` at `1dc548ea`, 2026-11-30; section 5 re-read at `integrate/queue-2026-12-08` `b1b685db`.
 
 ## 1. Question
 
@@ -45,18 +45,35 @@ Trace identifiers exist only in the OpenTelemetry path. The exporter is set up i
 
 ## 5. Acceptance status
 
-| Criterion | Status | What is needed |
+| Criterion | Status | Evidence |
 |---|---|---|
-| 1. Field mapping | Met by section 3 | None |
-| 2. Two consumers each document a reproduction task the contracts cannot serve | Not met | A written reproduction task per consumer, from the owner or a named consumer. The owner must also say whether the RAG and media subsystems count as two independent consumers, since both live in one backend. |
-| 3. Prototype record (go only) | Not started | Criterion 2 |
-| 4. Reuse existing identifiers | Not started | Criterion 3 |
-| 5. No secrets; hashes distinguished from content | Not started | Criterion 3 |
-| 6. Content capture opt-in | Not started | Criterion 3 |
+| 1. Field mapping | Met | Section 3 |
+| 2. Two consumers each document a reproduction task the contracts cannot serve | Met | Tasks R and M below. The owner counted RAG ingestion and media operations as the two consumers on 2026-12-04. |
+
+Criteria 3 to 6 (prototype record, identifier reuse, secrets, content capture) move to #2294.
+
+### 5.1. Task R (RAG ingestion)
+
+- **Scenario.** From one finished ingestion, find the embedding model, the per-file corpus digests and the trace of the run.
+- **Read.** `GET /api/rag/ingestions/{ingestion_id}` (`main.py:1616` at `b1b685db`) returns `RagIngestionRecordResponse` (`rag_ingestion/models.py:280`), a copy of `IngestionRecord` (`models.py:155`).
+- **Response keys.** `id`, `consumer`, `profile`, `revision`, `idempotency_key`, `status`, `phases`, `counts`, `errors`, `content_digest`, `profile_snapshot`, `corpus`, `created_at`, `updated_at`, `cancel_requested`, `dispatch_state`, `dispatch_job_id`.
+- **Missing.** No `embedding_model` field: `grep -n embedding_model rag_ingestion/models.py` matches only lines 27 and 40, inside the idempotency-key function, so the model is hashed, not stored. No per-file digest: `content_digest` is the first 16 characters of one corpus fingerprint (`rag_ingestion/service.py:242`). No trace identifier.
+
+### 5.2. Task M (media)
+
+- **Scenario.** From one operation id, prove that the stored artifact is the one the provider returned, and name the provider version.
+- **Read.** `GET /media/operations/{operation_id}` (`main.py:3692`) returns `MediaOperationResponse` (`main.py:2087`).
+- **Response keys.** `operation_id`, `status`, `provider`, `model`, `modality`, `operation_url`, `artifact_url`, `artifacts`, `cost_usd`, `license`, `provenance`, `raw`. `provenance` holds `provider_request_id`, `modality` and `cost_basis` (`fal_media_client.py:667-674`, `comfyui_media_client.py:905-909`).
+- **Missing.** No artifact checksum: `grep -n "sha256\|checksum" main.py` finds the memory-consolidation token (`main.py:4739`) and the `/version` plugin-lock hash, neither a media checksum. No provider or model version beyond the `model` name.
 
 ## 6. Recommendation
 
-No go or no-go. The desk mapping cannot establish that the existing contracts fail a reproduction task, because that task is the consumer's to write. Revisit when criterion 2 is answered on the issue.
+Go. The rule: a task counts only if it is a concrete scenario a user would run, and the document shows a field missing from a response the existing contract returns. Two counting tasks mean go.
+
+- Task R counts: the ingestion record lacks the embedding model, per-file digests and a trace id.
+- Task M counts: the media envelope lacks an artifact checksum and a provider version.
+
+Follow-up: #2294 builds the prototype record and repeats both tasks against it.
 
 ## 7. Verification
 
