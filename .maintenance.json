@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1768,
+      "tracked_files": 1769,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,7 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_08_issue_1381": "Issue #1381 from base e9cc5f27 (integrate/queue-2026-12-08): tracked_files 1768 -> 1769 attributes exactly one addition: bootstrapper/tests/test_argv_secret_exceptions.py (pins the accepted HMAC and mc service-account argv sites; test_database_backup_repair_contracts.py is at 600 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_08_issue_2293": "Issue #2293 from base c14dc979 (integrate/queue-2026-12-08): tracked_files 1765 -> 1768 attributes exactly three additions: bootstrapper/core/consumer_schema.py and bootstrapper/core/consumer_env.py (split out of consumer_manifest.py, which re-exports every moved name) and bootstrapper/tests/test_consumer_schema.py. Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_08_issue_2290": "Issue #2290 from base c2e3d2fb (integrate/queue-2026-12-08): tracked_files 1764 -> 1765 attributes exactly one addition: services/backend/app/app/tests/test_required_plugins.py (the #2290 required-plugin tests, moved out of test_plugin_seam.py so that file stays at 600 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_08_issue_2255": "Issue #2255 from base 5d762783 (integrate/queue-2026-12-08): tracked_files 1763 -> 1764 attributes exactly one addition: scripts/smoke_airflow_spark_hook.py (runs RestConfirmingSparkHook against the Airflow image's pinned Spark provider in the Final-image scan job). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
