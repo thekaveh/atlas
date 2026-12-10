@@ -439,6 +439,10 @@ def _runtime_audit_spec(lock: str) -> audit_runtime_locks.AuditSpec:
             "PYSEC-2026-3850",
             "hydra-core==1.3.2",
         ),
+        # #2334: ray 2.56.0 stays with the rayproject/ray:2.56.0 cluster image.
+        ("services/backend/app/app/requirements-locked.txt", "CVE-2026-126195", "ray==2.56.0"),
+        ("services/backend/app/app/requirements-test-locked.txt", "CVE-2026-126195", "ray==2.56.0"),
+        ("services/jupyterhub/build/requirements-locked.txt", "CVE-2026-126195", "ray==2.56.0"),
         (
             "services/parakeet/provider/gpu/requirements-locked.txt",
             "PYSEC-2026-3624",
@@ -489,7 +493,7 @@ def test_jupyterhub_advisory_review_records_current_unreachable_paths() -> None:
     compose = (root / "services/jupyterhub/compose.yml").read_text(encoding="utf-8")
     lock = (root / lock_path).read_text(encoding="utf-8")
 
-    assert spec.reviewed_advisories == frozenset({"PYSEC-2026-2447"})
+    assert spec.reviewed_advisories == frozenset({"PYSEC-2026-2447", "CVE-2026-126195"})
     assert spec.review_by == date(2027, 2, 9)
     for pin in (
         "diskcache==5.6.3",

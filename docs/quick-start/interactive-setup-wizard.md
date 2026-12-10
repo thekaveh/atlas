@@ -322,6 +322,8 @@ The launch then ends with one result block that names each stage. `--no-tui` pri
 
 The result is `verified` only when every applicable probe passed. A probe that found a problem makes it `degraded`, and one that raised makes it `unverified`. Either also raises a warning toast, visible from the Setup tab. Only `./start.sh --detach` (and `--json`) waits for service health, through the detached status summary. A stack that is not running or healthy there is `failed`.
 
+With `--json`, the detached summary carries the same result as a `verification` object. It holds the `outcome`, the `health` status, and each probe's `name`, `status` and `detail`.
+
 The readiness gates set the exit code. They are the setup steps, `docker compose up`, the required one-shot init containers, n8n reactivation and, under `--detach`, the detached health summary. Post-start probes are advisory. They qualify the result but never fail a launch whose containers converged. Under `--no-tui`, a probe that raised is also reported as `unverified`.
 
 ## 9. Streaming Logs
@@ -335,7 +337,7 @@ After you confirm, the same screen switches from prompts to the launch phase:
 - The **Logs** pane streams `docker compose` build, up, port-verify and `logs -f` output, line by line.
 - Container names (for example `atlas-supabase-db`, `atlas-ollama-pull`) are **color-coded** from `bootstrapper/ui/textual/palette.py::SOURCE_COLORS`. Other names get a stable hue from a small md5-based palette.
 - When file logging is available, output also goes to `atlas-launch-<timestamp>-<unique>.log` in a private store inside Python's temporary directory. The pane reports its path. POSIX uses `atlas-session-logs-v1-<uid>`; native Windows uses `atlas-session-logs-v1`. Storage or capacity warnings leave the launch and on-screen logs running. See [session-log retention and lookup](troubleshooting.md#2-session-log).
-- Once the stack is up, `Ctrl+Q` detaches and services keep running. The log pane then lists `ctrl+q`, `ctrl+s` and `ctrl+x` with their effects (§9.2). During startup, `Ctrl+Q` only reminds you that `Ctrl+C` cancels.
+- Once the stack is up, `Ctrl+Q` detaches and services keep running. After the TUI closes, the terminal prints the same consequences: services keep running, configuration is kept and no data is deleted. The log pane then lists `ctrl+q`, `ctrl+s` and `ctrl+x` with their effects (§9.2). During startup, `Ctrl+Q` only reminds you that `Ctrl+C` cancels.
 - `Ctrl+C` during startup sends SIGINT and can leave a Compose step half-done. Containers already started keep running, configuration written so far is kept, and no data is deleted. After the screen closes, a notice says so. It also says if this start stopped a previous stack to free its ports.
 - During the one-shot init wait (a 900-second polling window), `Ctrl+C` stops further checks. An active status command keeps its 10-second timeout; an active log-tail command keeps its 20-second timeout. The wizard's cold-start volume removal (`down --volumes`) also stops on `Ctrl+C`; the notice then says volumes may already be removed.
 - Exit codes: `130` only when `Ctrl+C` interrupts a running launch. After the launch ends, `Ctrl+C` keeps its result (`0` started, `1` failed) and prints no notice.

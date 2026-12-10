@@ -12,6 +12,6 @@ builds:
     reason: "Remote-context final-image scanning needs a separately pinned source archive; the nightly upstream drift watch fetches this commit-pinned Dockerfile and compares each literal FROM image's index digest with a reviewed baseline. Renewed by the owner on 2026-11-14 for 90 days."
     expired_at: 2027-02-12
 remote_base_digests:
-  nginx:alpine: sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+  nginx:alpine: sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
   node:20: sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5
   python:3.12-slim: sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016

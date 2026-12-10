@@ -56,8 +56,9 @@ class _FakeStarter:
 
         return call
 
-    def show_detached_status_summary(self, *, json_output: bool = False) -> bool:
+    def show_detached_status_summary(self, *, json_output: bool = False, probes=()) -> bool:
         self.calls.append("show_detached_status_summary")
+        self.summary_probes = list(probes)
         if json_output:
             print(json.dumps({"ok": True, "services": []}))
         return True
