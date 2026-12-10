@@ -80,6 +80,11 @@ _ALL_TARGET_MARKER_ENVIRONMENTS = tuple(
 )
 
 
+# CVE-2026-126195 (ray 2.56.0, fixed in 2.57.0): ray.data.read_numpy() unpickles
+# object-dtype .npy files. The Backend reaches Ray only through the Jobs REST API
+# and never calls ray.data; JupyterHub notebooks are operator-run code. The client
+# must match the rayproject/ray:2.56.0 cluster image, so the fix is the joint bump
+# in #2334. The owner approved this time-boxed exception on 2026-12-09.
 # PYSEC-2026-2447 (diskcache) has no fixed release: diskcache 5.6.3 is the newest
 # published version, so nothing can be upgraded to. The mitigations recorded beside
 # the ragas pin in requirements.txt cover it. PYSEC-2026-3046 (ragas) is fixed in
@@ -87,7 +92,7 @@ _ALL_TARGET_MARKER_ENVIRONMENTS = tuple(
 AUDIT_SPECS = (
     AuditSpec(
         "services/backend/app/app/requirements-locked.txt",
-        frozenset({"PYSEC-2026-2447"}),
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}),
         review_by=date(2027, 2, 9),
     ),
     AuditSpec("services/airflow/build/requirements-locked.txt"),
@@ -107,6 +112,7 @@ AUDIT_SPECS = (
         frozenset(
             {
                 "PYSEC-2026-2447",
+                "CVE-2026-126195",
             }
         ),
         review_by=date(2027, 2, 9),
@@ -154,7 +160,7 @@ AUDIT_SPECS = (
     AuditSpec("services/mcp-servers/runtime/requirements-locked.txt"),
     AuditSpec(
         "services/backend/app/app/requirements-test-locked.txt",
-        frozenset({"PYSEC-2026-2447"}),
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}),
         review_by=date(2027, 2, 9),
     ),
     AuditSpec("services/mcp-servers/runtime/requirements-test-locked.txt"),

@@ -3123,11 +3123,11 @@ class WizardScreen(Screen):
             return
         if self.refuse_exit_during_teardown():
             return
-        # Close the tee on a setup-phase quit so the wizard-time
-        # warnings flushed earlier aren't left in a still-open fh
-        # past process exit. The launch-phase ``finally`` block
-        # already does this; this branch covers the setup-quit path.
+        # Close the tee on a setup-phase quit so earlier wizard warnings are not left in an
+        # open fh past exit; the launch-phase ``finally`` block covers the launch path.
         self._close_launch_log_tee()
+        if self._phase == "launch" and self._launch_succeeded:
+            self.app.detached = True  # integration says what keeps running (#2332)
         self.app.exit()
 
     # ─── transition ──────────────────────────────────────────────────
