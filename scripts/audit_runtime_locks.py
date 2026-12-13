@@ -43,6 +43,10 @@ class AuditSpec:
     display_name: str | None = None
     review_by: date | None = None
     marker_environments: tuple[dict[str, str], ...] = ()
+    # Advisories reviewed on their own, earlier deadline (#2336). They are also in
+    # reviewed_advisories; review_by covers the rest.
+    interim_advisories: frozenset[str] = frozenset()
+    interim_review_by: date | None = None
 
 
 _SYS_PLATFORM = {"Linux": "linux", "Darwin": "darwin", "Windows": "win32"}
@@ -89,11 +93,20 @@ _ALL_TARGET_MARKER_ENVIRONMENTS = tuple(
 # published version, so nothing can be upgraded to. The mitigations recorded beside
 # the ragas pin in requirements.txt cover it. PYSEC-2026-3046 (ragas) is fixed in
 # ragas 0.4.4 and needs no exception.
+# orjson PYSEC-2026-4403, -4404, -4405 and -4406 (#2336): no fixed release through
+# 3.13.0, the latest. Owner-approved 30-day interim exception on 2026-12-10, with its
+# own review date. Each lock lists only the IDs it reports; the orjson pin is
+# recorded in the lock and asserted in test_runtime_lock_audit.py.
+_ORJSON_INTERIM = frozenset({"PYSEC-2026-4403", "PYSEC-2026-4405", "PYSEC-2026-4406"})
+_ORJSON_INTERIM_JUPYTERHUB = _ORJSON_INTERIM | {"PYSEC-2026-4404"}
+_ORJSON_INTERIM_REVIEW_BY = date(2027, 1, 9)
 AUDIT_SPECS = (
     AuditSpec(
         "services/backend/app/app/requirements-locked.txt",
-        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}),
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}) | _ORJSON_INTERIM,
         review_by=date(2027, 2, 9),
+        interim_advisories=_ORJSON_INTERIM,
+        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
     ),
     AuditSpec("services/airflow/build/requirements-locked.txt"),
     AuditSpec("services/mlflow/build/requirements-locked.txt"),
@@ -114,8 +127,11 @@ AUDIT_SPECS = (
                 "PYSEC-2026-2447",
                 "CVE-2026-126195",
             }
-        ),
+        )
+        | _ORJSON_INTERIM_JUPYTERHUB,
         review_by=date(2027, 2, 9),
+        interim_advisories=_ORJSON_INTERIM_JUPYTERHUB,
+        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
     ),
     AuditSpec(
         "services/parakeet/provider/gpu/requirements-locked.txt",
@@ -160,14 +176,19 @@ AUDIT_SPECS = (
     AuditSpec("services/mcp-servers/runtime/requirements-locked.txt"),
     AuditSpec(
         "services/backend/app/app/requirements-test-locked.txt",
-        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}),
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}) | _ORJSON_INTERIM,
         review_by=date(2027, 2, 9),
+        interim_advisories=_ORJSON_INTERIM,
+        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
     ),
     AuditSpec("services/mcp-servers/runtime/requirements-test-locked.txt"),
     AuditSpec("services/asset-worker/app/requirements-test-locked.txt"),
     AuditSpec(
         "services/local-deep-researcher/build/config/runtime-requirements.lock",
+        _ORJSON_INTERIM,
         marker_environments=_LDR_LINUX311_MARKER_ENVIRONMENTS,
+        interim_advisories=_ORJSON_INTERIM,
+        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
     ),
     AuditSpec("services/requirements-init-locked.txt"),
     AuditSpec("services/comfyui/custom-node-locks/instantid.txt"),
@@ -495,15 +516,27 @@ def _coverage_failures(display_name: str, expected: frozenset, payload: dict) ->
     return []
 
 
+def _spec_deadline_failures(
+    spec: AuditSpec, display_name: str, today: date | None
+) -> list[str]:
+    """Interim advisories keep their own deadline; the rest use review_by (#2336)."""
+    return _review_deadline_failures(
+        display_name,
+        spec.reviewed_advisories - spec.interim_advisories,
+        spec.review_by,
+        today,
+    ) + _review_deadline_failures(
+        display_name, spec.interim_advisories, spec.interim_review_by, today
+    )
+
+
 def audit_spec(
     spec: AuditSpec, *, root: Path = ROOT, today: date | None = None
 ) -> list[str]:
     lock = root / spec.lock
     display_name = spec.display_name or spec.lock
     public_requirements, local_versions = _public_requirements(lock)
-    failures = _review_deadline_failures(
-        display_name, spec.reviewed_advisories, spec.review_by, today
-    )
+    failures = _spec_deadline_failures(spec, display_name, today)
     unexpected_local = sorted(local_versions - spec.reviewed_local_versions)
     if unexpected_local:
         failures.append(

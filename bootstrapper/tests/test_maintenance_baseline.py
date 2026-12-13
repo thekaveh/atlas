@@ -42,7 +42,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1222 attributes the MCP Apps research document (see refresh_notes_2026_11_30_issue_1222).
     # #1223 attributes the A2A handoff research document (see refresh_notes_2026_11_30_issue_1223).
     # #2211 attributes three new mixin modules (see refresh_notes_2026_12_02_issue_2211).
-    "tracked_files": 1771,
+    # #2336 attributes the orjson interim-exception test module (see refresh_notes_2026_12_13_issue_2336).
+    "tracked_files": 1772,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

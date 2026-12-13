@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from dataclasses import replace
 from pathlib import Path
 import re
 import runpy
@@ -377,7 +378,14 @@ def _marker_audit_lock(root, text):
     lock = root / _LDR_AUDIT_LOCK
     lock.parent.mkdir(parents=True)
     lock.write_text(text, encoding="utf-8")
-    return _runtime_audit_spec(_LDR_AUDIT_LOCK)
+    # The synthetic lock carries no orjson pin, so the real LDR exceptions would
+    # read as stale; these tests cover projection, not advisory review.
+    return replace(
+        _runtime_audit_spec(_LDR_AUDIT_LOCK),
+        reviewed_advisories=frozenset(),
+        interim_advisories=frozenset(),
+        interim_review_by=None,
+    )
 
 
 def _collector_marker_pairs(text, environment):
@@ -391,13 +399,19 @@ def _collector_marker_pairs(text, environment):
     return pairs
 
 
+# The real LDR lock's orjson 3.11.7 carries these advisories (#2336).
+_LDR_REPORTED_VULNS = {
+    "orjson": [{"id": "PYSEC-2026-4403"}, {"id": "PYSEC-2026-4405"}, {"id": "PYSEC-2026-4406"}],
+}
+
+
 def _marker_collector(monkeypatch, environment, captured):
     def collect(command, **kwargs):
         text = Path(command[command.index("-r") + 1]).read_text()
         pairs = _collector_marker_pairs(text, environment)
         captured.update(text=text, pairs=pairs)
         payload = {"dependencies": [
-            {"name": name, "version": version, "vulns": []}
+            {"name": name, "version": version, "vulns": list(_LDR_REPORTED_VULNS.get(name, []))}
             for name, version in pairs.items()
         ]}
         return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
