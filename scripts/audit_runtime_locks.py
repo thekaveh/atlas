@@ -516,23 +516,27 @@ def _coverage_failures(display_name: str, expected: frozenset, payload: dict) ->
     return []
 
 
+def _spec_deadline_failures(
+    spec: AuditSpec, display_name: str, today: date | None
+) -> list[str]:
+    """Interim advisories keep their own deadline; the rest use review_by (#2336)."""
+    return _review_deadline_failures(
+        display_name,
+        spec.reviewed_advisories - spec.interim_advisories,
+        spec.review_by,
+        today,
+    ) + _review_deadline_failures(
+        display_name, spec.interim_advisories, spec.interim_review_by, today
+    )
+
+
 def audit_spec(
     spec: AuditSpec, *, root: Path = ROOT, today: date | None = None
 ) -> list[str]:
     lock = root / spec.lock
     display_name = spec.display_name or spec.lock
     public_requirements, local_versions = _public_requirements(lock)
-    failures = _review_deadline_failures(
-        display_name,
-        spec.reviewed_advisories - spec.interim_advisories,
-        spec.review_by,
-        today,
-    )
-    failures.extend(
-        _review_deadline_failures(
-            display_name, spec.interim_advisories, spec.interim_review_by, today
-        )
-    )
+    failures = _spec_deadline_failures(spec, display_name, today)
     unexpected_local = sorted(local_versions - spec.reviewed_local_versions)
     if unexpected_local:
         failures.append(
