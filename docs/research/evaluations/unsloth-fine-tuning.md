@@ -59,6 +59,6 @@ These four items from the archived study remain unverified:
 - Disabling the container's Jupyter.
 - A non-interactive Studio API key for LiteLLM.
 
-## Recommendation
+## 8. Recommendation
 
 **DEFER.** The desk study finds no reason for NO-GO, since the security posture is manageable on loopback with tools off. It cannot support GO. Three things are missing: a named hardware machine, admission control (#1058), and a measured run. Revisit after #1058 lands and a machine is named.
