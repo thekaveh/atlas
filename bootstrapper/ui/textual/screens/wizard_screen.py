@@ -2229,21 +2229,23 @@ class WizardScreen(Screen):
 
     def _save_draft_quietly(self) -> None:
         """Save committed answers to the setup draft (#1199). Best effort; never touches ``.env``."""
-        if self._starter is None:
+        config = getattr(self._starter, "config_parser", None)
+        if config is None:
             return
         from core.wizard_draft import save_from_config
         try:
-            save_from_config(self._starter.config_parser, self._selections, self._steps)
+            save_from_config(config, self._selections, self._steps)
         except OSError as exc:
             self.notify(f"Setup draft not saved: {exc}", severity="warning")
 
     def _discard_draft(self) -> None:
         """Delete the draft once its answers are applied (#1199)."""
-        if self._starter is None:
+        config = getattr(self._starter, "config_parser", None)
+        if config is None:
             return
         from core.wizard_draft import discard_from_config
         try:
-            discard_from_config(self._starter.config_parser)
+            discard_from_config(config)
         except OSError:
             pass
 
