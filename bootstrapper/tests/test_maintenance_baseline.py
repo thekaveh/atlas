@@ -46,7 +46,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #682 attributes the consumer LiteLLM key mixin and its test module (see refresh_notes_2026_12_04_issue_682).
     # #937 attributes the Unsloth desk evaluation (see refresh_notes_2026_12_04_issue_937).
     # #1040 attributes the TTL-free lease module (see refresh_notes_2026_12_issue_1040).
-    "tracked_files": 1776,
+    # #1062 attributes the federation contract, its fixtures and its test (see refresh_notes_2026_12_14_issue_1062).
+    "tracked_files": 1779,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
