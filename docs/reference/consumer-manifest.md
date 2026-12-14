@@ -21,6 +21,7 @@ Atlas accepts exactly these keys. An unknown or misspelled key (for example `com
 | `storage` | Parent-owned MinIO buckets. | [§7](#7-storage) |
 | `backend_plugins` | Plugin roots for the backend seam. | [§8](#8-backend_plugins-and-pluginyml) |
 | `litellm_models` | Plugin routes as LiteLLM models. | [§9](#9-litellm_models) |
+| `litellm_key` | One scoped LiteLLM key for this consumer (stage 1: generated and exported). | [§9.1](#91-litellm_key-stage-1) |
 | `n8n_workflows` | Seeded n8n workflows. | [§10](#10-n8n_workflows) |
 | `rag_ingestion_profiles` | RAG ingestion jobs. | [§11](#11-rag_ingestion_profiles) |
 | `lightrag_query_profiles` | Named LightRAG query flavors. | [§12](#12-lightrag_query_profiles) |
@@ -337,6 +338,21 @@ Atlas never calls the LiteLLM admin API. On `./start.sh`, the bootstrapper resol
 - `./start.sh doctor` checks each model's route against the plugin's `plugin.yml` `route_prefix` ([§8.2](#82-pluginyml)).
 
 A RAG-showcase-style consumer uses this block in place of a bespoke `register_models.py`.
+
+### 9.1. `litellm_key` (stage 1)
+
+```yaml
+litellm_key:
+  models: [qwen3-chat]   # optional; omitted or empty means all models
+```
+
+Atlas declares one key per consumer. The key id is the consumer name in upper snake case (`rag-showcase` becomes `RAG_SHOWCASE`). On start, Atlas:
+
+- writes `LITELLM_<KEY>_API_KEY` into `.env` with a generated `sk-atlas-…` value, only when the value is blank, so a restart keeps the same key;
+- exports `ATLAS_LITELLM_KEY_<KEY>_VAR`, which names that env var. The reference appears in every export;
+- adds the value under `ATLAS_LITELLM_KEY_<KEY>` only with `endpoints export --with-secrets`.
+
+Stage 1 does not register the key in LiteLLM. Until stage 2 (#2321) provisions it, LiteLLM rejects the key, so consumers keep using the operator's master key. Two consumers that map to one key id fail validation, and so does an unknown key inside the block.
 
 ---
 
