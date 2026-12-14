@@ -29,6 +29,7 @@ _CONSUMER_ALLOWED_TOP_LEVEL_KEYS = frozenset(
         "custom_nodes",
         "storage",
         "litellm_models",
+        "litellm_key",
         "n8n_workflows",
         "rag_ingestion_profiles",
         "lightrag_query_profiles",
