@@ -818,8 +818,8 @@
 | RAY_IMAGE | ray | rayproject/ray:2.56.0 | CPU build. Same image used for both head and CPU workers. |
 | RAY_GPU_IMAGE | ray | rayproject/ray:2.56.0-gpu | GPU build with CUDA runtime. Selected by ray-container-gpu source. |
 | REDIS_SOURCE | redis | container | Single-option source: Redis always runs as a container. It is an env entry, not a sources block, so the wizard shows no one-option dropdown. The source validator expects REDIS_SOURCE=container. |
-| REDIS_MAXMEMORY | redis | 0 | Redis memory cap, e.g. 512mb. 0 means unlimited: Redis grows until the container is OOM-killed and loses in-flight queue state. A cap makes every TTL key evictable, including the RAG and memory-consolidation leases. See the Redis README before setting it. |
-| REDIS_MAXMEMORY_POLICY | redis | volatile-lru | volatile-lru evicts TTL keys: LiteLLM cache, settled media records, RAG ingestion records, and the RAG execution and memory-consolidation leases. Budget-tracked in-flight media records and pending ledger intents have no TTL. Without TTL keys, writes fail with OOM. |
+| REDIS_MAXMEMORY | redis | 0 | Redis memory cap, e.g. 512mb. 0 means unlimited. A cap makes TTL keys evictable: LiteLLM cache, media records and RAG job records. The leases carry no TTL. See the Redis README. |
+| REDIS_MAXMEMORY_POLICY | redis | volatile-lru | volatile-lru evicts TTL keys: LiteLLM cache, media records and RAG job records. The RAG and memory-consolidation leases have no TTL. Without TTL keys, writes fail with OOM. |
 | REDIS_PORT | redis | 63025 | Host port. Container port is always 6379. |
 | REDIS_PASSWORD | redis | redis_password | Used by Redis consumers, including n8n queues, litellm cache, open-webui websocket storage, and backend state and queues. The default is for fresh-install convenience only; rotate before any deployment. Compose refuses a blank value, which would disable Redis authentication. |
 | REDIS_PASSWORD_URI | redis | redis_password | Startup keeps this percent-encoded REDIS_PASSWORD in sync for URI userinfo. Separate password fields use the raw value. |

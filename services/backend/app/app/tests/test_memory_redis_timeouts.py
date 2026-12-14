@@ -11,6 +11,8 @@ themselves. They skip unless ATLAS_TEST_REDIS_URL names disposable database 15.
 from __future__ import annotations
 
 import pytest
+
+from redis_lease import _lease_body
 # ---------------------------------------------------------------------------
 # Finite Redis socket timeouts for coordination clients (#1172)
 # ---------------------------------------------------------------------------
@@ -141,11 +143,11 @@ def test_a_live_lease_admits_only_its_owners_recovery(live_lease):
     assert celery_app.claim_memory_execution(task_id, "a") == ("claimed", None)
     assert celery_app.claim_memory_execution(task_id, "b") == ("busy", None)
     assert celery_app.claim_memory_execution(task_id, "c", recovery_owner="x") == ("busy", None)
-    assert client.get(key) == "running:a"
+    assert _lease_body(client.get(key)) == "running:a"
 
     assert celery_app.claim_memory_execution(task_id, "b", recovery_owner="a") == ("claimed", None)
-    assert client.get(key) == "running:b"
-    assert 0 < client.ttl(key) <= celery_app.memory_execution_lease_seconds()
+    assert _lease_body(client.get(key)) == "running:b"
+    assert client.ttl(key) == -1  # TTL-free lease: expiry is stored in the value (#1040)
 
 
 def test_only_the_lease_owner_completes_or_releases_it(live_lease):
@@ -156,13 +158,13 @@ def test_only_the_lease_owner_completes_or_releases_it(live_lease):
     assert celery_app.claim_memory_execution(task_id, "a") == ("claimed", None)
     assert celery_app.complete_memory_execution(task_id, "z", result) is False
     assert celery_app.release_memory_execution(task_id, "z") is False
-    assert client.get(key) == "running:a"
+    assert _lease_body(client.get(key)) == "running:a"
 
     assert celery_app.complete_memory_execution(task_id, "a", result) is True
-    assert 0 < client.ttl(key) <= celery_app._visibility_timeout
+    assert client.ttl(key) == -1  # TTL-free lease: expiry is stored in the value (#1040)
     assert celery_app.claim_memory_execution(task_id, "b") == ("done", result)
     assert celery_app.release_memory_execution(task_id, "a") is False
-    assert client.get(key).startswith("done:")
+    assert _lease_body(client.get(key)).startswith("done:")
 
 
 def test_the_owner_release_frees_the_lease(live_lease):

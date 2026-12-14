@@ -126,7 +126,9 @@ def test_memory_execution_recovery_atomically_fences_prior_owner(monkeypatch):
 
         def eval(self, *args):
             calls.append(args)
-            return 1
+            # The claim script (five arguments) refuses while a lease is held;
+            # the recovery refresh (six arguments) succeeds.
+            return 0 if len(args) == 5 else 1
 
         def close(self):
             return None
@@ -136,14 +138,15 @@ def test_memory_execution_recovery_atomically_fences_prior_owner(monkeypatch):
     claim = celery_app.claim_memory_execution("job-1", "owner-2", "owner-1")
 
     assert claim == ("claimed", None)
-    assert calls[0][1:] == (
+    refresh = calls[-1]
+    assert refresh[1:] == (
         1,
         "atlas:celery:memory-execution:job-1",
         "running:owner-1",
         "running:owner-2",
         celery_app.memory_execution_lease_seconds(),
     )
-    assert "SET" in calls[0][0] and "GET" in calls[0][0]
+    assert "lease_get" in refresh[0] and "lease_put" in refresh[0]
 
 
 def test_memory_execution_recovery_loses_an_atomic_refresh_race(monkeypatch):
@@ -186,6 +189,8 @@ def test_memory_execution_allows_only_one_duplicate_recovery(monkeypatch):
             return type(self).value
 
         def eval(self, *args):
+            if len(args) == 5:  # claim script: the lease is held
+                return 0
             _script, _count, _key, old_owner, new_owner, _seconds = args
             if type(self).value != old_owner:
                 return 0
@@ -202,6 +207,34 @@ def test_memory_execution_allows_only_one_duplicate_recovery(monkeypatch):
 
     assert first == ("claimed", None)
     assert second == ("busy", None)
+
+
+def test_memory_execution_claim_is_one_owner_checked_eval(monkeypatch):
+    _stub_celery_env(monkeypatch)
+    import celery_app
+    import redis
+
+    calls = []
+
+    class Client:
+        def eval(self, *args):
+            calls.append(args)
+            return 1
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(redis.Redis, "from_url", lambda *_args, **_kwargs: Client())
+
+    assert celery_app.claim_memory_execution("job-1", "owner-1") == ("claimed", None)
+    script, count, key, value, seconds = calls[0]
+    assert "lease_put" in script and "lease_get" in script
+    assert (count, key, value, seconds) == (
+        1,
+        "atlas:celery:memory-execution:job-1",
+        "running:owner-1",
+        celery_app.memory_execution_lease_seconds(),
+    )
 
 
 @pytest.fixture
