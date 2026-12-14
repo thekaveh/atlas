@@ -1,0 +1,11 @@
+[
+  {"case": "accepted", "peer": {"authorized": true, "revoked": false, "lease_expires_at": "2026-12-15T00:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "1"}, "expected": "accepted"},
+  {"case": "unauthorized", "peer": {"authorized": false, "revoked": false, "lease_expires_at": "2026-12-15T00:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "1"}, "expected": "rejected: unauthorized"},
+  {"case": "revoked", "peer": {"authorized": true, "revoked": true, "lease_expires_at": "2026-12-15T00:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "1"}, "expected": "rejected: revoked"},
+  {"case": "expired", "peer": {"authorized": true, "revoked": false, "lease_expires_at": "2026-12-14T11:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "1"}, "expected": "rejected: expired"},
+  {"case": "version-incompatible", "peer": {"authorized": true, "revoked": false, "lease_expires_at": "2026-12-15T00:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "2"}, "expected": "rejected: version-incompatible"},
+  {"case": "accept-then-timeout", "event": "timeout", "peer": {"authorized": true, "revoked": false, "lease_expires_at": "2026-12-15T00:00:00Z", "now": "2026-12-14T12:00:00Z", "contract_version": "1"}, "expected": "reconcile-before-retry"},
+  {"case": "artifact-missing-authorization", "kind": "artifact", "artifact": {"uri": "s3://bucket/scores.json", "sha256": "ab", "expires_at": "2026-12-15T00:00:00Z"}, "expected": "rejected"},
+  {"case": "artifact-missing-sha256", "kind": "artifact", "artifact": {"uri": "s3://bucket/scores.json", "expires_at": "2026-12-15T00:00:00Z", "authorization": "grant-1"}, "expected": "rejected"},
+  {"case": "artifact-missing-expires-at", "kind": "artifact", "artifact": {"uri": "s3://bucket/scores.json", "sha256": "ab", "authorization": "grant-1"}, "expected": "rejected"}
+]
