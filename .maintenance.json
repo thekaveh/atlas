@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1775,
+      "tracked_files": 1776,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,7 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_issue_1040": "Issue #1040 from base develop 702f9417: tracked_files 1775 -> 1776 attributes exactly one addition: services/backend/app/app/redis_lease.py (the TTL-free lease prelude, reaper and Python twin). No code ceiling or counting rule changed.",
 "refresh_notes_2026_12_04_issue_937": "Issue #937 from base develop a686b1b6: tracked_files 1774 -> 1775 attributes exactly one addition: docs/research/evaluations/unsloth-fine-tuning.md (the desk evaluation). No code, ceiling or counting rule changed.",
 "refresh_notes_2026_12_04_issue_682": "Issue #682 from base 6ea18f85 (develop): tracked_files 1772 -> 1774 attributes exactly two additions: bootstrapper/core/consumer_litellm_keys.py (the per-consumer LiteLLM key mixin, stage 1) and bootstrapper/tests/test_consumer_litellm_keys.py (its contract tests). start.py grows 9927 -> 9932 for the mixin import, the base-class entry and the finalize call, so its file_line_caps entry is raised to 9932. The key-generation logic lives in the mixin, not in utils/key_generator.py, which stays under the 600-logical-line module ceiling. Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_13_issue_2336": "Issue #2336 from base 02b9fe89 (develop): tracked_files 1771 -> 1772 attributes exactly one addition: bootstrapper/tests/test_orjson_interim_exception.py (the orjson interim-exception pins and deadline, split out of test_runtime_lock_audit.py so that file stays at 595 logical lines). Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
