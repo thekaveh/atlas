@@ -1294,6 +1294,10 @@ class WizardScreen(Screen):
         prefilled_source_args: dict | None = None,
         prefilled_stack_options: dict | None = None,
         prefilled_selections: dict | None = None,
+        # Answers restored from a saved setup draft (#1199). Unlike
+        # prefilled_selections they do not pin the step, so the operator
+        # can still change them.
+        resumed_selections: dict | None = None,
         track_display_name: str | None = None,
         no_splash: bool = False,
         on_launch_result: Callable[[int], None] | None = None,
@@ -1339,6 +1343,8 @@ class WizardScreen(Screen):
 
         self._step_index = 0
         self._selections: dict[str, str] = dict(prefilled_selections or {})
+        self._selections.update(resumed_selections or {})
+        self._resumed_selections = bool(resumed_selections)
         # CLI-pinned answers (--track/--profile) survive skip-pruning.
         self._pinned_selections = frozenset(prefilled_selections or ())
         # Frozen defaults snapshot — used to compute "N changed from
@@ -1673,6 +1679,8 @@ class WizardScreen(Screen):
                 exclusive=True, exit_on_error=False,
             )
             return
+        if self._resumed_selections:
+            self._step_index = self._first_unanswered_step()
         self._load_current_step()
         # Pin --base-port into the command summary from the start so it's
         # ALWAYS visible regardless of whether the user has reached the
@@ -2214,6 +2222,31 @@ class WizardScreen(Screen):
         if intent != "inherited" or "__base_port_intent" not in self._selections:
             self._selections["__base_port_intent"] = intent
 
+    def _first_unanswered_step(self) -> int:
+        """Resume point for a saved draft (#1199). Logic lives in core/wizard_draft."""
+        from core.wizard_draft import first_unanswered_index
+        return first_unanswered_index(self._steps, self._selections, self._step_should_skip)
+
+    def _save_draft_quietly(self) -> None:
+        """Save committed answers to the setup draft (#1199). Best effort; never touches ``.env``."""
+        if self._starter is None:
+            return
+        from core.wizard_draft import save_from_config
+        try:
+            save_from_config(self._starter.config_parser, self._selections, self._steps)
+        except OSError as exc:
+            self.notify(f"Setup draft not saved: {exc}", severity="warning")
+
+    def _discard_draft(self) -> None:
+        """Delete the draft once its answers are applied (#1199)."""
+        if self._starter is None:
+            return
+        from core.wizard_draft import discard_from_config
+        try:
+            discard_from_config(self._starter.config_parser)
+        except OSError:
+            pass
+
     def action_confirm(self) -> None:
         if self._phase != "setup":
             return
@@ -2248,6 +2281,7 @@ class WizardScreen(Screen):
                 self._selections.pop(dependent_title, None)
         self._capture_base_port_intent(step)
         self._selections[step.title] = opt.value
+        self._save_draft_quietly()
         self._answer_options[self._step_index] = self._provider_cache.get(self._step_index, step.options)
         # Inline secondary integer inputs (kind="options" + per-option
         # secondary_number): capture each visible eligible input's value
@@ -3133,6 +3167,7 @@ class WizardScreen(Screen):
     # ─── transition ──────────────────────────────────────────────────
 
     async def _transition_to_launch(self) -> None:
+        self._discard_draft()
         # start.py words a Ctrl+C exit by whether the launch had begun.
         if self._starter is not None:
             self._starter.tui_launch_started = True

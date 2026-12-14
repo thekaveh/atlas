@@ -47,7 +47,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #937 attributes the Unsloth desk evaluation (see refresh_notes_2026_12_04_issue_937).
     # #1040 attributes the TTL-free lease module (see refresh_notes_2026_12_issue_1040).
     # #1062 attributes the federation contract, its fixtures and its test (see refresh_notes_2026_12_14_issue_1062).
-    "tracked_files": 1779,
+    # #1199 attributes the wizard draft module and its tests (see refresh_notes_2026_12_14_issue_1199).
+    "tracked_files": 1781,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
