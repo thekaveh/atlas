@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 
+from redis_lease import _lease_body
 from rag_ingestion.models import (
     IngestionError,
     IngestionRecord,
@@ -175,17 +176,17 @@ def test_live_redis_execution_claim_exact_owner_contract() -> None:
     record_key = _KEY_PREFIX + record.id
     try:
         assert store.claim_execution(record.id, ExecutionClaim("owner-a", 30)) is True
-        assert 0 < store._redis.ttl(lease_key) <= 30
+        assert store._redis.ttl(lease_key) == -1  # TTL-free (#1040)
         assert store.claim_execution(
             record.id, ExecutionClaim("owner-b", 30, "unrelated-owner")
         ) is False
         assert store.claim_execution(
             record.id, ExecutionClaim("owner-b", 30, "owner-a")
         ) is True
-        assert store._redis.get(lease_key) == "owner-b"
+        assert _lease_body(store._redis.get(lease_key)) == "owner-b"
         assert store.renew_execution(record.id, "owner-a", 30) is False
         assert store.renew_execution(record.id, "owner-b", 20) is True
-        assert 0 < store._redis.ttl(lease_key) <= 20
+        assert store._redis.ttl(lease_key) == -1  # TTL-free (#1040)
         assert store.claim_execution(
             record.id, ExecutionClaim("owner-c", 30, "owner-a")
         ) is False

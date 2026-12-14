@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 import uuid
 
 import pytest
@@ -17,9 +18,12 @@ from media_operation_store import (
     _PENDING_LEDGER_SEQUENCE,
     _PENDING_LEDGER_ZSET,
 )
+from redis_lease import _reap_state, reap_expired_leases
 from rag_ingestion.models import IngestionRecord
 from rag_ingestion.store import (
+    ExecutionClaim,
     RedisIngestionStore,
+    _LEASE_PREFIX,
     _INDEX_SEQUENCE,
     _INDEX_SET,
     _INDEX_ZSET,
@@ -777,3 +781,92 @@ def test_media_redis_store_round_trips_empty_lists_through_lua_rewrites() -> Non
     assert redis_record["last_payload"]["raw"]["status"]["logs"] == []
     assert redis_record["last_payload"]["provenance"]["provider_fields"] == {"texture_urls": []}
     assert redis_record == memory_record
+
+
+# ── TTL-free execution leases (#1040) ───────────────────────────────
+
+
+def _lease_key(record_id: str) -> str:
+    return _LEASE_PREFIX + record_id
+
+
+def test_expired_lease_is_claimable_and_a_live_lease_is_not() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    redis = store._redis
+    record_id = f"lease-{uuid.uuid4().hex}"
+    store.save(_rag_record(record_id))
+    assert store.claim_execution(record_id, ExecutionClaim(owner="a", lease_seconds=1))
+    assert not store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+    assert redis.ttl(_lease_key(record_id)) == -1
+    time.sleep(1.2)
+    assert store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+
+
+def test_renew_extends_the_lease_and_release_deletes_it() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    redis = store._redis
+    record_id = f"lease-{uuid.uuid4().hex}"
+    store.save(_rag_record(record_id))
+    assert store.claim_execution(record_id, ExecutionClaim(owner="a", lease_seconds=1))
+    assert store.renew_execution(record_id, "a", 60)
+    assert not store.renew_execution(record_id, "b", 60)
+    time.sleep(1.2)
+    assert not store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+    assert store.release_execution(record_id, "a")
+    assert redis.exists(_lease_key(record_id)) == 0
+    assert store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+
+
+def test_a_lease_written_with_ex_by_older_code_still_blocks_a_second_owner() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    redis = store._redis
+    record_id = f"lease-{uuid.uuid4().hex}"
+    store.save(_rag_record(record_id))
+    redis.set(_lease_key(record_id), "a", ex=60)
+    assert not store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+
+
+def test_reaper_deletes_only_expired_leases() -> None:
+    redis = RedisIngestionStore(_REDIS_URL)._redis
+    prefix = f"atlas:test-leases:{uuid.uuid4().hex}:"
+    expired, live, legacy = prefix + "expired", prefix + "live", prefix + "legacy"
+    now = int(time.time() * 1000)
+    redis.set(expired, f"owner@{now - 5000}")
+    redis.set(live, f"owner@{now + 60000}")
+    redis.set(legacy, "owner", ex=60)
+    deleted = 0
+    while True:
+        deleted += reap_expired_leases(redis, prefix, count=1000)
+        if _reap_state[prefix]["cursor"] == 0:
+            break
+    assert deleted == 1
+    assert redis.exists(expired) == 0
+    assert redis.exists(live) == 1
+    assert redis.exists(legacy) == 1
+
+
+def test_live_rag_lease_survives_volatile_lru_pressure() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    redis = store._redis
+    record_id = f"lease-{uuid.uuid4().hex}"
+    store.save(_rag_record(record_id))
+    assert store.claim_execution(record_id, ExecutionClaim(owner="a", lease_seconds=600))
+    old_maxmemory = redis.config_get("maxmemory")["maxmemory"]
+    old_policy = redis.config_get("maxmemory-policy")["maxmemory-policy"]
+    churn = f"atlas:test-pressure:{uuid.uuid4().hex}:"
+    try:
+        used = int(redis.info("memory")["used_memory"])
+        redis.config_set("maxmemory-policy", "volatile-lru")
+        redis.config_set("maxmemory", used + 2 * 1024 * 1024)
+        for index in range(200_000):
+            redis.set(f"{churn}{index}", "x" * 1024, ex=600)
+            if index % 500 == 0 and int(redis.info("stats")["evicted_keys"]) > 0:
+                break
+        assert int(redis.info("stats")["evicted_keys"]) > 0
+        assert redis.exists(_lease_key(record_id)) == 1
+        assert not store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
+    finally:
+        redis.config_set("maxmemory", old_maxmemory)
+        redis.config_set("maxmemory-policy", old_policy)
+        for key in redis.scan_iter(match=f"{churn}*", count=1000):
+            redis.delete(key)
