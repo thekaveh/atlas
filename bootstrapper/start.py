@@ -461,6 +461,7 @@ from core.port_configuration import PortConfigurationMixin
 from core.auto_base_port import _parsed_base_port
 from core.auto_base_port import AutoBasePortMixin
 from core.readiness_targets import ReadinessTargetsMixin
+from core.consumer_litellm_keys import ConsumerLitellmKeysMixin
 from core.docker_manager import DockerManager
 from core.port_manager import PortManager
 from core.process_runner import (
@@ -838,7 +839,7 @@ def _detect_port_collisions(rows) -> list[str]:
     return warnings
 
 
-class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin):
+class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin, ConsumerLitellmKeysMixin):
     """Main class for starting Atlas."""
     
     def __init__(self):
@@ -2716,6 +2717,10 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         # or remove them when no consumer declares litellm_models. Same call
         # site so both the linear and TUI/launch flows are covered.
         if not self._finalize_consumer_litellm_models():
+            return False
+        # Finalize consumer LiteLLM keys (#682 stage 1): one scoped key per
+        # consumer, generated into .env, reference exported. Provisioning: #2321.
+        if not self._finalize_consumer_litellm_keys():
             return False
         # Finalize consumer n8n workflow seeding (#412): write the normalized
         # workflow JSONs + plan + seed overlay, or remove stale artifacts when no

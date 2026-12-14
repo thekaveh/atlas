@@ -384,6 +384,7 @@ def build_export(
                 out.append(ExportField(f"{prefix}_KONG_ENDPOINT", kong))
 
     out.extend(_storage_fields(env, with_secrets=with_secrets))
+    out.extend(_litellm_key_fields(env, with_secrets=with_secrets))
 
     # The managed Apple-Silicon/MPS ComfyUI source runs as a host process that
     # writes generated images to a host filesystem path (the native process's
@@ -444,6 +445,33 @@ def _managed_host_endpoint(spec: Any) -> str:
     scheme = "http" if getattr(spec.health, "kind", "tcp") == "http" else "tcp"
     host = managed_host_advertised_host(spec.bind)
     return f"{scheme}://{host}:{spec.port}"
+
+
+def _litellm_key_fields(
+    env: Mapping[str, str], *, with_secrets: bool
+) -> list[ExportField]:
+    """Per-consumer LiteLLM key references (#682 stage 1).
+
+    The default export carries only the ``_VAR`` reference (the env var name).
+    The key value is added under the base name only with ``--with-secrets``.
+    """
+    from core.consumer_manifest import LITELLM_KEY_EXPORT_PREFIX
+
+    fields: list[ExportField] = []
+    keys = sorted(
+        k for k in env
+        if k.startswith(LITELLM_KEY_EXPORT_PREFIX) and k.endswith("_VAR")
+    )
+    for key in keys:
+        target = env.get(key, "").strip()
+        if not (target.startswith("LITELLM_") and target.endswith("_API_KEY")):
+            continue
+        fields.append(ExportField(key, target))
+        if with_secrets:
+            resolved = env.get(target, "")
+            if resolved:
+                fields.append(ExportField(key[: -len("_VAR")], resolved))
+    return fields
 
 
 def _storage_fields(

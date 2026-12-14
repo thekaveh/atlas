@@ -43,7 +43,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1223 attributes the A2A handoff research document (see refresh_notes_2026_11_30_issue_1223).
     # #2211 attributes three new mixin modules (see refresh_notes_2026_12_02_issue_2211).
     # #2336 attributes the orjson interim-exception test module (see refresh_notes_2026_12_13_issue_2336).
-    "tracked_files": 1772,
+    # #682 attributes the consumer LiteLLM key mixin and its test module (see refresh_notes_2026_12_04_issue_682).
+    "tracked_files": 1774,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
