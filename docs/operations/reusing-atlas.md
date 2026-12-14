@@ -665,7 +665,7 @@ python3 regress.py check --out runs/baseline.json   # offline responder: no stac
 
 Any failing fixture makes `check` exit with code 1. The default `offline` responder is a deterministic stand-in for a model. It answers with the passages in the prompt. It cites them only when the prompt asks for citations. A prompt that drops its passages or its citation instruction therefore fails. So does a fixture that loses an expected passage.
 
-**Answer with a real model.** `--responder gateway --model <alias>` sends each prompt to a LiteLLM alias. Every request uses `temperature` 0 and `max_tokens` 512. The command reads `ATLAS_LITELLM_HOST_ENDPOINT` from the endpoint contract ([§6.5](#65-exporting-the-endpoint-contract-endpoints-export)) and the key from `LITELLM_API_KEY`. Until per-consumer keys exist, use `LITELLM_MASTER_KEY` from `.env`.
+**Answer with a real model.** `--responder gateway --model <alias>` sends each prompt to a LiteLLM alias. Every request uses `temperature` 0 and `max_tokens` 512. The command reads `ATLAS_LITELLM_HOST_ENDPOINT` from the endpoint contract ([§6.5](#65-exporting-the-endpoint-contract-endpoints-export)) and the key from `LITELLM_API_KEY`. Until stage 2 provisions per-consumer keys (#2321), use `LITELLM_MASTER_KEY` from `.env`; it is operator-only.
 
 ```bash
 ./start.sh endpoints export --format env > atlas.env    # in the Atlas checkout

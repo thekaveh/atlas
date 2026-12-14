@@ -484,6 +484,26 @@ class LightragQueryProfile:
         )
 
 
+# Export prefix for consumer LiteLLM key references (#682 stage 1). The
+# ``_VAR`` field names the env var that holds the generated key value.
+LITELLM_KEY_EXPORT_PREFIX = "ATLAS_LITELLM_KEY_"
+
+
+@dataclass(frozen=True)
+class LitellmKey:
+    """One consumer-scoped LiteLLM virtual key declaration (#682 stage 1).
+
+    Atlas generates the value into ``.env`` under ``env_var`` (blank-only)
+    and exports a reference to it. Provisioning the key in LiteLLM is stage 2
+    (#2321); rotation is stage 3 (#2320). ``models`` empty means all models.
+    """
+
+    consumer: str
+    key: str
+    env_var: str
+    models: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class ConsumerRecord:
     name: str
@@ -495,6 +515,7 @@ class ConsumerRecord:
     ollama_models: tuple[str, ...] = ()
     storage: tuple[StorageStore, ...] = ()
     litellm_models: tuple[LitellmModel, ...] = ()
+    litellm_keys: tuple[LitellmKey, ...] = ()
     n8n_workflows: tuple[N8nWorkflow, ...] = ()
     rag_ingestion_profiles: tuple[RagIngestionProfile, ...] = ()
     lightrag_query_profiles: tuple[LightragQueryProfile, ...] = ()
@@ -521,6 +542,7 @@ class ConsumerConfig:
     litellm_models: tuple[LitellmModel, ...] = ()
     litellm_models_file: LitellmArtifact | None = None
     litellm_overlay: LitellmArtifact | None = None
+    litellm_keys: tuple[LitellmKey, ...] = ()
     n8n_workflows: tuple[N8nWorkflow, ...] = ()
     # Generated seed artifacts: the normalized per-workflow JSON files (id
     # rewritten to the stable declared id) plus the plan.json the seed reads.
@@ -955,6 +977,54 @@ def _parse_storage_block(
             )
         )
     return stores
+
+
+def _parse_litellm_key_block(
+    data: Mapping[str, Any], consumer_name: str, manifest_path: Path
+) -> tuple[LitellmKey, ...]:
+    """Parse + validate a manifest ``litellm_key:`` block (#682 stage 1)."""
+    raw = data.get("litellm_key")
+    if raw is None:
+        return ()
+    origin = str(manifest_path)
+    if not isinstance(raw, Mapping):
+        raise ConsumerManifestError(f"litellm_key must be a mapping in {manifest_path}")
+    _host_mapping(raw, frozenset({"models"}), label="litellm_key", origin=origin)
+    key = _sanitize_token(consumer_name)
+    if not key:
+        raise ConsumerManifestError(
+            f"consumer name {consumer_name!r} yields an empty LiteLLM key id ({origin})"
+        )
+    models: list[str] = []
+    for entry in _as_list(raw.get("models")):
+        model = str(entry).strip()
+        if not model:
+            raise ConsumerManifestError(
+                f"litellm_key.models entries must be non-empty in {manifest_path}"
+            )
+        if model not in models:
+            models.append(model)
+    return (
+        LitellmKey(
+            consumer=consumer_name,
+            key=key,
+            env_var=f"LITELLM_{key}_API_KEY",
+            models=tuple(models),
+        ),
+    )
+
+
+def _checked_litellm_keys(keys: list[LitellmKey]) -> tuple[LitellmKey, ...]:
+    """Reject two consumers that map to one LiteLLM key id (one env var per id)."""
+    owner: dict[str, str] = {}
+    for declared in keys:
+        if declared.key in owner:
+            raise ConsumerManifestError(
+                f"litellm_key id {declared.key!r} is declared by more than one consumer "
+                f"({owner[declared.key]!r} and {declared.consumer!r})"
+            )
+        owner[declared.key] = declared.consumer
+    return tuple(keys)
 
 
 def _claim_store_vars(store: StorageStore, claimed: set[str]) -> None:
@@ -3142,6 +3212,7 @@ def load_consumer_config(
     ollama_models: list[str] = []
     all_storage: list[StorageStore] = []
     all_litellm: list[LitellmModel] = []
+    all_litellm_keys: list[LitellmKey] = []
     all_custom_nodes: list[tuple[str, ComfyUICustomNode]] = []
     all_n8n: list[N8nWorkflow] = []
     all_rag: list[RagIngestionProfile] = []
@@ -3309,6 +3380,9 @@ def load_consumer_config(
         record_litellm = _parse_litellm_models_block(data, consumer_name, manifest_path)
         all_litellm.extend(record_litellm)
 
+        record_litellm_keys = _parse_litellm_key_block(data, consumer_name, manifest_path)
+        all_litellm_keys.extend(record_litellm_keys)
+
         record_n8n = _parse_n8n_workflows_block(
             data, consumer_name, base_dir, manifest_path
         )
@@ -3372,6 +3446,7 @@ def load_consumer_config(
                 ollama_models=tuple(_ordered_union(record_ollama)),
                 storage=tuple(record_storage),
                 litellm_models=tuple(record_litellm),
+                litellm_keys=record_litellm_keys,
                 n8n_workflows=tuple(record_n8n),
                 rag_ingestion_profiles=tuple(record_rag),
                 lightrag_query_profiles=tuple(record_lightrag_profiles),
@@ -3486,6 +3561,7 @@ def load_consumer_config(
         litellm_models=tuple(all_litellm),
         litellm_models_file=litellm_models_file,
         litellm_overlay=litellm_overlay,
+        litellm_keys=_checked_litellm_keys(all_litellm_keys),
         n8n_workflows=tuple(all_n8n),
         n8n_artifacts=n8n_artifacts,
         n8n_overlay=n8n_overlay,
