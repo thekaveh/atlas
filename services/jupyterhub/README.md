@@ -173,6 +173,35 @@ docker exec ${PROJECT_NAME}-jupyterhub python -c \
   "import boto3, s3fs, pyarrow, duckdb; from pyiceberg.catalog import load_catalog; print('ok')"
 ```
 
+
+### 6.2. Optional hosted web search over MCP (data leaves the host)
+
+This recipe sends your search queries and fetched URLs to Parallel, a third-party hosted service. Atlas does not operate or endorse it. Atlas web search stays self-hosted through SearXNG (`SEARXNG_URL`) and the curated MCP server (`MCP_SERVERS_URL`). Do not put credentials, private data or Atlas hostnames in a query or URL.
+
+The cell below uses the public endpoint `https://mcp.parallel.ai/mcp` without a key. It lists the tools, runs one search and fetches one public page.
+
+```python
+from fastmcp import Client
+
+async with Client("https://mcp.parallel.ai/mcp") as client:
+    tools = await client.list_tools()
+    print([t.name for t in tools])
+    found = await client.call_tool("web_search", {
+        "objective": "Find an overview of the Model Context Protocol.",
+        "search_queries": ["model context protocol overview"],
+    })
+    print(found.content[0].text[:500])
+    page = await client.call_tool("web_fetch", {
+        "urls": ["https://modelcontextprotocol.io/"],
+        "objective": "What is the Model Context Protocol?",
+    })
+    print(page.content[0].text[:500])
+```
+
+The free tier is rate limited and runs `fast` mode only. Some tools need a sign-in. A rate-limit rejection (HTTP 429) or a failed connection raises an error in the cell. This recipe sets up no account and no key.
+
+To opt out, do not run the cell. Restart the kernel to drop the connection.
+
 ## 7. Data Persistence
 
 - **Work Directory**: `/home/jovyan/work` - Persisted in `jupyterhub-data` volume
