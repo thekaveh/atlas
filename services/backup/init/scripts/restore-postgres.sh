@@ -636,9 +636,28 @@ echo "restore: phase validate"
 validation_result="$(run_bounded psql -X \
   -h supabase-db -U "$SUPABASE_DB_USER" -d "$TEMP_DB" \
   -v ON_ERROR_STOP=1 -At <<'SQL'
+\set backfill_dimension ''
+SELECT to_regclass('public.memory_facts') IS NOT NULL
+   AND to_regclass('public.memory_embedding_schema_state') IS NOT NULL AS has_memory \gset
+\if :has_memory
+SELECT COALESCE((SELECT target_dimension::text
+                   FROM public.memory_embedding_schema_state
+                  WHERE singleton AND phase = 'backfill'), '') AS backfill_dimension \gset
+\endif
 SELECT CASE WHEN
   NOT EXISTS (SELECT 1 FROM pg_index WHERE NOT indisvalid)
-  AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE NOT convalidated)
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint AS c
+     WHERE NOT c.convalidated
+       AND NOT COALESCE(
+             c.contype = 'c'
+             AND c.conrelid = to_regclass('public.memory_facts')
+             AND c.conname = 'memory_facts_embedding_dimension'
+             AND :'backfill_dimension' <> ''
+             AND position(format('vector_dims(embedding) = %s)', :'backfill_dimension')
+                          IN pg_get_constraintdef(c.oid)) > 0,
+             false)
+  )
 THEN 1 ELSE 0 END;
 SQL
 )"
