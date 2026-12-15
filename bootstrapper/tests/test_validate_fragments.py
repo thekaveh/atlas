@@ -159,6 +159,21 @@ def test_check_env_example_matches_committed_file(
                 "containers": ["demo"],
                 "capabilities": _synthetic_capabilities(),
                 "env": [{"name": "DEMO_PORT", "default": 1234}],
+                # A new service carries an admission record and an owner (#1203).
+                "support": {
+                    "tier": "experimental",
+                    "evidence": "Synthetic fixture for the env-example check",
+                    "evidence_revision": "v0.1.0",
+                    "owner": "team-x",
+                    "admission": {
+                        "use_case": "Synthetic fixture",
+                        "overlap": "None",
+                        "platforms": "linux/amd64",
+                        "license": "MIT",
+                        "resource_envelope": "1 CPU",
+                        "exit_criteria": "Remove with the fixture",
+                    },
+                },
             }
         )
     )
