@@ -217,6 +217,8 @@ class Support:
     owner: str = ""
     limitations: tuple[str, ...] = ()
     declared: bool = False
+    # Admission record for a new service (#1203). Empty for grandfathered services.
+    admission: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -646,6 +648,7 @@ def _support_from_raw(raw: dict[str, Any]) -> Support:
         owner=block.get("owner", ""),
         limitations=tuple(block.get("limitations") or ()),
         declared=True,
+        admission=dict(block.get("admission") or {}),
     )
 
 

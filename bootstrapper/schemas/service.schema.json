@@ -121,6 +121,23 @@
           "minLength": 1,
           "description": "Who maintains the family's promise."
         },
+        "admission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["use_case", "overlap", "platforms", "license", "resource_envelope", "exit_criteria"],
+          "description": "Admission record for a new service (#1203): why it should exist, what it overlaps, and when it ends. Required for every service not grandfathered in manifest_validator.",
+          "properties": {
+            "use_case": {"type": "string", "minLength": 1},
+            "overlap": {"type": "string", "minLength": 1},
+            "platforms": {"type": "string", "minLength": 1},
+            "license": {"type": "string", "minLength": 1},
+            "model_obligations": {"type": "string", "minLength": 1},
+            "resource_envelope": {"type": "string", "minLength": 1},
+            "exit_criteria": {"type": "string", "minLength": 1},
+            "cold_start_evidence": {"type": "string", "minLength": 1},
+            "workflow_evidence": {"type": "string", "minLength": 1}
+          }
+        },
         "limitations": {
           "type": "array",
           "items": {
