@@ -188,3 +188,6 @@ upstream-drift-report.md
 # be staged by `git add -A`.
 services/supabase/db/snapshot/
 services/neo4j/build/snapshot/
+
+# Setup wizard draft: saved answers, never applied directly (#1199).
+.atlas-wizard-draft.json
