@@ -7,7 +7,7 @@ S3-compatible object storage for the artifact tier of the stack. It complements 
 - Supabase Storage is the app-tier surface: row-level-security uploads, signed URLs, files up to 50 MB.
 - MinIO is the artifact-tier surface for high-throughput, large-blob workloads.
 
-The container runs [Silo](https://github.com/pgsty/silo) (`pgsty/silo` and `pgsty/mc`), the Pigsty-maintained fork of the archived MinIO community server. MinIO no longer publishes community images, and `quay.io/minio` refuses anonymous pulls. Silo keeps MinIO's S3 API, `MINIO_*` environment, `/minio/*` routes and `mc admin` surface, so everything below applies. The long-term server choice is tracked in [#1277](https://github.com/thekaveh/atlas/issues/1277).
+The container runs [Silo](https://github.com/pgsty/silo) (`pgsty/silo` and `pgsty/mc`), the Pigsty-maintained fork of the archived MinIO community server. MinIO no longer publishes community images, and `quay.io/minio` refuses anonymous pulls. Silo keeps MinIO's S3 API, `MINIO_*` environment, `/minio/*` routes and `mc admin` surface, so everything below applies. Atlas stays on Silo; the decision and revisit triggers are in the [external contract ledger](../../docs/maintenance/external-contract-ledger.md) ([#1277](https://github.com/thekaveh/atlas/issues/1277)).
 
 ## 2. Endpoints
 
