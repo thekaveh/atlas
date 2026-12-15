@@ -1939,14 +1939,25 @@ ALTER TABLE public.memory_facts ADD CONSTRAINT memory_facts_embedding_dimension
 """
 
 
-def _restore_backfill_case(postgres, tmp_path, *, phase, state_dim, check_dim, extra_sql=""):
+@dataclass(frozen=True)
+class _BackfillCase:
+    """One staged database state. Bundled so each test helper stays within the parameter ceiling."""
+
+    phase: str
+    state_dim: int
+    check_dim: int
+    extra_sql: str = ""
+
+
+def _restore_backfill_case(postgres, tmp_path, case: _BackfillCase):
     target = _database_name("restore_backfill_target")
     source = _database_name("restore_backfill_source")
     postgres.create_database(target)
     postgres.create_database(source)
     _seed_state(postgres, target, "live")
     _seed_state(postgres, source, "archive")
-    postgres.sql(source, _BACKFILL_SQL.format(phase=phase, state_dim=state_dim, check_dim=check_dim) + extra_sql)
+    sql = _BACKFILL_SQL.format(phase=case.phase, state_dim=case.state_dim, check_dim=case.check_dim)
+    postgres.sql(source, sql + case.extra_sql)
     _write_client_fakes(tmp_path)
     _dump_database(postgres, tmp_path, source)
     _write_restore_sidecar(postgres, tmp_path, source, target)
@@ -1954,7 +1965,9 @@ def _restore_backfill_case(postgres, tmp_path, *, phase, state_dim, check_dim, e
 
 
 def test_embedding_backfill_state_is_restored_still_not_valid(disposable_postgres, tmp_path):
-    target, result = _restore_backfill_case(disposable_postgres, tmp_path, phase="backfill", state_dim=3, check_dim=3)
+    target, result = _restore_backfill_case(
+        disposable_postgres, tmp_path, _BackfillCase("backfill", 3, 3)
+    )
     assert result.returncode == 0, result.stderr
     assert _state(disposable_postgres, target) == "archive"
     valid = disposable_postgres.sql(
@@ -1963,11 +1976,13 @@ def test_embedding_backfill_state_is_restored_still_not_valid(disposable_postgre
     assert valid == "f"
 
 
-@pytest.mark.parametrize("phase,state_dim,check_dim", [("ready", 3, 3), ("backfill", 4, 3), ("backfill", 30, 3)])
-def test_embedding_backfill_wrong_phase_or_dimension_is_rejected(disposable_postgres, tmp_path, phase, state_dim, check_dim):
-    target, result = _restore_backfill_case(
-        disposable_postgres, tmp_path, phase=phase, state_dim=state_dim, check_dim=check_dim
-    )
+@pytest.mark.parametrize(
+    "case",
+    [_BackfillCase("ready", 3, 3), _BackfillCase("backfill", 4, 3), _BackfillCase("backfill", 30, 3)],
+    ids=["ready-phase", "state-dimension-differs", "state-dimension-is-prefix-of-check"],
+)
+def test_embedding_backfill_wrong_phase_or_dimension_is_rejected(disposable_postgres, tmp_path, case):
+    target, result = _restore_backfill_case(disposable_postgres, tmp_path, case)
     assert result.returncode != 0
     assert "validation failed" in result.stderr
     assert _state(disposable_postgres, target) == "live"
@@ -1981,7 +1996,7 @@ def test_embedding_backfill_state_does_not_hide_another_not_valid_constraint(dis
         "REFERENCES public.parent(id) NOT VALID;"
     )
     target, result = _restore_backfill_case(
-        disposable_postgres, tmp_path, phase="backfill", state_dim=3, check_dim=3, extra_sql=extra
+        disposable_postgres, tmp_path, _BackfillCase("backfill", 3, 3, extra)
     )
     assert result.returncode != 0
     assert _state(disposable_postgres, target) == "live"
