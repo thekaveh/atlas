@@ -955,3 +955,14 @@ No advisory exceptions were added.
 | Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
 |---|---|---|---|---|
 | `astral-sh/setup-uv` in `container-security.yml`, `docs-pages.yml`, `services-lint.yml`, `upstream-drift-watch.yml` | 10.4.0 (`1db35dd8eee11c5894872e0b383ae6c406cf738d`) to 10.4.2 (`36300bab3f61b84e19f32b6bd26b7897f3c7e951`, the `v10.4.2` tag commit). | 10.4.1 and 10.4.2 release notes read 2026-12-08. | 10.4.1 updates bundled checksums only. 10.4.2 makes `download-from-astral-mirror: false` apply to the version manifest too. Atlas sets neither input. | Only the pin lines change. The drift-watch test's recorded SHA is updated. |
+
+## 47. 2026-12-04 long-term S3 server decision (#1277)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Long-term S3 server (`services/minio`) | Silo, `pgsty/silo` and `pgsty/mc`, AGPL-3.0 | `pgsty/silo` not archived; newest release `RELEASE.2026-11-12T00-00-00Z` (checked 2026-12-04) | `mc admin policy` and `mc admin user svcacct` provisioning, verified by #1278 | Owner decision 2026-12-04: stay on Silo. Next review 2027-06-04. |
+| AGPL-3.0 position | Atlas is Apache-2.0 | Atlas runs Silo unmodified as a container; it does not publish images that hold the binary | AGPL-3.0 section 13 applies to modified versions run as a network service | Accepted. Other AGPL-3.0 images run the same way (Grafana, Loki, Tempo, SearXNG). |
+| Revisit triggers | Any one starts a review | See the list below | Measured with `gh api repos/pgsty/silo/releases` | Owner decision 2026-12-04. |
+| Exit plan | RustFS first (`mc admin` flow unchanged; data copied over S3), SeaweedFS second (rewrite provisioning) | Candidate probes from 2026-09-27, not re-run | Same S3 usage map as in #1277 | Run a new evaluation before any move. |
+
+Revisit triggers: (1) Silo publishes no release for 90 days. (2) The Silo repository is archived or its license changes. (3) A High or Critical Silo advisory stays unfixed 30 days after publication. (4) Atlas starts to publish an image that holds a Silo binary. (5) A pinned release breaks `mc admin policy` or `svcacct`.
