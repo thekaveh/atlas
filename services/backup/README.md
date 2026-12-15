@@ -298,7 +298,7 @@ Manifest format 3 binds:
     - creates a uniquely named `atlas_restore_*` database from `template0` with the target's owner, encoding, locale provider and locale, tablespace, and connection limit;
     - copies database ACLs and per-database and per-role GUCs;
     - runs `pg_restore --exit-on-error` against that database only.
-3. **Validate** rejects the staged database if PostgreSQL reports an invalid index or unvalidated constraint. It also rejects it if its exact user-table inventory differs from the authenticated sidecar.
+3. **Validate** rejects the staged database if PostgreSQL reports an invalid index or an unvalidated constraint. One state is exempt. The `memory_facts_embedding_dimension` check may stay `NOT VALID` while `public.memory_embedding_schema_state.phase` is `backfill` and the check names the target dimension. Backfill resumes after the restore. Validate also rejects the staged database if its exact user-table inventory differs from the authenticated sidecar.
 4. **Cutover** terminates target/staging connections and renames the original database to a unique `atlas_rollback_*` name. It then renames the validated database to the configured `SUPABASE_DB_NAME`.
 
 **Failure safety.**
