@@ -109,9 +109,9 @@ curl -H "Authorization: Bearer ${ASSET_WORKER_API_TOKEN}" \
 | Field | Required | Notes |
 |---|---:|---|
 | `file` | yes | Raw `.glb` file. |
-| `target_height_m` | no | Finite positive target height after normalization when `normalize_axis=height`. |
-| `target_width_m` | no | Finite positive target max horizontal width after normalization when `normalize_axis=width`. |
-| `normalize_axis` | no | `height` or `width`; default `height`. |
+| `target_height_m` | no | Finite positive target height after normalization when `normalize_axis=height`. Sizes describe the mesh in local space; see [Supported scene contract](#411-supported-scene-contract). |
+| `target_width_m` | no | Finite positive target max horizontal width after normalization when `normalize_axis=width`. Sizes describe the mesh in local space; see [Supported scene contract](#411-supported-scene-contract). |
+| `normalize_axis` | no | `height` or `width`; default `height`. Sizes describe the mesh in local space; see [Supported scene contract](#411-supported-scene-contract). |
 | `up_axis` | no | Orientation policy. `keep` (default) trusts +Y-up and only scales, centers and grounds. `auto` searches small pitch/roll tilts for the minimum bounding-box volume; it never rotates a model already within a few degrees of Y-up. `x`/`y`/`z` rotates that axis to +Y (a proper rotation, never a mirror). Only `POSITION` data changes; normals, tangents and node transforms are not rotated or applied. |
 | `simplify_ratio` | no | Target fraction of vertices to keep, greater than `0` and up to `1`. The glTF-Transform optimizer stops early at its default error limit (`--simplify-error 0.0001`, 0.01% of mesh extent), so the output can keep more vertices. Without it (and without `collider_decimation`), no simplification runs. |
 | `draco` | no | Enables Draco mesh compression. |
@@ -122,6 +122,19 @@ curl -H "Authorization: Bearer ${ASSET_WORKER_API_TOKEN}" \
 Invalid numeric parameters, including NaN and infinity, return `422` before conversion or object-store access. This applies to multipart and JSON requests.
 
 Normalized coordinates must fit finite glTF float32 values. Geometry that exceeds this range returns `422` before conversion.
+
+#### 4.1.1. Supported scene contract
+
+Normalization changes only `POSITION` data, in local mesh space. It reads the float32 `VEC3` `POSITION` accessors that mesh primitives reference.
+
+Atlas does not apply or change these parts of a GLB:
+
+- Node transforms (translation, rotation, scale). Target sizes describe the mesh, not the placed instance.
+- `NORMAL` and `TANGENT` data. They stay as authored, even when `up_axis` rotates the positions.
+- Skins, morph targets and animation.
+- Positions that are not plain float32 `VEC3` accessors, such as Draco-compressed or quantized positions. The file is copied through unchanged.
+
+A mesh that several nodes share is normalized once, so every instance sees the same result. The response metadata does not flag any of these cases. Use a static mesh without node transforms when you need predictable sizes.
 
 ### 4.2. MinIO Referenced GLB
 
