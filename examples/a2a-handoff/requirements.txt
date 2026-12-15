@@ -1,0 +1,4 @@
+a2a-sdk[http-server]==1.4.0
+uvicorn==0.52.1
+httpx==0.28.1
+pytest==9.1.1
