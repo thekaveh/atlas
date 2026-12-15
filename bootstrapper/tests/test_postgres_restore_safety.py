@@ -1924,3 +1924,79 @@ class TestNativeDatabaseSettingsCopy:
         assert '|search_path="$user", public, "we,ird"' in source.stdout
         assert 'reader|search_path=""' in source.stdout
         assert copy.stdout == source.stdout
+
+
+_BACKFILL_SQL = """
+CREATE FUNCTION public.vector_dims(text) RETURNS integer LANGUAGE sql IMMUTABLE AS $$ SELECT length($1) $$;
+CREATE TABLE public.memory_facts(id serial PRIMARY KEY, embedding text);
+CREATE TABLE public.memory_embedding_schema_state(
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  target_dimension integer NOT NULL, phase text NOT NULL);
+INSERT INTO public.memory_embedding_schema_state(target_dimension, phase) VALUES ({state_dim}, '{phase}');
+INSERT INTO public.memory_facts(embedding) VALUES ('ab');
+ALTER TABLE public.memory_facts ADD CONSTRAINT memory_facts_embedding_dimension
+  CHECK (embedding IS NULL OR vector_dims(embedding) = {check_dim}) NOT VALID;
+"""
+
+
+@dataclass(frozen=True)
+class _BackfillCase:
+    """One staged database state. Bundled so each test helper stays within the parameter ceiling."""
+
+    phase: str
+    state_dim: int
+    check_dim: int
+    extra_sql: str = ""
+
+
+def _restore_backfill_case(postgres, tmp_path, case: _BackfillCase):
+    target = _database_name("restore_backfill_target")
+    source = _database_name("restore_backfill_source")
+    postgres.create_database(target)
+    postgres.create_database(source)
+    _seed_state(postgres, target, "live")
+    _seed_state(postgres, source, "archive")
+    sql = _BACKFILL_SQL.format(phase=case.phase, state_dim=case.state_dim, check_dim=case.check_dim)
+    postgres.sql(source, sql + case.extra_sql)
+    _write_client_fakes(tmp_path)
+    _dump_database(postgres, tmp_path, source)
+    _write_restore_sidecar(postgres, tmp_path, source, target)
+    return target, _run_restore(postgres, tmp_path, target)
+
+
+def test_embedding_backfill_state_is_restored_still_not_valid(disposable_postgres, tmp_path):
+    target, result = _restore_backfill_case(
+        disposable_postgres, tmp_path, _BackfillCase("backfill", 3, 3)
+    )
+    assert result.returncode == 0, result.stderr
+    assert _state(disposable_postgres, target) == "archive"
+    valid = disposable_postgres.sql(
+        target, "SELECT convalidated FROM pg_constraint WHERE conname = 'memory_facts_embedding_dimension'"
+    ).stdout.strip()
+    assert valid == "f"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [_BackfillCase("ready", 3, 3), _BackfillCase("backfill", 4, 3), _BackfillCase("backfill", 30, 3)],
+    ids=["ready-phase", "state-dimension-differs", "state-dimension-is-prefix-of-check"],
+)
+def test_embedding_backfill_wrong_phase_or_dimension_is_rejected(disposable_postgres, tmp_path, case):
+    target, result = _restore_backfill_case(disposable_postgres, tmp_path, case)
+    assert result.returncode != 0
+    assert "validation failed" in result.stderr
+    assert _state(disposable_postgres, target) == "live"
+    assert _temporary_databases(disposable_postgres) == ""
+
+
+def test_embedding_backfill_state_does_not_hide_another_not_valid_constraint(disposable_postgres, tmp_path):
+    extra = (
+        "CREATE TABLE public.parent(id integer PRIMARY KEY); CREATE TABLE public.child(parent_id integer); "
+        "ALTER TABLE public.child ADD CONSTRAINT child_parent_fk FOREIGN KEY (parent_id) "
+        "REFERENCES public.parent(id) NOT VALID;"
+    )
+    target, result = _restore_backfill_case(
+        disposable_postgres, tmp_path, _BackfillCase("backfill", 3, 3, extra)
+    )
+    assert result.returncode != 0
+    assert _state(disposable_postgres, target) == "live"
