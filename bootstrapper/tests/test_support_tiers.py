@@ -29,6 +29,16 @@ def _release_tags() -> set[str]:
     return set(re.findall(r"`(v\d+\.\d+\.\d+)`", record))
 
 
+_ADMISSION = {
+    "use_case": "Example use case for a test fixture",
+    "overlap": "No overlap in this fixture",
+    "platforms": "linux/amd64",
+    "license": "Apache-2.0",
+    "resource_envelope": "1 CPU, 1 GB",
+    "exit_criteria": "Remove when the fixture no longer exists",
+}
+
+
 def _support(**overrides) -> dict:
     block = {
         "tier": "experimental",
@@ -100,7 +110,8 @@ def test_validator_rejects_a_stable_tier_without_release_evidence(
     services_root, write_manifest, minimal_manifest_dict
 ) -> None:
     data = minimal_manifest_dict("redis")
-    data["support"] = _support(tier="stable", evidence_revision="0" * 40)
+    cited = {"cold_start_evidence": "Cold-start run in #1038", "workflow_evidence": "Workflow run in #1038"}
+    data["support"] = _support(tier="stable", evidence_revision="0" * 40, admission={**_ADMISSION, **cited})
     write_manifest("redis", data)
 
     issues = validate_manifests(list(load_manifests(services_root)))
@@ -109,7 +120,8 @@ def test_validator_rejects_a_stable_tier_without_release_evidence(
         "support_stable_without_release_evidence"
     ]
 
-    data["support"] = _support(tier="stable", evidence_revision="v0.1.0", evidence="Qualified cold-start run in #1038")
+    data["support"] = _support(tier="stable", evidence_revision="v0.1.0", evidence="Qualified cold-start run in #1038",
+                               admission={**_ADMISSION, **cited})
     write_manifest("redis", data)
     issues = validate_manifests(list(load_manifests(services_root)))
     assert not [issue for issue in issues if issue.kind.startswith("support_")]
@@ -185,3 +197,56 @@ def test_contributor_guide_documents_the_support_block() -> None:
     assert "`support:`" in guide
     assert "evidence_revision" in guide
     assert "support_stable_without_release_evidence" in guide
+
+
+def _new_service(minimal_manifest_dict, name="newsvc", default="disabled", **support_overrides):
+    data = minimal_manifest_dict(name)
+    data["support"] = _support(**support_overrides)
+    data["sources"] = {
+        "var": "NEWSVC_SOURCE",
+        "default": default,
+        "options": [{"id": "disabled", "label": "Disabled"}, {"id": "container", "label": "Container"}],
+    }
+    return data
+
+
+def test_admission_required_for_new_service(services_root, write_manifest, minimal_manifest_dict) -> None:
+    data = _new_service(minimal_manifest_dict, owner="team-x")
+    write_manifest("newsvc", data)
+
+    issues = validate_manifests(list(load_manifests(services_root)))
+
+    kinds = [issue.kind for issue in issues if issue.manifest == "newsvc"]
+    assert "admission_missing" in kinds
+
+
+def test_admission_passes_when_the_record_and_owner_are_present(
+    services_root, write_manifest, minimal_manifest_dict
+) -> None:
+    data = _new_service(minimal_manifest_dict, owner="team-x", admission=dict(_ADMISSION))
+    write_manifest("newsvc", data)
+
+    issues = validate_manifests(list(load_manifests(services_root)))
+
+    assert not [issue for issue in issues if issue.manifest == "newsvc" and issue.kind.startswith(("admission", "new_service"))]
+
+
+def test_stable_requires_runs_citations(services_root, write_manifest, minimal_manifest_dict) -> None:
+    data = _new_service(minimal_manifest_dict, name="newsvc", tier="stable", evidence_revision="v0.1.0",
+                        evidence="Qualified cold-start run in #1038", owner="team-x",
+                        admission=dict(_ADMISSION))
+    write_manifest("newsvc", data)
+
+    issues = validate_manifests(list(load_manifests(services_root)))
+
+    kinds = [issue.kind for issue in issues if issue.manifest == "newsvc"]
+    assert kinds.count("support_stable_without_admission_evidence") == 2
+
+
+def test_new_service_default_must_be_disabled(services_root, write_manifest, minimal_manifest_dict) -> None:
+    data = _new_service(minimal_manifest_dict, default="container", owner="team-x", admission=dict(_ADMISSION))
+    write_manifest("newsvc", data)
+
+    issues = validate_manifests(list(load_manifests(services_root)))
+
+    assert "new_service_default_not_disabled" in [issue.kind for issue in issues if issue.manifest == "newsvc"]
