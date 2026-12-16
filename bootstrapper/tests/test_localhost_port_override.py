@@ -1,6 +1,6 @@
 """End-to-end tests for the localhost-port-override wizard wiring.
 
-For each of the 12 localhost-capable services, the source step has
+For each of the localhost-capable services, the source step has
 the matching localhost option(s) carrying a SecondaryNumberInput with
 the correct env_var, default, min/max, unit_suffix='port'."""
 
@@ -26,6 +26,8 @@ LOCALHOST_WIRING = [
     ("TTS Provider",       "chatterbox-localhost", "CHATTERBOX_LOCALHOST_PORT",  "63044"),
     ("LightRAG",           "localhost",            "LIGHTRAG_LOCALHOST_PORT",    "63068"),
     ("TEI Reranker",       "localhost",            "TEI_RERANKER_LOCALHOST_PORT","63049"),
+    ("Blender MCP",        "localhost",            "BLENDER_MCP_LOCALHOST_PORT", "9876"),
+    ("Blender MCP",        "managed-localhost",    "BLENDER_MCP_LOCALHOST_PORT", "9876"),
 ]
 
 
