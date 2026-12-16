@@ -3014,27 +3014,22 @@ def _paging_client(monkeypatch, cap=1000.0):
 
 def test_spend_pages_records_with_full_totals(monkeypatch):
     client = _paging_client(monkeypatch)
-    for _ in range(3):
-        assert _submit(client, consumer="acme").status_code == 202
+    submitted = [_submit(client, consumer="acme").status_code for _ in range(3)]
+    assert submitted == [202, 202, 202]
 
     first = client.get("/media/spend", params={"consumer": "acme", "limit": 2})
-    assert first.status_code == 200
-    assert len(first.json()["records"]) == 2
     cursor = first.headers["X-Atlas-Next-Cursor"]
-    assert cursor != ""
-
     second = client.get("/media/spend", params={"consumer": "acme", "limit": 2, "cursor": cursor})
-    assert len(second.json()["records"]) == 1
-    assert second.headers["X-Atlas-Next-Cursor"] == ""
-
-    # Totals cover every record, on every page.
-    assert first.json()["reserved_usd"] == second.json()["reserved_usd"] == 0.15
-
-    # The pages visit every record once, in the ledger's (created_at, operation_id) order.
     full = client.get("/media/spend", params={"consumer": "acme", "limit": 200}).json()["records"]
     paged = [r["operation_id"] for r in first.json()["records"] + second.json()["records"]]
-    assert paged == [r["operation_id"] for r in full]
-    assert len(set(paged)) == 3
+
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert (len(first.json()["records"]), len(second.json()["records"])) == (2, 1)
+    assert cursor != "" and second.headers["X-Atlas-Next-Cursor"] == ""
+    # Totals cover every record, on every page.
+    assert first.json()["reserved_usd"] == second.json()["reserved_usd"] == 0.15
+    # The pages visit every record once, in the ledger's (created_at, operation_id) order.
+    assert paged == [r["operation_id"] for r in full] and len(set(paged)) == 3
 
 
 def test_spend_rejects_bad_cursor_and_limit(monkeypatch):
