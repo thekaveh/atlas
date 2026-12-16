@@ -41,8 +41,9 @@ def test_ragas_dependency_is_limited_to_backend_and_jupyterhub_surfaces() -> Non
 
     assert "ragas==0.4.4" in backend_requirements
     assert "ragas==0.4.4" in jupyter_requirements
-    assert "langchain-community>=0.3.0,<0.4" in backend_requirements
-    assert "langchain-community>=0.3.0,<0.4" in jupyter_requirements
+    assert "langchain-community>=0.3.0\n" in backend_requirements
+    assert "langchain-community>=0.3.0\n" in jupyter_requirements
+    assert "langchain-community>=0.3.0,<0.4" not in backend_requirements + jupyter_requirements
     assert "requirements-test-locked.txt" in workflow
 
     other_manifests = _other_requirement_manifests()
