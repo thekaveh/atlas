@@ -415,6 +415,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: JupyterHub OpenCV notebook test
+        run: |
+          OPENCV_TEST_VENV="${RUNNER_TEMP:-$PWD}/opencv-ci-venv"
+          uv venv --python 3.12 "$OPENCV_TEST_VENV"
+          VIRTUAL_ENV="$OPENCV_TEST_VENV" uv pip install \
+            opencv-contrib-python-headless==5.0.0.93 matplotlib==3.11.1 numpy pyyaml pytest \
+            -c services/jupyterhub/build/requirements-locked.txt
+          ATLAS_REQUIRE_OPENCV_NOTEBOOK=1 MPLBACKEND=Agg "$OPENCV_TEST_VENV/bin/python" -m pytest \
+            --noconftest bootstrapper/tests/test_jupyterhub_opencv_notebook.py -q -W error -rs
+
       - name: Require every split suite to succeed
         env:
           NEEDS: ${{ toJSON(needs) }}
