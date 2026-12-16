@@ -283,8 +283,9 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 
 **ComfyUI cancellation and errors.**
 
-- Cancellation uses the pinned core's atomic `POST /api/jobs/{job_id}/cancel` and accepts only an exact boolean `cancelled`. Interrupted history becomes terminal `cancelled`.
+- Cancellation uses the atomic `POST /api/jobs/{job_id}/cancel` and accepts only an exact boolean `cancelled`. Interrupted history becomes terminal `cancelled`.
 - An ambiguous ComfyUI cancellation delivery can be retried safely. A localhost ComfyUI without that endpoint fails closed; Atlas never falls back to the global `/interrupt`.
+- Cancellation works only on sources whose ComfyUI core has that route: `managed-localhost-mps` (core v0.27.0). On `container-cpu` and `container-gpu` (core v0.2.7) the route does not exist. The cancel call fails closed, `POST /media/operations/{id}/cancel` leaves the operation `cancellation_requested` with no provider confirmation, and the ComfyUI job keeps running. When `/comfyui/generate` times out, its best-effort cancel also fails there and the `504` still returns.
 - A stale poll cannot clear confirmed cancellation while the operation remains `cancellation_requested`. Repeated cancellation then returns the confirmed state.
 - If an accepted ComfyUI job cannot be recorded, Atlas requests cancellation of that exact job before returning `503`. Ledger recovery remains necessary.
 - A failed job's poll reports only `ComfyUI execution failed (<exception class>)`. The message, traceback and node inputs are logged, never returned.

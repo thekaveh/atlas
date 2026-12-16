@@ -15,7 +15,7 @@ Where to start: choose models in §6 and queue a workflow through the API (§6, 
 
 ## 1. Overview
 
-Image: `ghcr.io/ai-dock/comfyui:v2-cpu-22.04-v0.2.7` (CPU default). `COMFYUI_REF=696672905fd17af2654ced11e3ab590d6a555996` is the commit the image already runs (ComfyUI v0.2.7), so the AI-Dock update is a no-op. A move to v0.27.0 is a separate decision (ticket #2107).
+Image: `ghcr.io/ai-dock/comfyui:v2-cpu-22.04-v0.2.7` (CPU default). `COMFYUI_REF=696672905fd17af2654ced11e3ab590d6a555996` is the commit the image already runs (ComfyUI v0.2.7), so the AI-Dock update is a no-op. A move to v0.27.0 is a separate decision (ticket #2107). The container core (v0.2.7) has no `POST /api/jobs/{job_id}/cancel` route, so cancelling one job by id works only on `managed-localhost-mps` (core v0.27.0).
 
 **`container-gpu` is not GPU-accelerated.** `COMFYUI_IMAGE` stays the CPU image (which forces `--cpu`), and the fragment reserves no NVIDIA device. So `container-gpu` behaves like `container-cpu`, also when `COMFYUI_SOURCE=auto` selects it on NVIDIA hosts. A CUDA ai-dock image alone does not help without a GPU reservation.
 
@@ -189,7 +189,7 @@ docker run --rm -v <project>-comfyui-models:/m alpine \
 
 **Backend REST view.** `GET /comfyui/db/models?active_only=true` on the backend returns the active catalog rows for Open WebUI and n8n.
 
-**Media gateway.** The backend's `POST /media/generate` with `provider=comfyui, modality=image` builds and submits a ComfyUI graph: an SD1.5/SDXL checkpoint graph, or the Krea 2 split-loader graph. It supports img2img (`image_url` and `strength` 0–1; init image at most 4096 px per side) and cancellation with `POST /media/operations/{id}/cancel`. The owner gets the result from `GET /media/operations/{operation_id}/artifacts/{index}`. `GET /comfyui/image/{filename}` remains for n8n and Open WebUI.
+**Media gateway.** The backend's `POST /media/generate` with `provider=comfyui, modality=image` builds and submits a ComfyUI graph: an SD1.5/SDXL checkpoint graph, or the Krea 2 split-loader graph. It supports img2img (`image_url` and `strength` 0–1; init image at most 4096 px per side) and cancellation with `POST /media/operations/{id}/cancel` (not on containers; see §1). The owner gets the result from `GET /media/operations/{operation_id}/artifacts/{index}`. `GET /comfyui/image/{filename}` remains for n8n and Open WebUI.
 
 If the submit reply is lost, malformed or lacks a usable prompt id, `/media/generate` returns `504` with a `local_submission_id`. Atlas keeps a `submission_unknown` operation for reconciliation. Inspect the ComfyUI queue before you retry. Settlement instructions are in [Backend §3.6](../backend/README.md#36-hosted-media-gateway).
 
