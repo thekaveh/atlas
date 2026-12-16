@@ -266,3 +266,64 @@ def test_normalizer_does_not_rebuild_duplicate_json_chunks(tmp_path):
     normalize_glb(source, output, PostprocessParams(target_height_m=3))
 
     assert output.read_bytes() == malformed
+
+
+# ── supported scene contract (#1786): POSITION-only, local mesh space ───────
+def _scene_glb(positions, normals=None, nodes=None) -> bytes:
+    pos_blob = b"".join(struct.pack("<fff", *p) for p in positions)
+    normal_blob = b"".join(struct.pack("<fff", *n) for n in normals or [])
+    attributes = {"POSITION": 0}
+    views = [{"buffer": 0, "byteOffset": 0, "byteLength": len(pos_blob)}]
+    accessors = [{"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3"}]
+    if normals:
+        views.append({"buffer": 0, "byteOffset": len(pos_blob), "byteLength": len(normal_blob)})
+        accessors.append({"bufferView": 1, "componentType": 5126, "count": len(normals), "type": "VEC3"})
+        attributes["NORMAL"] = 1
+    doc = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(pos_blob) + len(normal_blob)}],
+        "bufferViews": views,
+        "accessors": accessors,
+        "meshes": [{"primitives": [{"attributes": attributes}]}],
+    }
+    if nodes:
+        doc["nodes"] = nodes
+        doc["scenes"] = [{"nodes": list(range(len(nodes)))}]
+    return _build_glb(doc, pos_blob + normal_blob)
+
+
+def _normalize_scene(tmp_path, glb: bytes, **params):
+    src, dst = tmp_path / "in.glb", tmp_path / "out.glb"
+    src.write_bytes(glb)
+    normalize_glb(src, dst, PostprocessParams(**params))
+    return _parse_glb(dst.read_bytes())
+
+
+def test_node_transforms_are_neither_applied_nor_changed(tmp_path):
+    nodes = [{"mesh": 0, "scale": [10.0, 10.0, 10.0], "translation": [5.0, 0.0, 0.0]}]
+    doc, bin_chunk = _normalize_scene(
+        tmp_path, _scene_glb(_box_positions(2, 1, 2), nodes=nodes), target_height_m=3.0
+    )
+    assert doc["nodes"] == nodes
+    ys = [struct.unpack_from("<fff", bin_chunk, i * 12)[1] for i in range(8)]
+    assert round(max(ys) - min(ys), 4) == 3.0  # local mesh space, not world space
+
+
+def test_normals_are_copied_unrotated_while_positions_are_remapped(tmp_path):
+    normals = [(1.0, 0.0, 0.0)] * 8
+    glb = _scene_glb(_box_positions(3, 1, 1), normals=normals)
+    doc, bin_chunk = _normalize_scene(tmp_path, glb, up_axis="x")
+    assert bytes(bin_chunk[96:]) == b"".join(struct.pack("<fff", *n) for n in normals)
+    xs = [struct.unpack_from("<fff", bin_chunk, i * 12) for i in range(8)]
+    assert round(max(p[1] for p in xs) - min(p[1] for p in xs), 4) == 3.0  # x became up
+
+
+def test_shared_mesh_instances_see_one_set_of_normalized_positions(tmp_path):
+    nodes = [{"mesh": 0, "translation": [0.0, 0.0, 0.0]}, {"mesh": 0, "translation": [4.0, 0.0, 0.0]}]
+    doc, bin_chunk = _normalize_scene(
+        tmp_path, _scene_glb(_box_positions(2, 1, 2), nodes=nodes), target_height_m=3.0
+    )
+    assert doc["nodes"] == nodes
+    assert doc["accessors"][0]["count"] == 8
+    ys = [struct.unpack_from("<fff", bin_chunk, i * 12)[1] for i in range(8)]
+    assert (round(min(ys), 4), round(max(ys), 4)) == (0.0, 3.0)
