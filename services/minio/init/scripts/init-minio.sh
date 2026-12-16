@@ -287,5 +287,7 @@ apply_expiry_rule() { # apply_expiry_rule <bucket> <prefix> <days> <rule-id>
 }
 apply_expiry_rule "$MINIO_BUCKET_SPARK_HISTORY" "" "${MINIO_SPARK_HISTORY_RETENTION_DAYS:-0}" atlas-spark-history-expire
 apply_expiry_rule "$MINIO_BUCKET_LANGFUSE" "events/" "${MINIO_LANGFUSE_EVENTS_RETENTION_DAYS:-0}" atlas-langfuse-events-expire
+apply_expiry_rule "$MINIO_BUCKET_ICEBERG_LANDING" "atlas-smoke-advanced-json/" "${MINIO_ICEBERG_SMOKE_RETENTION_DAYS:-1}" atlas-iceberg-smoke-landing-expire
+apply_expiry_rule "$MINIO_BUCKET_ICEBERG_CHECKPOINTS" "atlas-smoke-advanced-json/" "${MINIO_ICEBERG_SMOKE_RETENTION_DAYS:-1}" atlas-iceberg-smoke-checkpoints-expire
 
 echo "minio-init: provisioning complete"

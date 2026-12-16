@@ -634,6 +634,7 @@
 | MINIO_DOCLING_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the docling bucket. |
 | MINIO_BUCKET_LANGFUSE | minio | langfuse | Bucket minio-init creates for the langfuse service account. Langfuse uses it for event, media and batch-export uploads. |
 | MINIO_SPARK_HISTORY_RETENTION_DAYS | minio | 30 | Days before minio-init's expiry rule deletes Spark event logs in the spark-history bucket. 0 creates no rule and removes an earlier one. The History Server is off by default, so the logs are read only when it is enabled. |
+| MINIO_ICEBERG_SMOKE_RETENTION_DAYS | minio | 1 | Days before the expiry rule removes the Iceberg advanced-SQL smoke's objects under atlas-smoke-advanced-json/ in the landing and checkpoints buckets. 0 creates no rule. |
 | MINIO_LANGFUSE_EVENTS_RETENTION_DAYS | minio | 0 | Days before the expiry rule deletes Langfuse's raw events under events/ in the langfuse bucket. 0 (the default) creates no rule and removes an earlier one. Langfuse may read those events again; confirm that before a non-zero value. |
 | MINIO_LANGFUSE_ACCESS_KEY | minio |  | Auto-generated scoped MinIO access key for the langfuse bucket. |
 | MINIO_LANGFUSE_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the langfuse bucket. |

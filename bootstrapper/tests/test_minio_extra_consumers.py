@@ -475,7 +475,8 @@ def test_langfuse_events_rule_targets_the_events_prefix(tmp_path: Path) -> None:
 def test_a_retention_of_zero_creates_no_expiry_rule(tmp_path: Path) -> None:
     result, log = _run_minio_init(
         tmp_path,
-        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0"},
+        {"MINIO_SPARK_HISTORY_RETENTION_DAYS": "0", "MINIO_LANGFUSE_EVENTS_RETENTION_DAYS": "0",
+         "MINIO_ICEBERG_SMOKE_RETENTION_DAYS": "0"},
     )
 
     assert result.returncode == 0, result.stderr + result.stdout
@@ -525,3 +526,34 @@ def test_manifest_and_compose_carry_the_retention_variables() -> None:
     env = compose["services"]["minio-init"]["environment"]
     assert env["MINIO_SPARK_HISTORY_RETENTION_DAYS"] == "${MINIO_SPARK_HISTORY_RETENTION_DAYS}"
     assert env["MINIO_LANGFUSE_EVENTS_RETENTION_DAYS"] == "${MINIO_LANGFUSE_EVENTS_RETENTION_DAYS}"
+
+
+def test_iceberg_smoke_expiry_rules_default_to_one_day(tmp_path: Path) -> None:
+    result, _log = _run_minio_init(tmp_path, {})
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    for bucket in ("landing", "checkpoints"):
+        rules = _expiry_rule(tmp_path, bucket)["Rules"]
+        assert rules == [{
+            "ID": f"atlas-iceberg-smoke-{bucket}-expire", "Status": "Enabled",
+            "Filter": {"Prefix": "atlas-smoke-advanced-json/"}, "Expiration": {"Days": 1},
+        }]
+
+
+def test_iceberg_smoke_retention_of_zero_creates_no_rule(tmp_path: Path) -> None:
+    result, log = _run_minio_init(tmp_path, {"MINIO_ICEBERG_SMOKE_RETENTION_DAYS": "0"})
+
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "ilm import local/landing" not in log
+    assert "ilm import local/checkpoints" not in log
+    assert not (tmp_path / "capture" / "ilm-landing.json").exists()
+    assert not (tmp_path / "capture" / "ilm-checkpoints.json").exists()
+
+
+def test_iceberg_smoke_retention_fails_closed_when_not_a_whole_number(tmp_path: Path) -> None:
+    result, log = _run_minio_init(tmp_path, {"MINIO_ICEBERG_SMOKE_RETENTION_DAYS": "abc"})
+
+    assert result.returncode != 0
+    assert "must be a whole number of days" in result.stderr
+    assert "ilm import local/landing" not in log
+
