@@ -204,6 +204,8 @@ def create_app(*, api_token: str | None = None) -> FastAPI:
         meshopt: bool = Form(default=True),
         ktx2: bool = Form(default=False),
         collider_decimation: float | None = Form(default=None),
+        join: bool = Form(default=False),
+        required_nodes: list[str] = Form(default=[]),
     ) -> PostprocessResponse:
         _validate_glb_name(file.filename or "")
         # Built inside the handler, so FastAPI doesn't validate these Form fields
@@ -220,6 +222,8 @@ def create_app(*, api_token: str | None = None) -> FastAPI:
                 meshopt=meshopt,
                 ktx2=ktx2,
                 collider_decimation=collider_decimation,
+                join=join,
+                required_nodes=required_nodes,
             )
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=_validation_detail(exc)) from exc

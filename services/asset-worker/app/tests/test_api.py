@@ -704,3 +704,30 @@ def test_minio_reference_closes_acquired_stream_on_invalid_limit(monkeypatch, ba
         assert raw.closed
     finally:
         body.close()
+
+
+def test_postprocess_required_node_missing_returns_422(monkeypatch, tmp_path) -> None:
+    from asset_worker import api
+    from asset_worker.models import PostprocessParams
+    from asset_worker.runner import GltfTransformError
+
+    calls = []
+
+    def fake_run(input_path, output_path, params: PostprocessParams) -> None:
+        calls.append(params)
+        raise GltfTransformError("required nodes missing from the output: c")
+
+    monkeypatch.setattr(api, "run_gltf_transform", fake_run)
+    monkeypatch.setenv("ASSET_WORKER_ARTIFACT_DIR", str(tmp_path))
+    monkeypatch.setenv("ASSET_WORKER_MINIO_ENABLED", "false")
+
+    client = _client(api)
+    response = client.post(
+        "/gltf/postprocess",
+        files={"file": ("scene.glb", RAW_GLB, "model/gltf-binary")},
+        data={"required_nodes": ["a", "c"]},
+    )
+
+    assert response.status_code == 422
+    assert "c" in response.json()["detail"]
+    assert calls[0].required_nodes == ["a", "c"]
