@@ -2988,3 +2988,73 @@ def test_legacy_ledger_only_cleanup_requires_explicit_operator_release(monkeypat
     clock[0] += timedelta(days=31)
     assert asyncio.run(main.MEDIA_BUDGET_ENGINE.prune_expired()) == 1
     assert asyncio.run(main.MEDIA_BUDGET_ENGINE.store.get("legacy-owner-reviewed")) is None
+
+
+class _UniqueFalClient(_CapturingFalClient):
+    """A fresh provider id per submit, so the ledger never sees a collision."""
+
+    counter = 0
+
+    async def submit_media_operation(self, **kwargs):
+        _UniqueFalClient.counter += 1
+        result = await super().submit_media_operation(**kwargs)
+        result["operation_id"] = f"fal-3d-p{_UniqueFalClient.counter}"
+        result["provenance"] = {"provider_request_id": result["operation_id"]}
+        return result
+
+
+def _paging_client(monkeypatch, cap=1000.0):
+    main = _fresh_main(monkeypatch, budget_enabled=True, default_cap=cap)
+    _UniqueFalClient.counter = 0
+    monkeypatch.setattr(main, "FalClient", _UniqueFalClient, raising=False)
+    from fastapi.testclient import TestClient
+
+    return TestClient(main.app)
+
+
+def test_spend_pages_records_with_full_totals(monkeypatch):
+    client = _paging_client(monkeypatch)
+    for _ in range(3):
+        assert _submit(client, consumer="acme").status_code == 202
+
+    first = client.get("/media/spend", params={"consumer": "acme", "limit": 2})
+    assert first.status_code == 200
+    assert len(first.json()["records"]) == 2
+    cursor = first.headers["X-Atlas-Next-Cursor"]
+    assert cursor != ""
+
+    second = client.get("/media/spend", params={"consumer": "acme", "limit": 2, "cursor": cursor})
+    assert len(second.json()["records"]) == 1
+    assert second.headers["X-Atlas-Next-Cursor"] == ""
+
+    # Totals cover every record, on every page.
+    assert first.json()["reserved_usd"] == second.json()["reserved_usd"] == 0.15
+
+    # The pages visit every record once, in the ledger's (created_at, operation_id) order.
+    full = client.get("/media/spend", params={"consumer": "acme", "limit": 200}).json()["records"]
+    paged = [r["operation_id"] for r in first.json()["records"] + second.json()["records"]]
+    assert paged == [r["operation_id"] for r in full]
+    assert len(set(paged)) == 3
+
+
+def test_spend_rejects_bad_cursor_and_limit(monkeypatch):
+    client = _paging_client(monkeypatch)
+    assert _submit(client, consumer="acme").status_code == 202
+    for params in (
+        {"consumer": "acme", "cursor": "abc"},
+        {"consumer": "acme", "cursor": "-1"},
+        {"consumer": "acme", "limit": 0},
+        {"consumer": "acme", "limit": 201},
+    ):
+        assert client.get("/media/spend", params=params).status_code == 422, params
+
+
+def test_spend_default_limit_is_100(monkeypatch):
+    client = _paging_client(monkeypatch)
+    for _ in range(101):
+        assert _submit(client, consumer="acme").status_code == 202
+
+    page = client.get("/media/spend", params={"consumer": "acme"})
+    assert len(page.json()["records"]) == 100
+    assert page.headers["X-Atlas-Page-Limit"] == "100"
+    assert page.headers["X-Atlas-Next-Cursor"] != ""
