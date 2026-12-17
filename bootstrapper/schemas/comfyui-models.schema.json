@@ -151,6 +151,12 @@
           "items": {"type": "string"},
           "description": "Optional host constraints for the logical model, such as mps or cuda."
         },
+        "supported_sources": {
+          "type": "array",
+          "items": {"enum": ["container-cpu", "container-gpu", "localhost", "managed-localhost-mps"]},
+          "uniqueItems": true,
+          "description": "Optional COMFYUI_SOURCE values that can run the model. Empty or absent means every source."
+        },
         "license_name": {
           "type": ["string", "null"],
           "description": "Human-readable model-weight license name shown during selection."

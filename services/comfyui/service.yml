@@ -107,7 +107,7 @@ env:
     default: "--listen"
   - name: COMFYUI_AUTO_UPDATE
     default: true
-    description: "AI-Dock startup update flag. Atlas keeps this true so COMFYUI_REF pins the upstream ComfyUI core even when the base image tag lags."
+    description: "AI-Dock startup update flag. Atlas keeps this true. With the default COMFYUI_REF, the image's own commit, the update is a no-op. A different COMFYUI_REF moves the core at container start."
   - name: COMFYUI_REF
     default: "696672905fd17af2654ced11e3ab590d6a555996"
     description: "Pinned upstream ComfyUI git ref passed to AI-Dock. Use a release tag or full commit SHA when deliberately changing the ComfyUI core."

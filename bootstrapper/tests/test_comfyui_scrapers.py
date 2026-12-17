@@ -14,6 +14,7 @@ from utils.comfyui_library import (
     ComfyUILibraryEntry,
     _parse_hf_response,
     _parse_civitai_response,
+    supports_source,
 )
 
 
@@ -354,7 +355,10 @@ def test_optional_size_failure_keeps_real_picker_choices_and_saved_selection(
     from wizard import comfyui_steps
 
     library, _ = size_metadata_http([])
-    curated = {entry.name for entry in library.list_curated()}
+    curated = {
+        entry.name for entry in library.list_curated()
+        if supports_source(entry, "container-cpu")
+    }
     monkeypatch.setattr(comfyui_steps, "_detect_gpu_memory_gb", lambda: None)
     monkeypatch.setattr(comfyui_steps, "_remembered_selected", lambda *_args, **_kwargs: [])
     step = comfyui_steps.build_comfyui_steps({
