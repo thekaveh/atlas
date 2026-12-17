@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from storage3 import SyncStorageClient as StorageClient
-from typing import Optional, cast, Dict, Any, List, Union, Literal
+from typing import NamedTuple, Optional, cast, Dict, Any, List, Union, Literal
 from contextlib import asynccontextmanager
 import os
 import asyncio
@@ -4167,10 +4167,26 @@ async def reconcile_unknown_media_submission(
     return _media_response(dict((refreshed or persisted)["last_payload"]))
 
 
-@app.get("/media/spend", response_model=MediaSpendResponse)
-async def get_media_spend(
+class _MediaSpendQuery(NamedTuple):
+    consumer: Optional[str]
+    project: Optional[str]
+    cursor: Optional[str]
+    limit: int
+
+
+def _media_spend_query(
     consumer: Optional[str] = Query(default=None, min_length=1, max_length=255),
     project: Optional[str] = Query(default=None, max_length=255),
+    cursor: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> _MediaSpendQuery:
+    return _MediaSpendQuery(consumer, project, cursor, limit)
+
+
+@app.get("/media/spend", response_model=MediaSpendResponse)
+async def get_media_spend(
+    response: Response,
+    query: _MediaSpendQuery = Depends(_media_spend_query),
     principal: BackendPrincipal = Depends(require_backend_principal),
 ):
     """Scoped spend read for a single consumer (optionally one project).
@@ -4178,9 +4194,20 @@ async def get_media_spend(
     Returns that consumer's ledger rows + committed/reserved totals only — never
     provider keys or another consumer's records. Without `consumer`, a service
     caller reads the `default` consumer and a user reads their own spend.
+
+    `records` is one page of at most `limit` rows (default 100, maximum 200).
+    Follow the `X-Atlas-Next-Cursor` response header with `cursor` until it is
+    empty. The totals always cover every record in scope.
     """
+    consumer, project, cursor, limit = query
     _check_attribution_labels(consumer=consumer, project=project)
     consumer, resolved_project = authorize_media_scope(principal, consumer, project)
+    try:
+        cursor_value = validate_page_cursor(cursor)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    response.headers["X-Atlas-Page-Limit"] = str(limit)
+    response.headers["X-Atlas-Next-Cursor"] = ""
     if not MEDIA_BUDGET_ENGINE.enabled:
         return MediaSpendResponse(
             enabled=False,
@@ -4191,12 +4218,16 @@ async def get_media_spend(
         summary = await MEDIA_BUDGET_ENGINE.spend(
             consumer=consumer,
             project=resolved_project if project is not None else None,
+            offset=cursor_value,
+            limit=limit,
         )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Media spend ledger is unavailable; retry",
         ) from exc
+    next_offset = summary.pop("next_offset", None)
+    response.headers["X-Atlas-Next-Cursor"] = "" if next_offset is None else str(next_offset)
     return MediaSpendResponse(enabled=True, **summary)
 
 
