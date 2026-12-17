@@ -258,7 +258,7 @@ def _metric_objects(metric_names: list[str], *, llm, embeddings):
     except ImportError as exc:
         raise RagEvaluationDependencyError(
             f"Ragas metric dependencies are missing or incompatible ({_import_failure_name(exc)}); "
-            "install ragas==0.4.4 and langchain-community>=0.3.0,<0.4"
+            "install ragas==0.4.4 and langchain-community>=0.3.0"
         ) from exc
 
     if "answer_relevancy" in metric_names and embeddings is None:
