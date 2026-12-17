@@ -314,7 +314,7 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 - Use the operator `/reconcile` route above with `outcome=commit|release`, including for ledger-only legacy rows. Release only when no provider obligation remains.
 - An explicit disposition persists `committed` or `released`; retention can remove it after the window. Pruned history no longer contributes to spend totals.
 - A missing ledger row for a surviving budget-tracked operation returns `503` and leaves reconciliation pending. Retrying alone cannot recreate deleted financial history.
-- `GET /media/spend` returns a consumer's committed and reserved totals. With `project`, it also reports the binding cap (`cap_usd`, with `cap_scope` of `consumer` or `project`) and `remaining_usd`, using the same totals admission checks. Without `project`, cap and remaining are null.
+- `GET /media/spend` returns a consumer's committed and reserved totals. With `project`, it also reports the binding cap (`cap_usd`, with `cap_scope` of `consumer` or `project`) and `remaining_usd`, using the same totals admission checks. Without `project`, cap and remaining are null. It returns at most `limit` records per call (default 100, maximum 200). Follow the `X-Atlas-Next-Cursor` response header with `cursor` until it is empty. The totals always cover every record in scope.
 - A provider in `MEDIA_DISABLED_PROVIDERS` gets `403` on `/media/generate`, `/comfyui/generate` and `/comfyui/workflow`, with or without budgets. The read-only `/comfyui/*` routes are not refused.
 - With or without enforcement, an ambiguous FAL submission creates a recovery row in `MEDIA_BUDGET_STORE`. Keep the default `postgres` store so recovery survives restarts; `memory` is ephemeral.
 
