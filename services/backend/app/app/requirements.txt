@@ -62,13 +62,13 @@ numpy>=1.26.0
 pytz>=2024.1
 apscheduler>=3.10.4
 scikit-learn>=1.9.0
-langchain>=0.1.14
-langchain-core>=0.1.22
-# Ragas 0.4.4 guards its langchain_community vertexai import, so this cap is no
-# longer needed for import. It stays until the LangChain 1.x pass decides the
-# langchain-community line (docs/strategy/langchain-stack-evaluation.md).
-langchain-community>=0.3.0,<0.4
-langchain-openai>=0.0.8
+# No Backend module imports langchain*. The declarations stay until #1041 decides the
+# optional dependencies. langchain-openai supplies openai.
+langchain>=1.0
+langchain-core>=1.0
+# Cap lifted: LangChain 1.x resolves with langchain-community 0.4 and Ragas 0.4.4 (#2268).
+langchain-community>=0.3.0
+langchain-openai>=1.0
 # Direct import: rag_eval_service builds the OpenAI-compatible client passed to
 # ragas' llm_factory (the InstructorLLM abstraction ragas 0.4.4 metrics require).
 # Always present transitively via langchain-openai; declared explicitly here.
