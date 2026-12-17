@@ -1235,7 +1235,7 @@ CREATE POLICY "Service role can access all research sources" ON public.research_
 
 CREATE POLICY "Service role can access all user profiles" ON public.users USING ((auth.role() = 'service_role'::text)) WITH CHECK ((auth.role() = 'service_role'::text));
 
-CREATE POLICY "Service role can access the gotrue migration tracker" ON public.schema_migrations USING ((auth.role() = 'service_role'::text));
+CREATE POLICY "Service role can access the realtime migration tracker" ON public.schema_migrations USING ((auth.role() = 'service_role'::text));
 
 CREATE POLICY "Users can read own profile" ON public.users FOR SELECT USING ((auth.uid() = id));
 
