@@ -899,15 +899,22 @@ class BudgetEngine:
         project: Optional[str] = None,
         since: Optional[datetime] = None,
         until: Optional[datetime] = None,
+        offset: int = 0,
+        limit: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Scoped spend read for a single consumer (optionally one project).
 
         Returns aggregate committed / reserved totals plus itemized records —
-        carries no provider keys and no other consumer's rows.
+        carries no provider keys and no other consumer's rows. Totals cover every
+        record in scope. ``records`` is one page of at most ``limit`` rows in
+        ascending ``(created_at, operation_id)`` order, starting at ``offset``;
+        ``limit=None`` returns every row. ``next_offset`` is the start of the
+        following page, or None when no rows remain.
         """
         records = await self.store.list(
             consumer=consumer, project=project, since=since, until=until
         )
+        records = sorted(records, key=lambda r: (r.created_at, r.operation_id))
         committed = sum(
             r.effective_cost() for r in records if r.status == STATUS_COMMITTED
         )
@@ -921,6 +928,9 @@ class BudgetEngine:
             cap, scope, remaining = await self._binding_cap(
                 consumer, project, (since, until)
             )
+        end = len(records) if limit is None else offset + limit
+        page = records[offset:end]
+        next_offset = end if end < len(records) else None
         return {
             "consumer": consumer,
             "project": project,
@@ -930,7 +940,8 @@ class BudgetEngine:
             "committed_usd": round(committed, 6),
             "reserved_usd": round(reserved, 6),
             "remaining_usd": round(remaining, 6) if remaining is not None else None,
-            "records": [r.to_public_dict() for r in records],
+            "records": [r.to_public_dict() for r in page],
+            "next_offset": next_offset,
         }
 
     async def prune_expired(self) -> int:

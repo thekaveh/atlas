@@ -403,6 +403,16 @@ jobs:
             "$ASSET_TEST_VENV/bin/python" -m pytest tests/ -q
           )
 
+      - name: JupyterHub OpenCV notebook test
+        run: |
+          OPENCV_TEST_VENV="${RUNNER_TEMP:-$PWD}/opencv-ci-venv"
+          uv venv --python 3.12 "$OPENCV_TEST_VENV"
+          VIRTUAL_ENV="$OPENCV_TEST_VENV" uv pip install \
+            opencv-contrib-python-headless==5.0.0.93 matplotlib==3.11.1 numpy pyyaml pytest \
+            -c services/jupyterhub/build/requirements-locked.txt
+          ATLAS_REQUIRE_OPENCV_NOTEBOOK=1 MPLBACKEND=Agg "$OPENCV_TEST_VENV/bin/python" -m pytest \
+            --noconftest bootstrapper/tests/test_jupyterhub_opencv_notebook.py -q -W error -rs
+
   required-lint:
     # Carries the ruleset-required "Manifest lint + unit tests" check. It
     # waits for every suite split out of the former single job and fails

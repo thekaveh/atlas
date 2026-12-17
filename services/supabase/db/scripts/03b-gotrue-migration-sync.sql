@@ -1,28 +1,17 @@
 -- 03b-gotrue-migration-sync.sql
--- Sync GoTrue (pop) migration tracker with migrations already applied by
--- the Supabase postgres image.
+-- Creates public.schema_migrations, which Realtime writes. This file inserts no rows.
 --
 -- Measured against supabase/gotrue:v2.191.0 (#1825). GoTrue's tracker is an
 -- unqualified schema_migrations, resolved through the connecting role's
 -- search_path. As supabase_auth_admin (search_path auth), GoTrue reads and writes
--- auth.schema_migrations, not this table. As supabase_admin (search_path
--- "$user", public, ...), it wrote this table, and the four rows below made it
--- skip those migrations. With the current role they are inert: on a fresh volume
--- GoTrue applies them, and skipping them changes the auth schema. Volumes from
--- before #991 are handled by 03c-gotrue-legacy-tracker.sql.
+-- auth.schema_migrations, not this table. Volumes from before #991 are handled by
+-- 03c-gotrue-legacy-tracker.sql.
 
 CREATE TABLE IF NOT EXISTS public.schema_migrations (
     version bigint NOT NULL,
     inserted_at timestamp(0) without time zone,
     CONSTRAINT schema_migrations_pkey PRIMARY KEY (version)
 );
-
-INSERT INTO public.schema_migrations (version, inserted_at) VALUES
-    (20221208132122, NOW()),
-    (20221215195500, NOW()),
-    (20221215195800, NOW()),
-    (20221215195900, NOW())
-ON CONFLICT DO NOTHING;
 
 -- Row Level Security. Without it, PostgREST exposes this table to `anon`
 -- (see the note in 12-comfyui.sql for the full grant chain), and a single
@@ -44,5 +33,6 @@ ON CONFLICT DO NOTHING;
 ALTER TABLE public.schema_migrations ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Service role can access the gotrue migration tracker" ON public.schema_migrations;
-CREATE POLICY "Service role can access the gotrue migration tracker" ON public.schema_migrations
+DROP POLICY IF EXISTS "Service role can access the realtime migration tracker" ON public.schema_migrations;
+CREATE POLICY "Service role can access the realtime migration tracker" ON public.schema_migrations
     FOR ALL USING (auth.role() = 'service_role');
