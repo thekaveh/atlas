@@ -490,6 +490,7 @@ def active_comfyui_models(
 
     # ── 6. Deduplicate + assemble final list (catalog order, sidecar last) ──
     # Preserve the relative order of active_catalog, then append sidecar.
+    source = (env.get("COMFYUI_SOURCE") or "").strip()
     result: list[ComfyUILibraryEntry] = []
     seen_names: set[str] = set()
     claimed: dict[tuple, tuple] = {}
@@ -498,6 +499,15 @@ def active_comfyui_models(
     # start; only sidecar entries were checked (2026-10-08 run, cycle 55).
     for entry in [*active_catalog, *sidecar_entries]:
         if entry.name in seen_names:
+            continue
+        if not comfyui_library.supports_source(entry, source):
+            # A model the running core cannot load is not downloaded (#2273).
+            print(
+                f"⚠️  ComfyUI model '{entry.name}' needs one of {', '.join(entry.supported_sources)}, "
+                f"not COMFYUI_SOURCE={source} — skipping it.",
+                file=sys.stderr,
+                flush=True,
+            )
             continue
         clash = _conflicting_target(_download_targets(entry), claimed)
         if clash:

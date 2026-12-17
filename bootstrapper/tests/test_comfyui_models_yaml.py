@@ -534,3 +534,15 @@ def test_list_curated_returns_snapshot_count_happy_path():
         f"list_curated() returned {len(entries)}; "
         f"snapshot expects {snapshot['curated_count']}"
     )
+
+
+@pytest.mark.parametrize("sources,valid", [(["bogus"], False), (["localhost"], True)])
+def test_schema_checks_supported_sources(sources, valid):
+    schema = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    model = _minimal_direct_model()
+    model["models"][0]["supported_sources"] = sources
+    if valid:
+        jsonschema.validate(instance=model, schema=schema)
+    else:
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(instance=model, schema=schema)
