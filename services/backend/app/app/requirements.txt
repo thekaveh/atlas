@@ -106,4 +106,4 @@ pyyaml>=6.0
 
 # Ray (distributed compute) — exact pin keeps client/server in lockstep
 # with the rayproject/ray:2.56.0 image; bump together when the image bumps.
-ray[client]==2.56.0
+ray[client]==2.57.0
