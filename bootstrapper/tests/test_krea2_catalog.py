@@ -80,7 +80,7 @@ def _krea_entries():
     return [by_name[name] for name in EXPECTED_FILES]
 
 
-def test_comfyui_core_pin_supports_krea2() -> None:
+def test_container_core_pin_lacks_krea2_and_the_gate_covers_it() -> None:
     """Krea 2 runs on the managed MPS path, which pins v0.27.0. The container core is the image commit (#2106)."""
     service = yaml.safe_load((ROOT / "services/comfyui/service.yml").read_text())
     env = {item["name"]: item for item in service["env"]}
@@ -90,6 +90,11 @@ def test_comfyui_core_pin_supports_krea2() -> None:
 
     compose = (ROOT / "services/comfyui/compose.yml").read_text(encoding="utf-8")
     assert "memory: ${COMFYUI_MEMORY_LIMIT:-40g}" in compose
+
+    from utils.comfyui_library import list_curated
+
+    gated = {entry.name for entry in list_curated() if entry.supported_sources}
+    assert gated == {"krea2-turbo-bf16", "krea2-raw-bf16", "krea2-identity-edit-v1-2", "hunyuan3d-2"}
 
 
 @pytest.mark.parametrize("entry_name", EXPECTED_FILES)

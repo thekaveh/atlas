@@ -232,7 +232,7 @@ curl -X POST http://localhost:${COMFYUI_PORT}/prompt \
   --data-binary @services/comfyui/workflows/krea2-turbo-api.json
 ```
 
-`COMFYUI_PORT` is the published port of the container sources. Under `localhost`, use `COMFYUI_LOCALHOST_PORT` (default `8000`). Under `managed-localhost-mps`, use `COMFYUI_MPS_LOCALHOST_PORT` (default `8188`). Set the variable in your shell to its value in the active env file.
+`COMFYUI_PORT` is the published port of the container sources. Under `localhost`, use `COMFYUI_LOCALHOST_PORT` (default `8000`). Under `managed-localhost-mps`, use `COMFYUI_MPS_LOCALHOST_PORT` (default `8188`). Set the variable in your shell to its value in the active env file. Atlas hides Krea 2 models and skips their downloads on `container-cpu` and `container-gpu` (catalog field `supported_sources`).
 
 ### 8.4. License and deployment obligations
 
@@ -369,7 +369,7 @@ Single catalog entry `hunyuan3d-2` (`mesh_model`, fp16), roughly 4.9 GB on disk,
 
 ### 10.2. Pinned artifact
 
-The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 nodes (`comfy_extras/nodes_hunyuan3d.py`) exist in `v0.27.0` (managed MPS path, `COMFYUI_MPS_REF`) and not in `v0.2.7` (container core, `COMFYUI_REF`).
+The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 nodes (`comfy_extras/nodes_hunyuan3d.py`) exist in `v0.27.0` (managed MPS path, `COMFYUI_MPS_REF`) and not in `v0.2.7` (container core, `COMFYUI_REF`). Atlas hides `hunyuan3d-2` on `container-cpu` and `container-gpu`.
 
 ### 10.3. Core-node workflow
 

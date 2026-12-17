@@ -173,6 +173,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Docs — Unsloth desk evaluation (#937).** `docs/research/evaluations/unsloth-fine-tuning.md` answers the five open decisions from the archived feasibility study and ends with DEFER. Upstream release tags and dates were not confirmed, and every hardware and #1058 check is marked "Not run". No service, manifest or endpoint was added.
 - **CI — reviewed `nginx:alpine` index re-attested (§7.2.16).** Docker Hub moved the index to `sha256:25a0ee12…` with the same amd64 and arm64 manifests as §7.2.15. Build-validation failed on the digest drift, so the reviewed pin advances at the three review sites. Pinned Trivy 0.74.0 finds the same 3 fixable HIGH findings (CVE-2026-140044, busybox 1.37.0-r32) on both platforms, before and after. No exception is added.
 - **Images — the reviewed `nginx:alpine` index advances after the 2026-12-09 rebuild.** nginx 1.31.10 moves to 1.31.11 on Alpine 3.24.4. Trivy finds 3 HIGH findings in the new images, all busybox CVE-2026-140044, against 13 in the outgoing amd64 image. Ledger §7.2.15 records the review.
+- **ComfyUI — models the container core cannot load are hidden and not downloaded (#2273).** A catalog field `supported_sources` limits a model to the sources that can run it. Krea 2 and Hunyuan3D-2 are limited to `localhost` and `managed-localhost-mps`. The resolver drops them with a warning, and the wizard hides them on `container-cpu` and `container-gpu`.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

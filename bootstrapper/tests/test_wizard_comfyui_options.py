@@ -414,3 +414,21 @@ def test_a_saved_family_variant_gets_no_duplicate_saved_row():
         catalog=catalog, sidecar=[], pulled_names=set(), default_selected=saved)]
     assert any(r.value.startswith("family:") for r in rows)
     assert [r.value for r in _with_saved_comfyui_rows(rows, saved)] == [r.value for r in rows]
+
+
+def test_wizard_hides_a_gated_model_on_container_sources(tmp_path, monkeypatch):
+    import dataclasses
+
+    from utils import comfyui_library, comfyui_resolver
+
+    gated = dataclasses.replace(_entry("krea2-x", source="curated"), supported_sources=("localhost", "managed-localhost-mps"))
+    monkeypatch.setattr(comfyui_resolver, "_default_remembered_path", lambda: tmp_path / "missing.json")
+    monkeypatch.setattr(comfyui_library, "assemble_wizard_catalog", lambda: [_entry("plain-x"), gated])
+    step = build_comfyui_steps(
+        env_vars={"COMFYUI_SOURCE": "container-cpu", "COMFYUI_CUSTOM_MODELS_FILE": str(tmp_path / "none.yaml")},
+        warn=lambda _msg: None,
+    )[0]
+    cpu = [o.value for o in step.options_provider({"ComfyUI  ·  source": "container-cpu"})]
+    mps = [o.value for o in step.options_provider({"ComfyUI  ·  source": "managed-localhost-mps"})]
+    assert "plain-x" in cpu and "krea2-x" not in cpu
+    assert "krea2-x" in mps
