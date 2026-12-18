@@ -353,8 +353,38 @@ def check_requirements_file(path: Path) -> tuple[int, list[str]]:
     return len(rows) - len(problems), problems
 
 
-def validate_plugin_env(manifest: PluginManifest, env: dict[str, str]) -> list[str]:
-    """Warnings for the manifest's declared env contract (never returns secrets)."""
+def backend_compose_env_names(compose_path: Path | None = None) -> frozenset[str]:
+    """Names the backend service's compose `environment:` block sets (#2329).
+
+    Only the names are read. The values can be interpolations, and the doctor
+    never echoes them. A missing or unreadable file yields an empty set.
+    """
+    if compose_path is None:
+        compose_path = Path(__file__).resolve().parents[2] / "services" / "backend" / "compose.yml"
+    try:
+        doc = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return frozenset()
+    service = ((doc or {}).get("services") or {}).get("backend") or {}
+    env = service.get("environment")
+    if isinstance(env, dict):
+        return frozenset(str(key) for key in env)
+    if isinstance(env, list):
+        return frozenset(str(item).split("=", 1)[0] for item in env)
+    return frozenset()
+
+
+def validate_plugin_env(
+    manifest: PluginManifest,
+    env: dict[str, str],
+    *,
+    provided_by_compose: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Warnings for the manifest's declared env contract (never returns secrets).
+
+    A name in `provided_by_compose` is set by the backend container at runtime,
+    so a missing `.env` line is not a warning (#2329).
+    """
     warnings: list[str] = []
     for spec in manifest.env:
         name = spec.get("name")
@@ -362,6 +392,8 @@ def validate_plugin_env(manifest: PluginManifest, env: dict[str, str]) -> list[s
             continue
         raw = env.get(name)
         present = raw is not None and raw != ""
+        if not present and name in provided_by_compose:
+            continue
         secret = bool(spec.get("secret", False))
         if not present:
             if spec.get("required", False):

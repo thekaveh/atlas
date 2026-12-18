@@ -574,3 +574,84 @@ def test_host_plugin_diagnostic_valid_secret_and_discovery_policy_controls(tmp_p
     assert warnings and "***" in warnings[0] and _HOST_PLUGIN_DIAGNOSTIC_CANARY not in warnings[0]
     assert derive_route_auth(result.manifests) == [("/synthetic-ok", "key-auth")]
     assert derive_route_timeouts(result.manifests) == [("healthy", "/synthetic-ok", {"read_timeout": 60000})]
+
+
+def test_backend_compose_env_names_reads_the_real_backend_service():
+    from core.plugin_manifest import backend_compose_env_names
+
+    compose = Path(__file__).resolve().parents[2] / "services" / "backend" / "compose.yml"
+    names = backend_compose_env_names(compose)
+    assert "DATABASE_URL" in names
+
+
+def test_compose_provided_required_var_is_not_reported(tmp_path):
+    m = load_plugin_manifest(_pkg(tmp_path, "tableau", TABLEAU_YML))
+    warnings = validate_plugin_env(
+        m, {"TABLEAU_EXECUTION": "comfyui"}, provided_by_compose=frozenset({"LITELLM_MASTER_KEY"})
+    )
+    assert not any("LITELLM_MASTER_KEY" in w for w in warnings)
+
+
+def test_required_var_neither_in_env_nor_compose_still_warns(tmp_path):
+    m = load_plugin_manifest(_pkg(tmp_path, "tableau", TABLEAU_YML))
+    warnings = validate_plugin_env(
+        m, {"TABLEAU_EXECUTION": "comfyui"}, provided_by_compose=frozenset({"DATABASE_URL"})
+    )
+    assert any("LITELLM_MASTER_KEY" in w and "required" in w for w in warnings)
+
+
+def test_doctor_plugin_check_does_not_warn_for_a_var_the_backend_compose_sets(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import start as start_module
+
+    database_url_yml = textwrap.dedent(
+        """
+        plugin_manifest_version: 1
+        name: tableau
+        route_prefix: /tableau
+        auth: key-auth
+        env:
+          - name: DATABASE_URL
+            required: true
+            secret: true
+        """
+    )
+    _pkg(tmp_path, "tableau", database_url_yml)
+    monkeypatch.setattr(start_module, "_resolve_plugin_dirs", lambda _starter, _env=None: [tmp_path])
+    starter = SimpleNamespace(config_parser=SimpleNamespace(parse_env_file=lambda *_a, **_k: {}))
+
+    result = start_module._doctor_check_plugin_manifests(starter)
+
+    assert result["status"] == "pass", result
+
+
+def test_doctor_plugin_check_never_prints_a_secret_value(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import start as start_module
+
+    token_yml = textwrap.dedent(
+        """
+        plugin_manifest_version: 1
+        name: tableau
+        route_prefix: /tableau
+        auth: key-auth
+        env:
+          - name: TABLEAU_TOKEN
+            type: int
+            required: true
+            secret: true
+        """
+    )
+    _pkg(tmp_path, "tableau", token_yml)
+    monkeypatch.setattr(start_module, "_resolve_plugin_dirs", lambda _starter, _env=None: [tmp_path])
+    secret_env = {"TABLEAU_TOKEN": "s3cr3t-not-an-int"}
+    starter = SimpleNamespace(config_parser=SimpleNamespace(parse_env_file=lambda *_a, **_k: secret_env))
+
+    result = start_module._doctor_check_plugin_manifests(starter)
+
+    assert result["status"] == "warn", result
+    assert "TABLEAU_TOKEN" in str(result)
+    assert "s3cr3t-not-an-int" not in str(result)
+
