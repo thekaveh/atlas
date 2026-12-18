@@ -228,7 +228,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 - Build stops with `asset-worker glTF version mismatch`: `ASSET_WORKER_GLTF_TRANSFORM_VERSION` in `.env` differs from the lock files. The message names `package.json`, but the stale value is usually in `.env`. Blank it (startup refills it from `.env.example`) or copy the `.env.example` value, then rerun `./start.sh`.
 - `401 Invalid Asset Worker bearer token`: pass `Authorization: Bearer ${ASSET_WORKER_API_TOKEN}`.
 - `403 Input bucket is not allowed`: add the intended bucket to `ASSET_WORKER_ALLOWED_INPUT_BUCKETS`; do not broaden the list to unrelated or private buckets.
-- Dependency check fails with "Asset Worker requires MinIO": the container waits on `minio` and `minio-init`, and the `gen-ai-creative` track leaves MinIO off. Add `--minio-source container` (for example `./start.sh --track gen-ai-creative --asset-worker-source container --minio-source container`), declare `MINIO_SOURCE: container` in a consumer manifest, or disable Asset Worker.
+- Dependency check fails with "Asset Worker requires MinIO": the container waits on `minio` and `minio-init`. Add `--minio-source container` (for example `./start.sh --track gen-ai-creative --asset-worker-source container --minio-source container`), declare `MINIO_SOURCE: container` in a consumer manifest, or disable Asset Worker.
 - MinIO upload failure: confirm `MINIO_SOURCE=container`, `ASSET_WORKER_MINIO_BUCKET`, and the generated `MINIO_ASSET_WORKER_*` credentials.
 - Kong alias missing: confirm `ASSET_WORKER_SOURCE=container`, run `./start.sh --setup-hosts`, and regenerate routes through the normal startup flow.
 
