@@ -729,5 +729,5 @@ def test_postprocess_required_node_missing_returns_422(monkeypatch, tmp_path) ->
     )
 
     assert response.status_code == 422
-    assert "c" in response.json()["detail"]
+    assert response.json()["detail"].endswith("required nodes missing from the output: c")
     assert calls[0].required_nodes == ["a", "c"]

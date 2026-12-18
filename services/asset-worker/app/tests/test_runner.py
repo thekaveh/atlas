@@ -197,5 +197,5 @@ def test_required_nodes_present_in_output_succeed(monkeypatch, tmp_path) -> None
 def test_required_node_missing_from_output_fails(monkeypatch, tmp_path) -> None:
     from asset_worker.runner import GltfTransformError
 
-    with pytest.raises(GltfTransformError, match="c"):
+    with pytest.raises(GltfTransformError, match=r"required nodes missing from the output: c$"):
         _run_with_output_nodes(monkeypatch, tmp_path, ["a", "b"], ["a", "c"])
