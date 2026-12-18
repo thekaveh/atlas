@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import ctypes
+import signal
 import subprocess
 from urllib.parse import quote
 
@@ -388,14 +389,47 @@ def resolved_minio_environment(compose_cmd: list, cwd: str | Path, timeout_secon
     return environment
 
 
+# An interrupted `docker compose up --build` is stopped with this signal sent
+# to its process group, then SIGKILL after the grace. Measured on Docker 29.9.3
+# and Compose v5.7.0 (#2258): SIGINT stopped the BuildKit build (no callback
+# from the build step, no image, no container) and compose exited within 0.1 s,
+# so the grace is the 2 s minimum.
+COMPOSE_INTERRUPT_GRACE_SECONDS = 2
+COMPOSE_INTERRUPT_SIGNAL = signal.SIGINT
+
+
+def _stop_compose_group(proc) -> None:
+    if os.name != "posix":
+        proc.kill()
+        proc.wait()
+        return
+    try:
+        os.killpg(proc.pid, COMPOSE_INTERRUPT_SIGNAL)
+        proc.wait(timeout=COMPOSE_INTERRUPT_GRACE_SECONDS)
+    except ProcessLookupError:
+        return
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+
+
 def run_compose_child(full_cmd: list, cwd: str, sink=None) -> int:
     """Run compose on the terminal, or into ``sink`` when given: a Textual
     screen owns the terminal, and inherited fds wrote compose's progress
     straight across it (2026-10-08 run, cycle 48)."""
     if not sink:
-        return subprocess.run(
-            full_cmd, cwd=cwd, stdin=subprocess.DEVNULL, check=False, env=compose_env(full_cmd),
-        ).returncode
+        proc = subprocess.Popen(
+            full_cmd, cwd=cwd, stdin=subprocess.DEVNULL, env=compose_env(full_cmd),
+            start_new_session=True,
+        )
+        try:
+            return proc.wait()
+        except BaseException:
+            _stop_compose_group(proc)
+            raise
     return _stream_compose_child(full_cmd, cwd, sink)
 
 

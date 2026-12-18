@@ -61,6 +61,8 @@ def _manager(monkeypatch, config_payload, config_rc=0):
 
     monkeypatch.setattr(dm_module.subprocess, "run", fake_run)
     monkeypatch.setattr(dm_module, "run_with_deadline", fake_run)
+    # `up` and `build` run through the compose-child seam (#2258).
+    monkeypatch.setattr(dm_module, "run_compose_child", lambda cmd, _cwd, _sink=None: calls.append(list(cmd)) or 0)
     return manager, calls
 
 
