@@ -217,8 +217,7 @@ runtime_sc:
 # refuses MINIO_SOURCE=disabled with a hard error, and that runs before
 # check_service_dependencies. So a Langfuse + disabled-MinIO start stops there
 # (naming --minio-source container), never reaching this block's report or
-# auto-resolve. gen-ai-rag, gen-ai-eng and gen-ai-creative offer Langfuse but
-# force-disable MinIO, so choosing Langfuse in them hits that error.
+# auto-resolve.
 runtime_deps:
   langfuse:
     requires:

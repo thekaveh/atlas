@@ -718,3 +718,33 @@ def test_a_civitai_file_name_is_reduced_to_a_plain_basename():
 
     assert _plain_basename("../evil.safetensors") == "evil.safetensors"
     assert _plain_basename("..") is None and _plain_basename("") is None
+
+
+def test_gated_models_follow_comfyui_source(tmp_path):
+    import dataclasses
+
+    gated = dataclasses.replace(_entry("krea2-x"), supported_sources=("localhost", "managed-localhost-mps"))
+    catalog = [_entry("plain"), gated]
+    sidecar = str(tmp_path / "nonexistent-sidecar.yaml")
+    expected = {
+        "container-cpu": ["plain"],
+        "container-gpu": ["plain"],
+        "localhost": ["plain", "krea2-x"],
+        "managed-localhost-mps": ["plain", "krea2-x"],
+    }
+    for source, names in expected.items():
+        env = {"COMFYUI_SOURCE": source, "COMFYUI_USER_MODELS": "plain,krea2-x"}
+        result = active_comfyui_models(env, catalog=catalog, sidecar_path=sidecar)
+        assert _names(result) == names, source
+
+
+def test_gated_user_model_is_left_out_with_a_warning(tmp_path, capsys):
+    import dataclasses
+
+    gated = dataclasses.replace(_entry("krea2-x"), supported_sources=("localhost",))
+    env = {"COMFYUI_SOURCE": "container-cpu", "COMFYUI_USER_MODELS": "krea2-x"}
+    result = active_comfyui_models(
+        env, catalog=[gated], sidecar_path=str(tmp_path / "nonexistent-sidecar.yaml")
+    )
+    assert result == []
+    assert "krea2-x" in capsys.readouterr().err

@@ -233,7 +233,7 @@
 | COMFYUI_BASE_URL | comfyui | http://comfyui:18188 | In-container default. Runtime value is COMFYUI_ENDPOINT computed by hook. |
 | COMFYUI_KONG_URL | comfyui | http://kong-api-gateway:8000/comfyui | Passed to the comfyui container as SUPABASE_URL for the inert Supabase output upload. Default http://kong-api-gateway:8000/comfyui. |
 | COMFYUI_ARGS | comfyui | --listen | ComfyUI launch arguments passed to the AI-Dock image verbatim. The manifest default is --listen; compose falls back to --listen --cpu when the value is unset. |
-| COMFYUI_AUTO_UPDATE | comfyui | true | AI-Dock startup update flag. Atlas keeps this true so COMFYUI_REF pins the upstream ComfyUI core even when the base image tag lags. |
+| COMFYUI_AUTO_UPDATE | comfyui | true | AI-Dock startup update flag. Atlas keeps this true. With the default COMFYUI_REF, the image's own commit, the update is a no-op. A different COMFYUI_REF moves the core at container start. |
 | COMFYUI_REF | comfyui | 696672905fd17af2654ced11e3ab590d6a555996 | Pinned upstream ComfyUI git ref passed to AI-Dock. Use a release tag or full commit SHA when deliberately changing the ComfyUI core. |
 | COMFYUI_PLATFORM | comfyui | linux/amd64 | Compose platform for the comfyui image (default linux/amd64). |
 | COMFYUI_UPLOAD_TO_SUPABASE | comfyui | true | Inert placeholder. Nothing in the ai-dock image, Atlas provisioning or the backend reads it, so ComfyUI does not upload outputs to Supabase. Kept for a future output-upload custom node. |
