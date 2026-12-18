@@ -679,7 +679,8 @@ def test_execute_compose_command_pins_project_name_for_cold_stop(tmp_path, monke
     seen = {}
     monkeypatch.setattr(manager, "_validated_compose_file_args", lambda args, prefix: ([], False))
     monkeypatch.setattr(manager, "detect_docker_compose_command", lambda: "docker compose")
-    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: seen.update(kw) or subprocess.CompletedProcess(cmd, 0))
+    # The terminal compose child runs through Popen in its own process group (#2258).
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: seen.update(kw) or type("P", (), {"wait": lambda self, timeout=None: 0})())
     assert manager.execute_compose_command(["down", "--volumes"], project_name="foo") == 0
     assert seen["env"]["PROJECT_NAME"] == "foo"
 

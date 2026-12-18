@@ -222,27 +222,40 @@ env:
         load_consumer_config(tmp_path, explicit_paths=[str(manifest)])
 
 
-def test_compose_down_survives_a_malformed_consumer_manifest(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from core.consumer_manifest import ConsumerManifestError
+def _compose_down_manager(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, returncodes):
+    """A manager whose preflight (`subprocess.run`) and compose child
+    (`run_compose_child`, #2258) record each command and answer in order."""
     from core.docker_manager import DockerManager
 
     manager = DockerManager(str(tmp_path))
     manager._compose_cmd = "docker compose"
     monkeypatch.setattr(manager.config_parser, "get_project_name", lambda: "atlas")
     monkeypatch.setattr(manager.config_parser, "env_file_exists", lambda: False)
+    commands, codes = [], iter(returncodes)
+
+    def record(command, *_args, **_kwargs):
+        commands.append(command)
+        return next(codes)
+
+    monkeypatch.setattr(
+        "core.docker_manager.subprocess.run",
+        lambda command, **_kwargs: type("Result", (), {"returncode": record(command)})(),
+    )
+    monkeypatch.setattr("core.docker_manager.run_compose_child", record)
+    return manager, commands
+
+
+def test_compose_down_survives_a_malformed_consumer_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.consumer_manifest import ConsumerManifestError
+
+    manager, commands = _compose_down_manager(tmp_path, monkeypatch, (0,))
     monkeypatch.setattr(
         manager.config_parser,
         "load_consumer_config",
         lambda: (_ for _ in ()).throw(ConsumerManifestError("invalid yaml")),
-    )
-    commands = []
-    monkeypatch.setattr(
-        "core.docker_manager.subprocess.run",
-        lambda command, **_kwargs: commands.append(command)
-        or type("Result", (), {"returncode": 0})(),
     )
 
     assert manager.execute_compose_command(["down", "--remove-orphans"]) == 0
@@ -257,22 +270,10 @@ def test_compose_down_survives_a_malformed_consumer_manifest(
 def test_compose_down_omits_an_overlay_rejected_by_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from core.docker_manager import DockerManager
-
-    manager = DockerManager(str(tmp_path))
-    manager._compose_cmd = "docker compose"
-    monkeypatch.setattr(manager.config_parser, "get_project_name", lambda: "atlas")
-    monkeypatch.setattr(manager.config_parser, "env_file_exists", lambda: False)
+    manager, commands = _compose_down_manager(tmp_path, monkeypatch, (17, 0))
     monkeypatch.setattr(
         manager, "_compose_file_args",
         lambda include_consumer=True: (["-f", "overlay.yml"] if include_consumer else []),
-    )
-    commands = []
-    returncodes = iter((17, 0))
-    monkeypatch.setattr(
-        "core.docker_manager.subprocess.run",
-        lambda command, **_kwargs: commands.append(command)
-        or type("Result", (), {"returncode": next(returncodes)})(),
     )
 
     assert manager.execute_compose_command(["down"]) == 0
@@ -284,20 +285,8 @@ def test_compose_down_omits_an_overlay_rejected_by_preflight(
 def test_compose_down_propagates_an_operational_failure_after_valid_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from core.docker_manager import DockerManager
-
-    manager = DockerManager(str(tmp_path))
-    manager._compose_cmd = "docker compose"
-    monkeypatch.setattr(manager.config_parser, "get_project_name", lambda: "atlas")
-    monkeypatch.setattr(manager.config_parser, "env_file_exists", lambda: False)
+    manager, commands = _compose_down_manager(tmp_path, monkeypatch, (0, 17))
     monkeypatch.setattr(manager, "_compose_file_args", lambda: ["-f", "overlay.yml"])
-    commands = []
-    returncodes = iter((0, 17))
-    monkeypatch.setattr(
-        "core.docker_manager.subprocess.run",
-        lambda command, **_kwargs: commands.append(command)
-        or type("Result", (), {"returncode": next(returncodes)})(),
-    )
 
     assert manager.execute_compose_command(["down"]) == 17
     assert commands[0][-4:] == ["-f", "overlay.yml", "config", "-q"]

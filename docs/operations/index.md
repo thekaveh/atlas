@@ -120,6 +120,10 @@ failure report includes up to 40 log lines when available, before cancellation.
   already have removed the project's volumes, instead of reporting a failed
   cleanup.
 
+    Atlas sends `SIGINT` to the `docker compose` process group and sends
+    `SIGKILL` after 2 seconds. On Docker 29.9.3 this also stopped an image build
+    in progress (#2258).
+
 ## 3. Headless Validation
 
 Use `./start.sh env backfill` after updating an Atlas submodule pin. It preserves
