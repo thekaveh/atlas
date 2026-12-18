@@ -319,6 +319,11 @@ No document processing service.
 
 **Impact**: Document upload/conversion features unavailable
 
+
+### 10.4. Default in the `gen-ai-rag` track
+
+`DOC_PROCESSOR_SOURCE` is `disabled` by default in every track, including `gen-ai-rag`. Atlas ships no CPU container for Docling. The GPU container needs an NVIDIA GPU, and the localhost provider needs Docling installed on the host. No source works on every machine, so the operator chooses one. To enable it, follow §2.1 or §2.2. The decision is recorded in #2271.
+
 ## 11. Required Services
 
 No service requires the Document Processor. For the services that call it, see §15.2.

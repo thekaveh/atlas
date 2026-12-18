@@ -34,6 +34,12 @@ The dark palette meets the WCAG 2.2 AA normal-text ratio of **4.5:1**; the faint
 
 The screenshots use the dark theme and Textual's headless renderer at the stated cell sizes. Fonts, emoji width and inline images vary between terminal emulators.
 
+### 1.2. Startup splash
+
+The startup splash is off by default. Set `ATLAS_SPLASH=1` in your shell to show the wizard splash and the `--no-tui` hero banner.
+
+`--no-splash` and `ATLAS_NO_SPLASH=1` suppress the splash when it is enabled.
+
 ## 2. Step Order
 
 Service-source steps follow the topology order in `bootstrapper/services/topology.py`, the same order as the stack overview. The LLM cluster comes right after the LLM Engine step. The shape is roughly:
@@ -237,7 +243,7 @@ Selections persist as a sibling env var:
 | Ray | `RAY_WORKER_COUNT` | `2` | 0..64 | `ray-container-cpu`, `ray-container-gpu` |
 | Spark | `SPARK_WORKER_COUNT` | `2` | 1..8 | `container` |
 | Prometheus | `PROMETHEUS_RETENTION_DAYS` | `7` | 1..365 | `container` |
-| ComfyUI, Document Processor, Apache Tika, Hermes Agent, OpenClaw, LLM Engine, Neo4j, Weaviate, STT/TTS providers, LightRAG, TEI Reranker | that option's `*_LOCALHOST_PORT` (e.g. `OLLAMA_LOCALHOST_PORT`) | the current `.env` value | 1024..65535 | the service's localhost-type option (`localhost`, `ollama-localhost`, `docling-localhost`, `managed-localhost-mps`, …) |
+| ComfyUI, Document Processor, Apache Tika, Hermes Agent, OpenClaw, LLM Engine, Neo4j, Weaviate, STT/TTS providers, LightRAG, TEI Reranker, Blender MCP | that option's `*_LOCALHOST_PORT` (e.g. `OLLAMA_LOCALHOST_PORT`) | the current `.env` value | 1024..65535 | the service's localhost-type option (`localhost`, `ollama-localhost`, `docling-localhost`, `managed-localhost-mps`, `managed-localhost`, …) |
 
 The input appears on the source step itself, so you pick the source and the
 number in one step. A value outside the listed range is refused, not clamped

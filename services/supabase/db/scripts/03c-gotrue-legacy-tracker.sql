@@ -15,10 +15,10 @@
 -- bootstrapper/tests/test_supabase_db_init_runner.py checks both against the image.
 -- Versions are compared as numbers: GoTrue's "00" is stored as 0 in public.
 --
--- The four versions 03b seeds into public are not legacy history: on a fresh
--- volume, GoTrue as supabase_auth_admin applies them. Without the gate below, a
--- fresh volume would copy them and skip them, changing the auth schema. Realtime
--- rows share the table; only the versions in the list below are copied.
+-- The four versions in `seeded` can exist in public on volumes created before
+-- 03b stopped seeding them. They are not legacy history: on a fresh volume,
+-- GoTrue as supabase_auth_admin applies them. The gate below ignores them.
+-- Realtime rows share the table; only the versions in the list below are copied.
 -- Idempotent. Runs before supabase-auth starts (compose depends_on).
 WITH gotrue(version) AS (VALUES
   ('00'), ('20210710035447'), ('20210722035447'), ('20210730183235'), ('20210909172000'), ('20210927181326'), ('20211122151130'), ('20211124214934'),

@@ -283,8 +283,9 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 
 **ComfyUI cancellation and errors.**
 
-- Cancellation uses the pinned core's atomic `POST /api/jobs/{job_id}/cancel` and accepts only an exact boolean `cancelled`. Interrupted history becomes terminal `cancelled`.
+- Cancellation uses the atomic `POST /api/jobs/{job_id}/cancel` and accepts only an exact boolean `cancelled`. Interrupted history becomes terminal `cancelled`.
 - An ambiguous ComfyUI cancellation delivery can be retried safely. A localhost ComfyUI without that endpoint fails closed; Atlas never falls back to the global `/interrupt`.
+- Cancellation works only on sources whose ComfyUI core has that route: `managed-localhost-mps` (core v0.27.0). On `container-cpu` and `container-gpu` (core v0.2.7) the route does not exist. The cancel call fails closed, `POST /media/operations/{id}/cancel` leaves the operation `cancellation_requested` with no provider confirmation, and the ComfyUI job keeps running. When `/comfyui/generate` times out, its best-effort cancel also fails there and the `504` still returns.
 - A stale poll cannot clear confirmed cancellation while the operation remains `cancellation_requested`. Repeated cancellation then returns the confirmed state.
 - If an accepted ComfyUI job cannot be recorded, Atlas requests cancellation of that exact job before returning `503`. Ledger recovery remains necessary.
 - A failed job's poll reports only `ComfyUI execution failed (<exception class>)`. The message, traceback and node inputs are logged, never returned.
@@ -314,7 +315,7 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 - Use the operator `/reconcile` route above with `outcome=commit|release`, including for ledger-only legacy rows. Release only when no provider obligation remains.
 - An explicit disposition persists `committed` or `released`; retention can remove it after the window. Pruned history no longer contributes to spend totals.
 - A missing ledger row for a surviving budget-tracked operation returns `503` and leaves reconciliation pending. Retrying alone cannot recreate deleted financial history.
-- `GET /media/spend` returns a consumer's committed and reserved totals. With `project`, it also reports the binding cap (`cap_usd`, with `cap_scope` of `consumer` or `project`) and `remaining_usd`, using the same totals admission checks. Without `project`, cap and remaining are null.
+- `GET /media/spend` returns a consumer's committed and reserved totals. With `project`, it also reports the binding cap (`cap_usd`, with `cap_scope` of `consumer` or `project`) and `remaining_usd`, using the same totals admission checks. Without `project`, cap and remaining are null. It returns at most `limit` records per call (default 100, maximum 200). Follow the `X-Atlas-Next-Cursor` response header with `cursor` until it is empty. The totals always cover every record in scope.
 - A provider in `MEDIA_DISABLED_PROVIDERS` gets `403` on `/media/generate`, `/comfyui/generate` and `/comfyui/workflow`, with or without budgets. The read-only `/comfyui/*` routes are not refused.
 - With or without enforcement, an ambiguous FAL submission creates a recovery row in `MEDIA_BUDGET_STORE`. Keep the default `postgres` store so recovery survives restarts; `memory` is ephemeral.
 
