@@ -238,18 +238,18 @@ EXPECTED_IN_TRACK: dict[str, set[str]] = {
     "gen-ai-rag": {
         "open-web-ui", "n8n", "weaviate", "neo4j-graph-db", "lightrag",
         "doc-processor", "tei-reranker", "searxng", "mcp-servers",
-        "local-deep-researcher",
+        "local-deep-researcher", "minio",
         # always-on:
         "llm-provider", "prometheus", "grafana",
     },
     "gen-ai-eng": {
         "open-web-ui", "n8n", "hermes", "openclaw", "jupyterhub", "comfyui",
-        "neo4j-graph-db", "stt-provider", "tts-provider", "searxng",
+        "neo4j-graph-db", "minio", "stt-provider", "tts-provider", "searxng",
         "mcp-servers", "local-deep-researcher",
         "llm-provider", "prometheus", "grafana",
     },
     "gen-ai-creative": {
-        "open-web-ui", "comfyui", "stt-provider", "tts-provider",
+        "open-web-ui", "comfyui", "minio", "stt-provider", "tts-provider",
         "multi2vec-clip", "weaviate", "doc-processor",
         "llm-provider", "prometheus", "grafana",
     },
@@ -324,3 +324,10 @@ def test_comfyui_substep_respects_track_skip():
             f"data-eng track-skip; sub-step skip predicate is leaking ComfyUI "
             f"prompts for off-track runs."
         )
+
+
+@pytest.mark.parametrize("track_key", ["gen-ai-rag", "gen-ai-eng", "gen-ai-creative"])
+def test_tracks_that_offer_langfuse_also_offer_minio(track_key):
+    track = load_tracks().by_key[track_key]
+    assert "langfuse" in track.services
+    assert "minio" in track.services
