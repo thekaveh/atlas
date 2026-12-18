@@ -8,7 +8,7 @@ capabilities:
   - name: "Mechanical glTF conditioning"
     status: supported
     verification: tested
-    note: "Atlas normalizes scale and grounding and validates GLB input. It applies opt-in glTF-Transform simplification, Meshopt compression by default (opt-in Draco takes precedence), and WebP texture compression. KTX2 needs KTX-Software, which the image does not ship."
+    note: "Atlas normalizes scale and grounding and validates GLB input. It applies opt-in glTF-Transform simplification. Named nodes are kept unless `join=true`. It applies Meshopt compression by default (opt-in Draco takes precedence), and WebP texture compression. KTX2 needs KTX-Software, which the image does not ship."
   - name: "Bounded authenticated post-processing API"
     status: supported
     verification: tested
@@ -136,7 +136,7 @@ runtime_sc:
       extra_hosts: []
 
 # Compose gates the container on minio/minio-init, so a launch with MinIO
-# off (e.g. the gen-ai-creative track) would hang instead of failing.
+# off (for example MINIO_SOURCE=disabled) would hang instead of failing.
 runtime_deps:
   asset-worker:
     conditional_requires:
@@ -145,7 +145,7 @@ runtime_deps:
         requires:
           - minio
         auto_resolve: false
-        error_message: "Asset Worker requires MinIO (its container waits on minio and minio-init); enable MINIO_SOURCE (gen-ai-creative leaves it off: pass --minio-source container) or disable Asset Worker."
+        error_message: "Asset Worker requires MinIO (its container waits on minio and minio-init); enable MINIO_SOURCE or disable Asset Worker."
 
 data_flow:
   calls:

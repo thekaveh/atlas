@@ -34,6 +34,11 @@ def _other_requirement_manifests() -> list[str]:
     ]
 
 
+def _assert_uncapped_community_floor(requirements: str) -> None:
+    assert "langchain-community>=0.3.0\n" in requirements
+    assert "langchain-community>=0.3.0,<0.4" not in requirements
+
+
 def test_ragas_dependency_is_limited_to_backend_and_jupyterhub_surfaces() -> None:
     backend_requirements = _read("services/backend/app/app/requirements.txt")
     jupyter_requirements = _read("services/jupyterhub/build/requirements.txt")
@@ -41,8 +46,8 @@ def test_ragas_dependency_is_limited_to_backend_and_jupyterhub_surfaces() -> Non
 
     assert "ragas==0.4.4" in backend_requirements
     assert "ragas==0.4.4" in jupyter_requirements
-    assert "langchain-community>=0.3.0,<0.4" in backend_requirements
-    assert "langchain-community>=0.3.0,<0.4" in jupyter_requirements
+    _assert_uncapped_community_floor(backend_requirements)
+    _assert_uncapped_community_floor(jupyter_requirements)
     assert "requirements-test-locked.txt" in workflow
 
     other_manifests = _other_requirement_manifests()

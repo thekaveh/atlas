@@ -30,6 +30,7 @@ from utils.comfyui_library import (
     ComfyUILibraryEntry,
     CATEGORY_DISPLAY_GROUPS,
     _family_root,
+    supports_source,
 )
 from core.config_parser import DEFAULT_PROJECT_NAME
 from ui.textual.widgets.prompt_panel import (
@@ -478,6 +479,18 @@ def build_comfyui_steps(
         for sidecar_path in sidecar_paths:
             sidecar.extend(load_custom_models(sidecar_path))
         catalog = catalog + _remembered_selected(catalog, sidecar, existing_names, warn=_warn)
+        # A model the chosen COMFYUI_SOURCE cannot run is hidden, not offered (#2273).
+        source = (
+            selections.get("ComfyUI  ·  source")
+            or selections.get("COMFYUI_SOURCE")
+            or env_vars.get("COMFYUI_SOURCE", "")
+            or ""
+        )
+        hidden = {e.name for e in catalog if not supports_source(e, source)}
+        catalog = [e for e in catalog if e.name not in hidden]
+        if hidden:
+            _warn(f"[info/comfyui-source] {source} cannot run: {', '.join(sorted(hidden))}; hidden from the list")
+        visible_existing = existing_names - hidden
 
         # Filesystem scan for already-downloaded models (best-effort —
         # see _resolve_models_volume_root for when this yields nothing).
@@ -492,11 +505,11 @@ def build_comfyui_steps(
             catalog=catalog,
             sidecar=sidecar,
             pulled_names=pulled,
-            default_selected=existing_names,
+            default_selected=visible_existing,
             gpu_mem_gb=gpu_mem,
             warn=_warn,
         )
-        return _with_saved_comfyui_rows([_to_prompt_option(o) for o in raw], existing_names)
+        return _with_saved_comfyui_rows([_to_prompt_option(o) for o in raw], visible_existing)
 
     # Pre-checked values seed from env (parallel to ollama_default_values).
     comfyui_default_values = sorted(existing_names) if existing_names else []

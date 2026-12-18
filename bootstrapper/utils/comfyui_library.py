@@ -167,6 +167,8 @@ class ComfyUILibraryEntry:
     precision: str | None = None
     variant: str | None = None
     host_constraints: tuple[str, ...] = ()
+    # COMFYUI_SOURCE values that can run the model; empty means every source (#2273).
+    supported_sources: tuple[str, ...] = ()
     files: tuple[ComfyUIModelFile, ...] = ()
     size_bytes: int | None = None
     min_ram_gb: float | None = None
@@ -570,6 +572,7 @@ def _dict_to_entry(d: dict, source: str) -> ComfyUILibraryEntry:
         precision=d.get("precision"),
         variant=d.get("variant"),
         host_constraints=tuple(d.get("host_constraints") or ()),
+        supported_sources=tuple(d.get("supported_sources") or ()),
         files=files,
         size_bytes=d.get("size_bytes"),
         min_ram_gb=d.get("min_ram_gb"),
@@ -578,6 +581,11 @@ def _dict_to_entry(d: dict, source: str) -> ComfyUILibraryEntry:
         license_restrictions=tuple(d.get("license_restrictions") or ()),
         provisioning_required=provisioning_required,
     )
+
+
+def supports_source(entry: "ComfyUILibraryEntry", source: str) -> bool:
+    """True when the entry can run on this COMFYUI_SOURCE. Empty means every source."""
+    return not entry.supported_sources or not source or source in entry.supported_sources
 
 
 def _curated_artifact_metadata(
