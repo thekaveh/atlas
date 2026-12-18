@@ -20,7 +20,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "sd_xl_base_1.0",
@@ -38,7 +39,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "vae-ft-mse-840000-ema-pruned",
@@ -56,7 +58,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "sdxl-vae",
@@ -74,7 +77,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "ip-adapter-plus_sdxl_vit-h",
@@ -94,7 +98,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "ip-adapter-faceid-plusv2_sdxl",
@@ -114,7 +119,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "instantid-ip-adapter",
@@ -134,7 +140,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "real-esrgan-x4plus",
@@ -152,7 +159,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "4x-ultrasharp",
@@ -170,7 +178,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "easynegative",
@@ -188,7 +197,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "clip-vit-large-patch14",
@@ -206,7 +216,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "animatediff-camera-zoomin-lora",
@@ -226,7 +237,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "krea2-turbo-bf16",
@@ -294,6 +306,10 @@
       "license_restrictions": [
         "Enterprise license required at or above $1,000,000 USD ($1M) annual revenue for commercial use.",
         "Reasonable and appropriate content filtering is required for deployments."
+      ],
+      "supported_sources": [
+        "localhost",
+        "managed-localhost-mps"
       ]
     },
     {
@@ -362,6 +378,10 @@
       "license_restrictions": [
         "Enterprise license required at or above $1,000,000 USD ($1M) annual revenue for commercial use.",
         "Reasonable and appropriate content filtering is required for deployments."
+      ],
+      "supported_sources": [
+        "localhost",
+        "managed-localhost-mps"
       ]
     },
     {
@@ -382,7 +402,11 @@
       "pulled": false,
       "cloud_only": false,
       "notes": "Krea 2 Identity Edit LoRA v1.2 — required by the comfyui-krea2edit node pack. Trained on Krea 2 Raw; unofficial community fine-tune.",
-      "filename": "krea2_identity_edit_v1_2.safetensors"
+      "filename": "krea2_identity_edit_v1_2.safetensors",
+      "supported_sources": [
+        "localhost",
+        "managed-localhost-mps"
+      ]
     },
     {
       "name": "hunyuan3d-2",
@@ -414,6 +438,10 @@
         "Territory-restricted — not licensed for use in the European Union, the United Kingdom, or South Korea.",
         "Products or services with over 100 million monthly active users require a separate license from Tencent.",
         "Use is subject to the Tencent Hunyuan Community License Agreement and its Acceptable Use Policy."
+      ],
+      "supported_sources": [
+        "localhost",
+        "managed-localhost-mps"
       ]
     },
     {
@@ -432,7 +460,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "sd_xl_base_1.0",
@@ -450,7 +479,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "flux1-dev-Q4_K_S",
@@ -470,7 +500,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "dreamshaper-8",
@@ -488,7 +519,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "vae-ft-mse-840000-ema-pruned",
@@ -506,7 +538,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "sdxl-vae",
@@ -524,7 +557,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "lcm-lora-sdxl",
@@ -542,7 +576,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "real-esrgan-x4plus",
@@ -560,7 +595,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "4x-ultrasharp",
@@ -578,7 +614,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "easynegative",
@@ -596,7 +633,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "clip-vit-large-patch14",
@@ -614,7 +652,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "controlnet-canny-sdxl-1.0",
@@ -632,7 +671,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": "controlnet-canny-sdxl-1.0.safetensors"
+      "filename": "controlnet-canny-sdxl-1.0.safetensors",
+      "supported_sources": []
     },
     {
       "name": "control_v11p_sd15_openpose",
@@ -650,7 +690,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": "control_v11p_sd15_openpose.safetensors"
+      "filename": "control_v11p_sd15_openpose.safetensors",
+      "supported_sources": []
     },
     {
       "name": "ip-adapter-plus_sdxl_vit-h",
@@ -670,7 +711,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "instantid-ip-adapter",
@@ -690,7 +732,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "animatediff-mm-sd15-v3",
@@ -710,7 +753,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "animatediff-camera-zoomin-lora",
@@ -730,7 +774,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "xtts-v2",
@@ -748,7 +793,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "triposr-v1-0",
@@ -768,7 +814,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     },
     {
       "name": "instantmesh-large",
@@ -788,7 +835,8 @@
       "pulled": false,
       "cloud_only": false,
       "notes": null,
-      "filename": null
+      "filename": null,
+      "supported_sources": []
     }
   ]
 }
