@@ -8,7 +8,7 @@ capabilities:
   - name: "Mechanical glTF conditioning"
     status: supported
     verification: tested
-    note: "Atlas normalizes scale and grounding and validates GLB input. It applies opt-in glTF-Transform simplification, Meshopt compression by default (opt-in Draco takes precedence), and WebP texture compression. KTX2 needs KTX-Software, which the image does not ship."
+    note: "Atlas normalizes scale and grounding and validates GLB input. It applies opt-in glTF-Transform simplification. Named nodes are kept unless `join=true`. It applies Meshopt compression by default (opt-in Draco takes precedence), and WebP texture compression. KTX2 needs KTX-Software, which the image does not ship."
   - name: "Bounded authenticated post-processing API"
     status: supported
     verification: tested
