@@ -625,3 +625,33 @@ def test_doctor_plugin_check_does_not_warn_for_a_var_the_backend_compose_sets(tm
 
     assert result["status"] == "pass", result
 
+
+def test_doctor_plugin_check_never_prints_a_secret_value(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import start as start_module
+
+    token_yml = textwrap.dedent(
+        """
+        plugin_manifest_version: 1
+        name: tableau
+        route_prefix: /tableau
+        auth: key-auth
+        env:
+          - name: TABLEAU_TOKEN
+            type: int
+            required: true
+            secret: true
+        """
+    )
+    _pkg(tmp_path, "tableau", token_yml)
+    monkeypatch.setattr(start_module, "_resolve_plugin_dirs", lambda _starter, _env=None: [tmp_path])
+    secret_env = {"TABLEAU_TOKEN": "s3cr3t-not-an-int"}
+    starter = SimpleNamespace(config_parser=SimpleNamespace(parse_env_file=lambda *_a, **_k: secret_env))
+
+    result = start_module._doctor_check_plugin_manifests(starter)
+
+    assert result["status"] == "warn", result
+    assert "TABLEAU_TOKEN" in str(result)
+    assert "s3cr3t-not-an-int" not in str(result)
+
