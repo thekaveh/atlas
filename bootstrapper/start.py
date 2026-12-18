@@ -5582,10 +5582,7 @@ def _doctor_check_plugin_manifests(starter: "AtlasStarter") -> dict:
     echoed. Manifest-less plugins are ignored here (the plugins check covers the
     directory itself).
     """
-    from core.plugin_manifest import (
-        discover_plugin_manifests,
-        validate_plugin_env,
-    )
+    from core.plugin_manifest import backend_compose_env_names, discover_plugin_manifests, validate_plugin_env
 
     env_values = starter.config_parser.parse_env_file()
     plugin_dirs = _resolve_plugin_dirs(starter, env_values)
@@ -5598,7 +5595,7 @@ def _doctor_check_plugin_manifests(starter: "AtlasStarter") -> dict:
     discovery = discover_plugin_manifests(plugin_dirs)
     warnings: list[str] = list(discovery.errors)
     for manifest in discovery.manifests:
-        warnings.extend(validate_plugin_env(manifest, env_values))
+        warnings.extend(validate_plugin_env(manifest, env_values, provided_by_compose=backend_compose_env_names()))
     names = [m.name for m in discovery.manifests]
     if warnings:
         return _doctor_result(
