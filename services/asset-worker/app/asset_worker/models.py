@@ -22,6 +22,10 @@ class PostprocessParams(BaseModel):
     meshopt: bool = True
     ktx2: bool = False
     collider_decimation: float | None = Field(default=None, gt=0, le=1)
+    # Off by default: --flatten, --join and --instance remove authored nodes (#2276).
+    join: bool = False
+    # Names that must survive optimize; a missing one fails with 422 (#2276).
+    required_nodes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _require_matching_target(self) -> "PostprocessParams":
