@@ -166,7 +166,7 @@ def _quote_csv(value: str) -> str:
 
 _FAILURE_LOG_TIMEOUT_SECONDS = 60.0
 _FAILURE_HINT_BUFFER_BYTES = 64 * 1024
-_PROCESS_TERMINATION_GRACE_SECONDS = 2.0
+from utils.system import COMPOSE_INTERRUPT_GRACE_SECONDS as _PROCESS_TERMINATION_GRACE_SECONDS
 _COMPOSE_BUILD_TIMEOUT_SECONDS = 90 * 60.0
 _COMPOSE_UP_TIMEOUT_SECONDS = 30 * 60.0
 
@@ -495,11 +495,10 @@ class _ThreadedComposeExecutor:
         try:
             returncode = future.result()
         except concurrent.futures.CancelledError:
-            self._write(
-                "Docker Compose command cancelled; owned subprocesses were cleaned up",
-                source="docker",
-                level="warn",
-            )
+            self._write("Docker Compose command cancelled; owned subprocesses were cleaned up", source="docker", level="warn")
+            warning = self._manager.interrupted_compose_warning(args, project_name or self._manager._project_name())
+            if warning:
+                self._write(warning, source="docker", level="warn")
             return 130
         except Exception as exc:  # noqa: BLE001
             self._write(
