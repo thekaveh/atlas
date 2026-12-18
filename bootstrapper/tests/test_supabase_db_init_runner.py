@@ -329,7 +329,13 @@ def test_gotrue_slice_embeds_exactly_the_tracked_versions() -> None:
     embedded = re.findall(r"\('(\d+)'\)", sql[sql.index("WITH gotrue(version)"):sql.index("seeded(version)")])
     assert embedded == _tracked_gotrue_versions()
     seeded = re.findall(r"\('(\d+)'\)", sql[sql.index("seeded(version)"):sql.index("legacy AS")])
-    assert seeded and set(seeded) <= set(embedded)
+    assert seeded == ["20221208132122", "20221215195500", "20221215195800", "20221215195900"]
+    assert set(seeded) <= set(embedded)
+
+
+def test_03b_inserts_no_rows() -> None:
+    sql = (SCRIPTS_DIR / "03b-gotrue-migration-sync.sql").read_text(encoding="utf-8")
+    assert "INSERT INTO" not in sql
 
 
 def test_gotrue_slice_runs_after_the_03b_seed_and_before_the_scoped_roles() -> None:
@@ -524,8 +530,8 @@ def test_fresh_volume_copies_no_gotrue_versions_and_boots_gotrue() -> None:
     try:
         _start_postgres(pg, net)
         _run_init_chain(pg)
-        # A fresh volume has no GoTrue history in public, so the slice must copy nothing.
-        assert _tracker_counts(pg)["public"] == "4|20221215195900"
+        # A fresh volume has no GoTrue history in public: 03b inserts no rows, so the slice copies nothing.
+        assert _tracker_counts(pg)["public"] == "0|"
         versions = ", ".join(f"'{v}'" for v in _tracked_gotrue_versions())
         assert _psql(pg, f"SELECT count(*) FROM auth.schema_migrations WHERE version IN ({versions})") == "0"
         healthy, logs = _start_gotrue(gt, net)
