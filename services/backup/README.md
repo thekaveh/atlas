@@ -8,7 +8,7 @@ On-demand backup runner for the Atlas stack. The host orchestrator captures four
 - a Supabase Storage archive.
 
 It uploads the captured artifacts to an S3-compatible bucket. Deployment-authenticated manifests cover the three database artifact sets.
-The Supabase Storage archive has no authenticated manifest or restore procedure.
+The Supabase Storage archive has a signed manifest and a maintenance-mode restore (`restore-storage.sh`). The restore does not cut over a live volume or check database consistency.
 
 PostgreSQL restore stages the dump and keeps a rollback database. Neo4j and Weaviate restore through their exact pinned database contracts.
 
@@ -59,6 +59,8 @@ Scripts live under `services/backup/init/scripts/`:
 - `s3-client.sh` — shared S3 client functions sourced by `backup-all.sh`, `restore-postgres.sh` and `restore-databases.sh`. It validates the endpoint, region, TLS setting and credentials, and writes the private per-run `mc` configuration.
 
 **Host scripts.** `run-consistent-backup.sh` and `run-database-restore.sh` run on the host, because only the operator-side Compose boundary can stop and restart Neo4j.
+
+**Storage restore.** Run `restore-storage.sh` against an empty volume, after quiescing Storage writers: `docker compose run --rm -e BACKUP_TIMESTAMP=<ts> -e BACKUP_RESTORE_MAINTENANCE_MODE=confirmed -v <empty-volume>:/restore-target backup /scripts/restore-storage.sh`.
 
 Both scripts coordinate runs on the **same client host**, under the **same OS account**, through one persistent, private lock directory. These filesystem locks cannot coordinate different hosts, different accounts, or different lock directories. Use a local filesystem with reliable hard-link and atomic-replacement support; network shares are unsupported.
 
@@ -198,7 +200,7 @@ The client imports credentials through a private per-run `0600` configuration fi
 
 **Secret exposure.** The default Compose wiring passes the HMAC key and S3 credentials as container environment variables. The OpenSSL CLI receives the HMAC `hexkey` option in its short-lived process arguments. Administrators with Docker inspection or host process-inspection access can therefore see them.
 
-The HMAC key on `openssl` argv is an accepted exception (#1381). It appears at seven call sites: two in `backup-all.sh`, two in `database-snapshots.sh`, one in `restore-databases.sh` and two in `restore-postgres.sh`. Each call is a short-lived process. OpenSSL's `-macopt` has no stdin or file form, and a test pins the seven sites.
+The HMAC key on `openssl` argv is an accepted exception (#1381). It appears at nine call sites: three in `backup-all.sh`, two in `database-snapshots.sh`, one in `restore-databases.sh`, two in `restore-postgres.sh` and one in `restore-storage.sh`. Each call is a short-lived process. OpenSSL's `-macopt` has no stdin or file form, and a test pins the nine sites.
 
 - Restrict Docker and host access.
 - Never enable shell tracing for these scripts.
@@ -374,7 +376,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
-| On-demand Postgres and consistency-safe snapshot export | supported | documented | The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover these three. It also archives Supabase Storage, outside the signed manifest and with no restore procedure yet. It uploads everything to constrained on-stack MinIO or external S3. |
+| On-demand Postgres and consistency-safe snapshot export | supported | documented | The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover these three. It also archives Supabase Storage. The archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. The restore does not cut over a live volume or check database consistency. It uploads everything to constrained on-stack MinIO or external S3. |
 | Postgres restore workflow | partial | tested | The tested PostgreSQL workflow fail-closes on missing, unauthenticated, or mismatched deployment/identity/integrity inventories. It preserves target database attributes, ACLs, and settings. It restores and validates a temporary database, then performs a recoverable maintenance-mode cutover that retains the original. Supabase Storage volume archives still have no restore workflow. |
 | Consistent Neo4j and Weaviate backup/restore | supported | tested | The host orchestrator captures Neo4j Community 5.26.31 offline and restores both databases into a disposable exact-version stage. For Weaviate 1.38.17 it uses the native online backup and an isolated exact-version restore stage. Snapshots from the previous pins (Neo4j 5.26.30, Weaviate 1.38.13) stay restorable. Live cutover is quiesced, copy-based, query-validated, and protected by retained rollback volumes. |
 | Scheduled and remote retention | partial | documented | Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot and rollback-volume retention runs only after successful publication or cutover. Operators provide scheduling and an S3 lifecycle. |
@@ -463,6 +465,5 @@ _No downstream consumers._
 <a id="56-future-unused-features-in-this-service"></a>
 <a id="56-future--unused-features-in-this-service"></a>
 
-- **Supabase Storage restore** — *Why:* database restores are executable, but the read-only Supabase Storage archive still needs a bounded, maintenance-mode restore workflow. *Effort:* small.
 - **Remote retention / pruning** — *Why:* local native snapshot and rollback retention is bounded, but S3 objects still require an operator-owned lifecycle rule. *Effort:* small.
 - **Post-upload backup verification** — *Why:* restore preflight checks an archive only when it is consumed; checking immediately after upload would detect corruption earlier. *Effort:* small.
