@@ -365,6 +365,20 @@ esac
 echo "backup: snapshot Supabase Storage volume..."
 if [ -d /volumes/supabase-storage ]; then
   run_bounded tar czf "$WORK/supabase-storage.tar.gz" -C /volumes/supabase-storage .
+  storage_sha_output="$(run_bounded sha256sum "$WORK/supabase-storage.tar.gz")"
+  storage_bytes="$(run_bounded wc -c <"$WORK/supabase-storage.tar.gz" | tr -d '[:space:]')"
+  cat >"$WORK/supabase-storage.manifest.payload" <<EOF
+format_version=1
+backup_timestamp=${TS}
+backup_id=${backup_id}
+deployment_id_hex=${deployment_id_hex}
+archive_sha256=${storage_sha_output%% *}
+archive_bytes=${storage_bytes}
+EOF
+  storage_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$WORK/supabase-storage.manifest.payload")"
+  run_bounded cp "$WORK/supabase-storage.manifest.payload" "$WORK/supabase-storage.manifest"
+  printf 'hmac_sha256=%s\n' "${storage_hmac_output##* }" >>"$WORK/supabase-storage.manifest"
+  rm -f "$WORK/supabase-storage.manifest.payload"
   echo "backup: archived supabase-storage"
 else
   echo "backup: WARNING — Supabase Storage volume is unavailable" >&2

@@ -49,7 +49,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1062 attributes the federation contract, its fixtures and its test (see refresh_notes_2026_12_14_issue_1062).
     # #1199 attributes the wizard draft module and its tests (see refresh_notes_2026_12_14_issue_1199).
     # #1223 attributes the A2A handoff example (see refresh_notes_2026_12_15_issue_1223).
-    "tracked_files": 1786,
+    # #1033 attributes the storage restore script and its test module (see refresh_notes_2026_12_14_issue_1033).
+    "tracked_files": 1788,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
