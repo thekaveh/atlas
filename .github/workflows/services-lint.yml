@@ -113,7 +113,7 @@ jobs:
           # the image the manifests ship. Each reference equals its manifest default; a test
           # fails when one drifts (test_cloudflared_backup_contracts.py).
           timeout 5m docker pull postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
-          timeout 5m docker pull pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+          timeout 5m docker pull pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
           # The backup image bakes its mc from this same pgsty/mc image by
           # digest (services/backup/init/Dockerfile, #1288), and its entrypoint
           # verifies that binary's SHA-256, so the integration tests run the
@@ -313,7 +313,7 @@ jobs:
           # the image the manifests ship. Each reference equals its manifest default; a test
           # fails when one drifts (test_cloudflared_backup_contracts.py).
           timeout 5m docker pull postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
-          timeout 5m docker pull pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+          timeout 5m docker pull pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
           # The backup image bakes its mc from this same pgsty/mc image by
           # digest (services/backup/init/Dockerfile, #1288), and its entrypoint
           # verifies that binary's SHA-256, so the integration tests run the
