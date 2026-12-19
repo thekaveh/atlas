@@ -196,6 +196,9 @@ env:
   - name: MINIO_SPARK_HISTORY_RETENTION_DAYS
     description: "Days before minio-init's expiry rule deletes Spark event logs in the spark-history bucket. 0 creates no rule and removes an earlier one. The History Server is off by default, so the logs are read only when it is enabled."
     default: "30"
+  - name: MINIO_ICEBERG_SMOKE_RETENTION_DAYS
+    description: "Days before the expiry rule removes the Iceberg advanced-SQL smoke's objects under atlas-smoke-advanced-json/ in the landing and checkpoints buckets. 0 creates no rule."
+    default: "1"
   - name: MINIO_LANGFUSE_EVENTS_RETENTION_DAYS
     description: "Days before the expiry rule deletes Langfuse's raw events under events/ in the langfuse bucket. 0 (the default) creates no rule and removes an earlier one. Langfuse may read those events again; confirm that before a non-zero value."
     default: "0"
