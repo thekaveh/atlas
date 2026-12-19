@@ -163,7 +163,7 @@ The exclusion ledger is machine-checked against the complete Compose build inven
 | GitHub Actions cache action | `actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9` (`v6.1.0`) | The v6.1.0 release tag was resolved to this commit through the GitHub API on 2026-09-16 (previously `v4` at `0057852b…`, resolved 2026-08-25); v5+ runs on the Node.js 24 runtime, which the hosted `ubuntu-24.04` runners provide | Workflow execution is bound to the reviewed commit rather than a mutable major tag | Repository tests scan every workflow action reference and reject mutable pins |
 | GitHub repository security settings | Secret scanning, push protection, and Dependabot security updates enabled | Live repository settings re-read through the GitHub API on 2026-08-25 | New committed secrets are blocked and supported dependency advisories receive automated security-update PRs | Enabled all three controls. Five additional alerts whose only manifest path was the retired `tts-provider/localhost/uv.lock` were dismissed individually as `not_used`; 12 active-path alerts remain governed by the repository's exact, stale-checked reachability exceptions. |
 | Container image vulnerability gate | Trivy `v0.74.0`; `aquasecurity/setup-trivy` pinned to commit `81e51434…f567` | Official release and immutable action commit resolved through the GitHub API on 2026-08-25 | Inputs are attempted on both declared scan platforms; failures remain visible. See [detailed evidence](#71-container-image-vulnerability-gate-evidence) for inventory counts, gating, exceptions and resource limits. | Inventory, source contracts and exclusions are executable. The [detailed evidence](#71-container-image-vulnerability-gate-evidence) names their owners and retains the distinction from registry discovery. |
-| LLM Graph Builder remote base images | Upstream source commit `4a412f4688cf4096976045c019edc0a7f6ddcb6b`; `python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`; `node:20@sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5`; `nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8` | The pinned Dockerfiles and all index moves were reviewed. See [dated base-image evidence](#72-llm-graph-builder-base-image-evidence) for content changes, unchanged platforms and the package-closure limitation. | The reviewed baseline must exactly equal the three literal bases discovered from the two pinned Dockerfiles; every nightly check resolves their current multi-platform index digests and fails closed on added, removed, or changed bases. | `.container-scan-exclusions.yml` records only the reviewed registry indexes. `bootstrapper/tests/test_container_security.py` pins the reviewed fixture and ledger evidence, while `scripts.upstream_drift_watch` owns bounded live source and registry verification. |
+| LLM Graph Builder remote base images | Upstream source commit `4a412f4688cf4096976045c019edc0a7f6ddcb6b`; `python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14`; `node:20@sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5`; `nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8` | The pinned Dockerfiles and all index moves were reviewed. See [dated base-image evidence](#72-llm-graph-builder-base-image-evidence) for content changes, unchanged platforms and the package-closure limitation. | The reviewed baseline must exactly equal the three literal bases discovered from the two pinned Dockerfiles; every nightly check resolves their current multi-platform index digests and fails closed on added, removed, or changed bases. | `.container-scan-exclusions.yml` records only the reviewed registry indexes. `bootstrapper/tests/test_container_security.py` pins the reviewed fixture and ledger evidence, while `scripts.upstream_drift_watch` owns bounded live source and registry verification. |
 
 ### 7.1. Container image vulnerability gate evidence
 
@@ -466,6 +466,31 @@ Pinned Trivy 0.74.0 (`aquasec/trivy:0.74.0`, run through Docker on 2026-12-14 wi
 The refresh moves the reviewed digest at `.container-scan-exclusions.yml`, the `test_container_security.py` fixture and the LLM Graph Builder row above. It adds no exception and changes no finding. CVE-2026-140044 stays a fixable HIGH until upstream rebuilds with busybox 1.37.0-r32, as §7.2.15 records.
 
 Limits of this review: only `linux/amd64` and `linux/arm64/v8` were scanned. The scans ran on a local Docker host, not the CI runner, with the Trivy version the workflows pin.
+
+#### 7.2.17. 2026-12-19 — python:3.12-slim rebuild
+
+The Build-validation drift probe failed on PR #2406, the release of #1033. The `python:3.12-slim` index moved from `sha256:5b5fe805...` to `sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763aeb2b380e15d6`.
+
+`docker buildx imagetools inspect` shows new `linux/amd64` and `linux/arm64/v8` manifests: `sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd` and `sha256:94f81d83e0b4004eac3b36d9895112740bd9d5524a2981fe6fb7b3e4324f7170`. Both were built on 2026-12-19 from the same source, `docker-library/python@3d7e95597e56a415d9e4abc0f15877e005d2cb2e`. Both still run Python 3.12.16 on Debian 13.8. The other platform manifests are unchanged.
+
+Pinned Trivy 0.74.0 (`aquasec/trivy:0.74.0`, run through Docker with `--image-src remote --platform` and `--severity HIGH,CRITICAL`, JSON output, no ignore file) scanned both indexes on 2026-12-19. All four scans exited 0:
+
+- New `0f59c3b7`, `linux/amd64`: 49 HIGH, 0 CRITICAL, 0 fixable.
+- New `0f59c3b7`, `linux/arm64/v8`: 49 HIGH, 0 CRITICAL, 0 fixable.
+- Outgoing `5b5fe805`, `linux/amd64`: 60 HIGH, 0 CRITICAL, 11 fixable.
+- Outgoing `5b5fe805`, `linux/arm64/v8`: 60 HIGH, 0 CRITICAL, 11 fixable.
+
+The rebuild adds no finding on either platform. It removes the 11 fixable findings: CVE-2026-107494 and CVE-2026-124709 (OpenSSL), CVE-2026-124851 (`libzstd1`), CVE-2026-136270 (glibc) and CVE-2026-150246 (`login.defs`, `passwd`). The 49 remaining findings are unfixed Debian findings, the same on both indexes.
+
+The refresh moves the reviewed digest at `.container-scan-exclusions.yml`, the `test_container_security.py` fixture and the LLM Graph Builder row above. The Python provenance assertions now point at this section and the new manifests. Limits of this review: only `linux/amd64` and `linux/arm64/v8` were scanned, on a local Docker host rather than the CI runner, with the Trivy version the workflows pin.
+
+#### 7.2.18. 2026-12-19 — python:3.12-slim index updates
+
+Upstream published the 2026-12-19 rebuild one platform at a time, so the `python:3.12-slim` index moved twice more that day after §7.2.17. The `linux/386`, `linux/arm/v7` and `linux/s390x` builds moved it to `sha256:83a3d520...`, and release PR #2406 failed the drift probe. The `linux/arm/v5` and `linux/ppc64le` builds then moved it to `sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14` at 11:09 UTC.
+
+`docker buildx imagetools inspect` shows that both indexes carry the same `linux/amd64` and `linux/arm64/v8` manifests reviewed in §7.2.17: `sha256:c0f2c86b...` and `sha256:94f81d83...`. Atlas builds only those two platforms, so the §7.2.17 scan results still apply. The changed platforms were not scanned, as in §7.2.8, §7.2.11 and §7.2.14.
+
+`linux/riscv64` was still the 2026-11-28 build at this update. When it is rebuilt, the index will move again without changing the reviewed manifests.
 
 ## 8. 2026-09-20 TrueForge Adoption (#1159)
 

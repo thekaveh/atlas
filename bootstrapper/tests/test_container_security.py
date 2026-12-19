@@ -31,7 +31,7 @@ GPU_DOCKERFILE_EXCLUSIONS = {
 REVIEWED_REMOTE_BASE_DIGESTS = {
     "nginx:alpine": "sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8",
     "node:20": "sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5",
-    "python:3.12-slim": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+    "python:3.12-slim": "sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14",
 }
 
 
@@ -1411,9 +1411,9 @@ def test_contract_ledger_records_remote_base_digest_review_provenance() -> None:
     assert "4a412f4688cf4096976045c019edc0a7f6ddcb6b" in ledger
     assert REVIEWED_REMOTE_BASE_DIGESTS["python:3.12-slim"] in ledger
     assert "docker-library/python@3d7e95597e56a415d9e4abc0f15877e005d2cb2e" in ledger
-    assert "sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217" in ledger
-    assert "sha256:d85015f061f0c189e6cc615135bf107d344b9eedcfaaf9d13c45aca0377c6a35" in ledger
-    assert "7.2.14. 2026-11-28 — python:3.12-slim republish" in ledger
+    assert "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd" in ledger
+    assert "sha256:94f81d83e0b4004eac3b36d9895112740bd9d5524a2981fe6fb7b3e4324f7170" in ledger
+    assert "7.2.17. 2026-12-19 — python:3.12-slim rebuild" in ledger
     assert "7.2.15. 2026-12-09 — Nginx rebuild" in ledger
 
 
