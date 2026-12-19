@@ -14,4 +14,4 @@ builds:
 remote_base_digests:
   nginx:alpine: sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
   node:20: sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5
-  python:3.12-slim: sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763aeb2b380e15d6
+  python:3.12-slim: sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
