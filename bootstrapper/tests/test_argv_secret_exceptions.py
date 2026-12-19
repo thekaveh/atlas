@@ -3,21 +3,24 @@
 Any host user can read process arguments. The maintainer accepted two kinds on
 2026-12-04, documented in the backup and MinIO READMEs: the backup HMAC key on
 `openssl -macopt` (no stdin or file form) and the MinIO service-account secret on
-`mc admin user svcacct --secret-key` (flag value only). A new site fails here.
+`mc admin user svcacct --secret-key` (flag value only). On 2026-12-18 the owner
+accepted two more HMAC sites for the signed Storage manifest (#1033): its signing
+in `backup-all.sh` and its check in `restore-storage.sh`. A new site fails here.
 """
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
 _HMAC_ARGV_SITES = {
-    "backup-all.sh": 2,
+    "backup-all.sh": 3,
     "database-snapshots.sh": 2,
     "restore-databases.sh": 1,
     "restore-postgres.sh": 2,
+    "restore-storage.sh": 1,
 }
 
 
-def test_backup_hmac_argv_sites_are_the_accepted_seven():
+def test_backup_hmac_argv_sites_are_the_accepted_nine():
     scripts = REPO / "services/backup/init/scripts"
     found = {}
     for script in sorted(scripts.glob("*.sh")):
