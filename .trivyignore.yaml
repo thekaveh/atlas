@@ -2,7 +2,8 @@
 # carry a concrete risk statement, and expire; scripts.container_security rejects
 # broad, undocumented, duplicate, or stale entries before a scan can run.
 #
-# Current status (2026-12-15, #1972): 391 rows; every row expires 2027-02-12; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate). The owner renewed the
+# Current status (2026-12-19, #2300): 398 rows; every row expires 2027-02-12; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
+# 8 rows cover the Silo RELEASE.2026-11-12 server image, accepted by the owner on 2026-12-18 (#2300). The owner renewed the
 # rows that expired on 2026-11-30 on 2026-11-14 (#2043, #2047). The counts and dates in
 # the review notes below are historical.
 #
@@ -6043,3 +6044,135 @@ vulnerabilities:
       Jenkins LTS digest ships a plugin manager built against Jackson 2.21.7 or
       newer (#1329).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
+  - id: CVE-2026-136270
+    purls:
+      - "pkg:rpm/redhat/glibc@2.34-285.el9_9?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc@2.34-285.el9_9?arch=aarch64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-common@2.34-285.el9_9?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-common@2.34-285.el9_9?arch=aarch64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-minimal-langpack@2.34-285.el9_9?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-minimal-langpack@2.34-285.el9_9?arch=aarch64&distro=redhat-9.9"
+    expired_at: 2027-02-12
+    statement: >-
+      glibc 2.34-285.el9_9 in the UBI 9 base of the services/minio server image
+      (pgsty/silo RELEASE.2026-11-12T00-00-00Z). The flaw passes an unsanitized
+      OUTPUT_CHARSET to setuid (AT_SECURE) programs. The image has no setuid or
+      setgid file and runs its entrypoint as root, so the path has no setuid
+      target to escalate into. The fixed package 2.34-290.el9_9.2 is not in this
+      upstream build. Accepted by the owner on 2026-12-18 (#2300); remove when a
+      Silo release ships the fixed glibc.
+  - id: CVE-2026-39414
+    paths:
+      - "usr/bin/silo"
+    purls:
+      - "pkg:golang/github.com/minio/minio@v0.0.0-20261112032852-44e848fedf8c"
+    expired_at: 2027-02-12
+    statement: >-
+      False positive in /usr/bin/silo in the services/minio server image
+      (pgsty/silo RELEASE.2026-11-12T00-00-00Z), source revision 44e848fedf8c. The
+      fork reports the MinIO module under a pseudo-version Trivy cannot order
+      against MinIO's RELEASE tags, so it matches the "before RELEASE.2025-12-20"
+      range. At that revision internal/s3select/csv/reader.go nextSplit reads with
+      ReadSlice and returns errOverMaxRecordSize past the S3 Select record limit
+      (checked 2026-12-19). Re-verify the reader on every Silo bump. Accepted by
+      the owner on 2026-12-18 (#2300).
+  - id: CVE-2026-97044
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+      - "pkg:golang/golang.org/x/net@v0.62.0"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib and golang.org/x/net 0.62.0 in the silo server and mcli
+      client of the services/minio server image (pgsty/silo
+      RELEASE.2026-11-12T00-00-00Z). Converting a long, invalid Unicode hostname
+      to ASCII can burn CPU (denial of service). Silo publishes S3 on the stack
+      network and on 127.0.0.1 by default (HOST_BIND_IP), so a caller must already
+      reach the stack. Fixed in Go 1.27.5 and golang.org/x/net 0.64.0, which this
+      upstream build does not carry. Accepted by the owner on 2026-12-18 (#2300);
+      remove when a Silo release ships Go 1.27.5 or later.
+  - id: CVE-2026-97047
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+      - "pkg:golang/golang.org/x/net@v0.62.0"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib and golang.org/x/net 0.62.0 in the silo server and mcli
+      client of the services/minio server image (pgsty/silo
+      RELEASE.2026-11-12T00-00-00Z). A backend that returns very many trailers can
+      make net/http ReverseProxy spend excess CPU; Silo does not proxy to an
+      untrusted backend. Silo publishes S3 on the stack network and on 127.0.0.1
+      by default (HOST_BIND_IP), so a caller must already reach the stack. Fixed
+      in Go 1.27.5 and golang.org/x/net 0.64.0, which this upstream build does not
+      carry. Accepted by the owner on 2026-12-18 (#2300); remove when a Silo
+      release ships Go 1.27.5 or later.
+  - id: CVE-2026-97048
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib in the silo server and mcli client of the services/minio
+      server image (pgsty/silo RELEASE.2026-11-12T00-00-00Z). A Content-Type or
+      Content-Disposition header with many unused RFC 2231 continuation parameters
+      causes excess allocation while parsing (denial of service). Silo publishes
+      S3 on the stack network and on 127.0.0.1 by default (HOST_BIND_IP), so a
+      caller must already reach the stack. Fixed in Go 1.27.5 and golang.org/x/net
+      0.64.0, which this upstream build does not carry. Accepted by the owner on
+      2026-12-18 (#2300); remove when a Silo release ships Go 1.27.5 or later.
+  - id: CVE-2026-97049
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib in the silo server and mcli client of the services/minio
+      server image (pgsty/silo RELEASE.2026-11-12T00-00-00Z). A long
+      Content-Disposition header pins its whole value in memory while only the
+      field and file name count against parsing limits (denial of service). Silo
+      publishes S3 on the stack network and on 127.0.0.1 by default
+      (HOST_BIND_IP), so a caller must already reach the stack. Fixed in Go 1.27.5
+      and golang.org/x/net 0.64.0, which this upstream build does not carry.
+      Accepted by the owner on 2026-12-18 (#2300); remove when a Silo release
+      ships Go 1.27.5 or later.
+  - id: CVE-2026-97050
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib in the silo server and mcli client of the services/minio
+      server image (pgsty/silo RELEASE.2026-11-12T00-00-00Z). encoding/json with
+      legacy error semantics can build very many error values from malicious input
+      (CPU and memory denial of service). Silo publishes S3 on the stack network
+      and on 127.0.0.1 by default (HOST_BIND_IP), so a caller must already reach
+      the stack. Fixed in Go 1.27.5 and golang.org/x/net 0.64.0, which this
+      upstream build does not carry. Accepted by the owner on 2026-12-18 (#2300);
+      remove when a Silo release ships Go 1.27.5 or later.
+  - id: CVE-2026-97053
+    paths:
+      - "usr/bin/silo"
+      - "usr/bin/mcli"
+    purls:
+      - "pkg:golang/stdlib@v1.27.4"
+    expired_at: 2027-02-12
+    statement: >-
+      Go 1.27.4 stdlib in the silo server and mcli client of the services/minio
+      server image (pgsty/silo RELEASE.2026-11-12T00-00-00Z). An https:// proxy
+      can see a plain-HTTP request a net/http client sends through it. Atlas
+      configures no HTTPS proxy for Silo or mcli. Silo publishes S3 on the stack
+      network and on 127.0.0.1 by default (HOST_BIND_IP), so a caller must already
+      reach the stack. Fixed in Go 1.27.5 and golang.org/x/net 0.64.0, which this
+      upstream build does not carry. Accepted by the owner on 2026-12-18 (#2300);
+      remove when a Silo release ships Go 1.27.5 or later.
