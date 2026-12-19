@@ -6,7 +6,12 @@ import subprocess
 from pathlib import Path
 
 from .models import PostprocessParams
-from .normalizer import NormalizationValueError, NormalizationWorkLimitError, normalize_glb
+from .normalizer import (
+    NormalizationValueError,
+    NormalizationWorkLimitError,
+    _glb_json_chunk,
+    normalize_glb,
+)
 
 
 class GltfTransformError(RuntimeError):
@@ -43,9 +48,11 @@ def run_gltf_transform(input_path: Path, output_path: Path, params: PostprocessP
             "optimize",
             str(normalized),
             str(output_path),
-            "--instance",
             "--weld",
         ]
+        # Flatten, join and instancing remove named nodes, so they run only on opt-in (#2276).
+        join = "true" if params.join else "false"
+        command.extend(["--flatten", join, "--join", join, "--instance", join])
         ratio = params.effective_simplify_ratio
         # gltf-transform 4.5 defaults --simplify to true and --compress to
         # meshopt, so "not requested" must be spelled out as false.
@@ -72,3 +79,16 @@ def run_gltf_transform(input_path: Path, output_path: Path, params: PostprocessP
         raise GltfTransformError(
             f"glTF transform command failed with exit code {exc.returncode}"
         ) from exc
+    _require_nodes(output_path, params.required_nodes)
+
+
+def _require_nodes(output_path: Path, required: list[str]) -> None:
+    if not required:
+        return
+    doc = _glb_json_chunk(output_path.read_bytes())
+    if doc is None:
+        raise GltfTransformError("output GLB could not be read to check required_nodes")
+    names = {n.get("name") for n in doc.get("nodes", []) if isinstance(n, dict)}
+    missing = [name for name in required if name not in names]
+    if missing:
+        raise GltfTransformError("required nodes missing from the output: " + ", ".join(missing))

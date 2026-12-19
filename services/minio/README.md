@@ -7,7 +7,7 @@ S3-compatible object storage for the artifact tier of the stack. It complements 
 - Supabase Storage is the app-tier surface: row-level-security uploads, signed URLs, files up to 50 MB.
 - MinIO is the artifact-tier surface for high-throughput, large-blob workloads.
 
-The container runs [Silo](https://github.com/pgsty/silo) (`pgsty/silo` and `pgsty/mc`), the Pigsty-maintained fork of the archived MinIO community server. MinIO no longer publishes community images, and `quay.io/minio` refuses anonymous pulls. Silo keeps MinIO's S3 API, `MINIO_*` environment, `/minio/*` routes and `mc admin` surface, so everything below applies. The long-term server choice is tracked in [#1277](https://github.com/thekaveh/atlas/issues/1277).
+The container runs [Silo](https://github.com/pgsty/silo) (`pgsty/silo` and `pgsty/mc`), the Pigsty-maintained fork of the archived MinIO community server. MinIO no longer publishes community images, and `quay.io/minio` refuses anonymous pulls. Silo keeps MinIO's S3 API, `MINIO_*` environment, `/minio/*` routes and `mc admin` surface, so everything below applies. Atlas stays on Silo; the decision and revisit triggers are in the [external contract ledger](../../docs/maintenance/external-contract-ledger.md) ([#1277](https://github.com/thekaveh/atlas/issues/1277)).
 
 ## 2. Endpoints
 
@@ -242,6 +242,6 @@ _No high-confidence opportunities identified._
 <a id="106-future--unused-features-in-this-service"></a>
 
 - **Bucket notifications (webhook/Redis/NATS targets)** — *Why pursue:* MinIO can POST object-created events to a webhook or Redis stream. Backend, n8n and Weaviate could react to uploads instead of polling. *Effort:* medium.
-- **Object lifecycle rules for the remaining buckets, and versioning** — *Why pursue:* expiry rules for `spark-history` and the Langfuse `events/` prefix shipped (#1360). The `jupyter` bucket and the proposed ComfyUI upload hook (§12.4) still grow without limit, and no bucket keeps object versions. Add more `apply_expiry_rule` calls in `init-minio.sh`, and add versioning separately. *Effort:* small.
+- **Object lifecycle rules for the remaining buckets, and versioning** — *Why pursue:* `spark-history` and the Langfuse `events/` prefix expire (#1360). The Iceberg smoke prefix in `landing` and `checkpoints` expires after `MINIO_ICEBERG_SMOKE_RETENTION_DAYS` days (#2309). `minio-init` replaces each bucket's rule set, so hand-set rules do not survive. The `jupyter` bucket and the proposed ComfyUI upload hook (§12.4) still grow without limit, and no bucket keeps versions. Add `apply_expiry_rule` calls in `init-minio.sh`; add versioning separately. *Effort:* small.
 - **Server-side encryption (SSE-S3 / SSE-KMS)** — *Why pursue:* the stack stores secrets and user uploads in plaintext on the host volume. SSE-S3 with a generated KEK encrypts at rest with no consumer change. *Effort:* medium.
 - **STS / AssumeRole for per-user JupyterHub creds** — *Why pursue:* replaces the single shared `MINIO_JUPYTER_*` credential with short-lived per-user tokens. *Effort:* large.

@@ -11,15 +11,13 @@ chonkie>=1.7.0,<2
 # DiskCacheBackend or reads an attacker-written pickle cache entry.
 ragas==0.4.4
 ollama>=0.6.2
-langchain>=0.3.0
-# Ragas 0.4.4 guards its langchain_community vertexai import, so this cap is no
-# longer needed for import. It stays until the LangChain 1.x pass decides the
-# langchain-community line (docs/strategy/langchain-stack-evaluation.md).
-langchain-community>=0.3.0,<0.4
+langchain>=1.0
+# Cap lifted: LangChain 1.x resolves with langchain-community 0.4 and Ragas 0.4.4 (#2268).
+langchain-community>=0.3.0
 # langchain-openai is NOT pulled in by langchain/langchain-community —
 # notebook 02_langchain_rag imports it directly (ModuleNotFoundError
 # at cell 1 without this pin).
-langchain-openai>=0.2.0
+langchain-openai>=1.0
 # Keep the fixed v3 streaming identifier handling across lock refreshes.
 langgraph-sdk>=0.4.6
 # openai was previously only transitive (via llama-index); notebook

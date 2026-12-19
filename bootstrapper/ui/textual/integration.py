@@ -24,6 +24,7 @@ from textual.app import App
 from textual.binding import Binding
 
 from core.launch_outcome import DETACH, record_interrupt as _record_interrupt
+from core.wizard_draft import resume_saved_draft
 
 
 _THEME_PATH = Path(__file__).parent / "theme.css"
@@ -1455,6 +1456,14 @@ def run_setup_flow(
         | consumer_override_keys(_consumer_declared_source_keys, services_info),
     )
 
+    # Saved setup draft (#1199): offered before the TUI starts.
+    _resumed_selections = resume_saved_draft(
+        config_parser, steps,
+        pinned_titles=frozenset(
+            title for title, value in ((PICKER_STEP_TITLE, track), (PROFILE_STEP_TITLE, profile)) if value
+        ),
+    )
+
     class _SetupApp(GuardedQuitMixin, App):
         CSS_PATH = str(_THEME_PATH)
         # TITLE is set dynamically in on_mount so it honors BRAND_NAME
@@ -1480,6 +1489,7 @@ def run_setup_flow(
                 cloud_apis=cloud_summaries,
                 consumers=consumer_summaries,
                 prefilled_selections=(_prefilled if _prefilled else None),
+                resumed_selections=_resumed_selections,
                 track_display_name=_track_display_name,
                 no_splash=no_splash,
                 on_launch_result=lambda code: state_holder.update(exit_code=code, launch_result=code),

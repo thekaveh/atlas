@@ -49,6 +49,7 @@
 #   precision                 optional: bf16 | fp16 | fp8
 #   variant                   optional variant label (for example mps-safe)
 #   host_constraints          optional list of host constraints (for example mps)
+#   supported_sources         optional list of COMFYUI_SOURCE values that can run the model
 #   license_name              human-readable model-weight license
 #   license_url               immutable authoritative license URL
 #   license_restrictions      material operator obligations shown in the wizard
@@ -219,6 +220,7 @@ models:
   # shell download plan deduplicates those shared target paths.
 
   - name: krea2-turbo-bf16
+    supported_sources: [localhost, managed-localhost-mps]
     family: Krea 2
     category: diffusion_models
     size_gb: 35.412858238
@@ -268,6 +270,7 @@ models:
         precision: bf16
 
   - name: krea2-raw-bf16
+    supported_sources: [localhost, managed-localhost-mps]
     family: Krea 2
     category: diffusion_models
     size_gb: 35.412858238
@@ -334,6 +337,7 @@ models:
   # advertises both, but identity fidelity may differ on Turbo — worth knowing
   # before paying for a 35 GB Raw download to find out.
   - name: krea2-identity-edit-v1-2
+    supported_sources: [localhost, managed-localhost-mps]
     family: Krea 2
     category: lora
     size_gb: 1.828256432
@@ -372,6 +376,7 @@ models:
   # target_dir overrides the mesh_model default (mesh_models) to checkpoints.
 
   - name: hunyuan3d-2
+    supported_sources: [localhost, managed-localhost-mps]
     family: Hunyuan3D-2
     category: mesh_model
     target_dir: checkpoints

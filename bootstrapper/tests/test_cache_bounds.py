@@ -173,7 +173,7 @@ def test_the_redis_docs_name_the_evictable_coordination_leases():
     rag_store = (backend / "rag_ingestion" / "store.py").read_text(encoding="utf-8")
     celery = (backend / "celery_app.py").read_text(encoding="utf-8")
     assert '_LEASE_PREFIX = "atlas:rag:execution:"' in rag_store
-    assert "redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])" in celery
+    assert "lease_put(KEYS[1]" in celery
     assert 'f"atlas:celery:memory-execution:{task_id}"' in celery
 
     readme = (REPO_ROOT / "services" / "redis" / "README.md").read_text(encoding="utf-8")

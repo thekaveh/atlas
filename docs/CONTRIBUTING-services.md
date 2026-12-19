@@ -14,6 +14,7 @@ The thin top-level `docker-compose.yml` merges fragments via Compose's native `i
 
 Each step links to its deep-dive section.
 
+- [ ] **Decide whether the service should exist, and write its admission record** → [Admission](#23-admission-should-this-service-exist)
 - [ ] **Study the candidate service's upstream docs** (license, default port, API shape, runtime deps) → [Pre-flight](#4-pre-flight--study-the-candidate-service)
 - [ ] **Pick a folder flavor** → [Decision 1](#5-decision-1--folder-flavor-container-virtual-or-doc-only)
 - [ ] **Pick a category** → [Decision 2](#6-decision-2--category)
@@ -973,7 +974,8 @@ cross-manifest rules; do not edit it by hand.
 | `unique_env_vars` | `duplicate_env_var` | Each environment variable has exactly one owning manifest. |
 | `unique_containers` | `duplicate_container` | Each Compose container name has exactly one owning manifest. |
 | `unique_capabilities` | `duplicate_capability` | Capability names are unique within each manifest. |
-| `support_evidence` | `support_stable_without_release_evidence` | A stable support tier cites evidence gathered at a release tag. |
+| `admission_record` | `admission_missing`, `admission_owner_missing`, `new_service_default_not_disabled` | A new service declares an admission record, an owner and a disabled default. |
+| `support_evidence` | `support_stable_without_release_evidence`, `support_stable_without_admission_evidence` | A stable support tier cites evidence gathered at a release tag. |
 | `data_flow_targets` | `data_flow_unknown_target`, `data_flow_duplicate_target`, `data_flow_missing_evidence` | Every runtime data-flow target names a manifest or approved aggregate documentation folder, appears once, and any repo-path evidence exists. |
 | `dependency_closure` | `unknown_dependency` | Required and optional dependencies name existing manifests. |
 | `export_consumer_closure` | `unknown_consumer` | Every exported-variable consumer names an existing manifest. |
@@ -1092,6 +1094,7 @@ though containers do not consume them directly:
 - `support:` — the family's support tier and its evidence.
     - Required keys: `tier` (`stable`, `experimental`, `community`, `unsupported`), `evidence` and `evidence_revision`.
     - `evidence` is a one-line pointer to the qualification run, or a plain statement that none exists. `evidence_revision` is the release tag or full commit. Optional keys: `owner` and one-line `limitations`.
+    - `admission:` — a new service's admission record: six required keys, three optional. See [section 23](#23-admission-should-this-service-exist).
     - A selectable family is not thereby validated: every family starts `experimental`. `stable` needs cited cold-start, workflow and upgrade evidence from a release tag. The validator rejects a bare commit (`support_stable_without_release_evidence`), and a test checks that the tag is in the release record.
     - The tier appears in the generated catalog's *Support* column and at the top of each README's *Capabilities & limitations* section. Every non-stable family also gets a `[support: …]` badge on its wizard prompt.
 - `images[].notes` — free-form note on what the image is used for. Not read
@@ -1139,3 +1142,35 @@ though containers do not consume them directly:
 Every manifest, including `virtual: true` manifests, must resolve to safe
 documentation or carry a validated exception. Doc-only folders have no
 manifest and remain outside this rule.
+
+
+## 23. Admission: should this service exist?
+
+Adding a service adds a compatibility duty for as long as it ships. Before you write the manifest, decide whether the service should exist at all, and record that decision in `support.admission`.
+
+Required keys (each a non-empty string):
+
+- `use_case`: the problem this service solves for an Atlas consumer.
+- `overlap`: which existing service already covers part of it, and why this one is not a duplicate.
+- `platforms`: the platforms the service supports (for example `linux/amd64, linux/arm64`).
+- `license`: the upstream license.
+- `resource_envelope`: the CPU, memory and disk it needs at its default size.
+- `exit_criteria`: the condition under which the service is retired (see section 24).
+
+Optional keys: `model_obligations` (model licenses and use terms the service depends on), `cold_start_evidence` and `workflow_evidence`. A `stable` tier requires the last two, each citing a qualification run.
+
+Also required: `support.owner`, a person or team that maintains the promise.
+
+Every new service defaults to `sources.default: disabled`. An operator opts in. An `experimental` service with any other default fails validation (`new_service_default_not_disabled`).
+
+Existing services are grandfathered. The validator's `ADMISSION_GRANDFATHERED` list names them, so this section applies to new services only.
+
+## 24. Retiring a service
+
+A service nobody maintains is a liability. Retire it in three steps:
+
+1. Mark it `unsupported`. Set `support.tier: unsupported` and state the reason in `support.limitations`. Keep the manifest, so the reason stays visible.
+2. Keep it for one full release after the tier changes. Operators and consumers can migrate in that window. Its README must name the replacement, or say that none exists.
+3. Remove it. Delete the folder in a pull request that also updates `tracks.yml`, the discovery test and the docs. A consumer that still declares it then fails at manifest load, with a message that names the replacement.
+
+A service that meets its `exit_criteria` moves to step 1 without waiting for a maintainer to act.

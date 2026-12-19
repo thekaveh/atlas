@@ -252,6 +252,98 @@ def _check_unique_capabilities(manifests: list[Manifest]) -> list[ValidationIssu
     return issues
 
 
+ADMISSION_GRANDFATHERED = frozenset({
+    "airflow",
+    "asset-baker",
+    "asset-worker",
+    "backend",
+    "backup",
+    "blender-mcp",
+    "celery",
+    "chatterbox",
+    "cloud-providers",
+    "cloudflared",
+    "comfyui",
+    "crawl4ai",
+    "docling",
+    "docling-lightrag-adapter",
+    "fal",
+    "globals",
+    "grafana",
+    "hermes",
+    "iceberg-rest",
+    "jenkins",
+    "jupyterhub",
+    "kong",
+    "label-studio",
+    "langfuse",
+    "lightrag",
+    "litellm",
+    "llm-graph-builder",
+    "local-deep-researcher",
+    "loki",
+    "mcp-servers",
+    "minio",
+    "mlflow",
+    "n8n",
+    "neo4j",
+    "ollama",
+    "open-webui",
+    "openclaw",
+    "otel-collector",
+    "parakeet",
+    "prometheus",
+    "ray",
+    "redis",
+    "redpanda",
+    "searxng",
+    "spark",
+    "speaches",
+    "speech-gate",
+    "supabase",
+    "supavisor",
+    "tei-reranker",
+    "tempo",
+    "tika",
+    "trino",
+    "trueforge",
+    "tts-provider",
+    "verba",
+    "vllm-metal",
+    "weaviate",
+    "zeppelin",
+})
+
+
+def _check_admission(manifests: list[Manifest]) -> list[ValidationIssue]:
+    """A new service states why it exists, names its owner and defaults to disabled (#1203).
+
+    Grandfathered services are exempt. Virtual manifests and manifests without a
+    ``sources`` block have no default to check.
+    """
+    issues: list[ValidationIssue] = []
+    for manifest in manifests:
+        if manifest.name in ADMISSION_GRANDFATHERED or manifest.virtual:
+            continue
+        support = manifest.support
+        if not support.admission:
+            issues.append(ValidationIssue(
+                kind="admission_missing", manifest=manifest.name,
+                message="a new service needs a support.admission record (see docs/CONTRIBUTING-services.md section 23)",
+            ))
+        if not support.owner:
+            issues.append(ValidationIssue(
+                kind="admission_owner_missing", manifest=manifest.name,
+                message="a new service needs support.owner",
+            ))
+        if support.tier == "experimental" and manifest.sources is not None and manifest.sources.default != "disabled":
+            issues.append(ValidationIssue(
+                kind="new_service_default_not_disabled", manifest=manifest.name,
+                message=f"a new experimental service defaults to 'disabled', got '{manifest.sources.default}'",
+            ))
+    return issues
+
+
 def _check_support_evidence(manifests: list[Manifest]) -> list[ValidationIssue]:
     """A stable tier must cite evidence gathered at a release tag, not a bare commit."""
     issues: list[ValidationIssue] = []
@@ -268,6 +360,14 @@ def _check_support_evidence(manifests: list[Manifest]) -> list[ValidationIssue]:
                     ),
                 )
             )
+        if support.declared and support.tier == "stable":
+            for field_name in ("cold_start_evidence", "workflow_evidence"):
+                if not support.admission.get(field_name):
+                    issues.append(ValidationIssue(
+                        kind="support_stable_without_admission_evidence",
+                        manifest=manifest.name,
+                        message=f"support tier 'stable' needs admission.{field_name} citing a qualification run",
+                    ))
     return issues
 
 
@@ -1454,8 +1554,14 @@ VALIDATOR_RULES: tuple[ValidatorRule, ...] = (
         _check_unique_capabilities,
     ),
     ValidatorRule(
+        "admission_record",
+        ("admission_missing", "admission_owner_missing", "new_service_default_not_disabled"),
+        "A new service declares an admission record, an owner and a disabled default.",
+        _check_admission,
+    ),
+    ValidatorRule(
         "support_evidence",
-        ("support_stable_without_release_evidence",),
+        ("support_stable_without_release_evidence", "support_stable_without_admission_evidence"),
         "A stable support tier cites evidence gathered at a release tag.",
         _check_support_evidence,
     ),

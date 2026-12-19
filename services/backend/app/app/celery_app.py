@@ -9,6 +9,7 @@ from celery import Celery, states
 from celery.signals import worker_process_init
 
 from observability import configure_celery_otel
+from redis_lease import LEASE_LUA, _lease_body, maybe_reap
 
 
 logger = logging.getLogger(__name__)
@@ -185,6 +186,9 @@ def _coordination_redis():
     )
 
 
+_MEMORY_EXECUTION_PREFIX = "atlas:celery:memory-execution:"
+
+
 def memory_execution_lease_seconds() -> int:
     return _worker_limits["task_time_limit"] + 60
 
@@ -197,20 +201,25 @@ def claim_memory_execution(
     client = _coordination_redis()
     try:
         key = _memory_execution_key(task_id)
-        if client.set(
+        maybe_reap(client, _MEMORY_EXECUTION_PREFIX)
+        if client.eval(
+            LEASE_LUA
+            + "if lease_get(KEYS[1]) == nil then "
+            "lease_put(KEYS[1], ARGV[1], tonumber(ARGV[2])) return 1 end return 0",
+            1,
             key,
             f"running:{owner}",
-            nx=True,
-            ex=memory_execution_lease_seconds(),
+            memory_execution_lease_seconds(),
         ):
             return "claimed", None
-        current = client.get(key) or ""
+        current = _lease_body(client.get(key)) or ""
         if current.startswith("done:"):
             return "done", json.loads(current.removeprefix("done:"))
         if recovery_owner and current == f"running:{recovery_owner}":
             refreshed = client.eval(
-                "if redis.call('GET', KEYS[1]) == ARGV[1] then "
-                "return redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) "
+                LEASE_LUA
+                + "if lease_get(KEYS[1]) == ARGV[1] then "
+                "lease_put(KEYS[1], ARGV[2], tonumber(ARGV[3])) return 1 "
                 "else return 0 end",
                 1,
                 key,
@@ -231,7 +240,8 @@ def release_memory_execution(task_id: str, owner: str) -> bool:
     try:
         return bool(
             client.eval(
-                "if redis.call('GET', KEYS[1]) == ARGV[1] then "
+                LEASE_LUA
+                + "if lease_get(KEYS[1]) == ARGV[1] then "
                 "return redis.call('DEL', KEYS[1]) else return 0 end",
                 1,
                 _memory_execution_key(task_id),
@@ -251,8 +261,9 @@ def complete_memory_execution(
     try:
         return bool(
             client.eval(
-                "if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end "
-                "redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]); return 1",
+                LEASE_LUA
+                + "if lease_get(KEYS[1]) ~= ARGV[1] then return 0 end "
+                "lease_put(KEYS[1], ARGV[2], tonumber(ARGV[3])); return 1",
                 1,
                 _memory_execution_key(task_id),
                 f"running:{owner}",

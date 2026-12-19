@@ -16,12 +16,16 @@ import time
 from typing import Callable, Iterable, List, Optional
 
 from core.process_runner import (
-    one_shot_state, poll_one_shots, run_with_deadline, sleep_unless_stopped,
+    _CommandInterrupted, one_shot_state, poll_one_shots, run_with_deadline, sleep_unless_stopped,
     validate_compose_status_rows,
 )
 from pathlib import Path
 from core.config_parser import ConfigParser
 from core.project_containers import project_port_holders, remove_project_leftovers
+
+# Subcommands that can start a BuildKit build (`up` builds a missing image even
+# without --build); an interrupt during one of them may leave that build running.
+COMPOSE_BUILD_SUBCOMMANDS = frozenset({"build", "up", "create", "run"})
 
 
 _COMPOSE_PROBE_TIMEOUT_SECONDS = 60.0
@@ -365,12 +369,13 @@ class DockerManager:
             # active scroll region.
             try:
                 return run_compose_child(full_cmd, str(self.root_dir), self.output_sink)
-            except KeyboardInterrupt:
+            except (KeyboardInterrupt, _CommandInterrupted):
                 # `docker compose up --build` drives BuildKit inside the Docker
-                # daemon, so the build is not ours to stop reliably: it can
-                # finish after the abort and create containers for a run the
-                # operator already abandoned. Say so, because silence is what
-                # makes an interrupted run look like a broken source toggle.
+                # daemon. run_compose_child now signals compose's whole process
+                # group, which stopped the build on Docker 29.9.3 (#2258), but
+                # #1001 saw a build finish after the abort and create containers
+                # for a run the operator already abandoned. Say so, because
+                # silence makes an interrupted run look like a broken toggle.
                 #
                 # Only say it when a build could actually be in flight. This
                 # helper also runs `ps`, `logs -f`, `restart` and `down`, and
@@ -384,7 +389,7 @@ class DockerManager:
                 # can over-match a service literally named `up`, which is the
                 # safe direction: an extra warning costs a glance, a missing
                 # one costs the containers an abandoned build left behind.
-                if {"build", "up", "create", "run"}.intersection(args):
+                if COMPOSE_BUILD_SUBCOMMANDS.intersection(args):
                     self._report_interrupted_compose(resolved_project_name)
                 raise
         except Exception as e:
@@ -1175,7 +1180,20 @@ class DockerManager:
         disabled — which reads exactly like a broken source toggle. Naming that
         possibility, and where to look, is what separates the two.
         """
-        self._on_command(
+        self._on_command(self._interrupted_compose_text(project_name))
+
+    def interrupted_compose_warning(self, args, project_name: str) -> Optional[str]:
+        """The interrupt warning when ``args`` could have started a build, else ``None``.
+
+        The TUI cancel path uses this so it warns exactly where the terminal path does.
+        """
+        if COMPOSE_BUILD_SUBCOMMANDS.intersection(args):
+            return self._interrupted_compose_text(project_name)
+        return None
+
+    @staticmethod
+    def _interrupted_compose_text(project_name: str) -> str:
+        return (
             "⚠ Interrupted. The image build runs inside the Docker daemon and "
             "may still be running; it can still create containers for this run.\n"
             "  Check before drawing conclusions: docker ps --filter "

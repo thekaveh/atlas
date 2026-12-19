@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from redis_lease import LEASE_LUA, maybe_reap
 from shared_state import backend_state_store_mode, redis_url
 
 from .models import (
@@ -803,7 +804,7 @@ end
 return blob
 """
 
-    _CLAIM_EXECUTION_SCRIPT = """
+    _CLAIM_EXECUTION_SCRIPT = LEASE_LUA + """
 local blob = redis.call('GET', KEYS[1])
 if not blob then return 0 end
 local record = cjson.decode(blob)
@@ -811,26 +812,26 @@ if record.status == 'completed' or record.status == 'failed'
    or record.status == 'cancelled' then
     return 0
 end
-local current = redis.call('GET', KEYS[2])
+local current = lease_get(KEYS[2])
 if not current then
-    redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2])
+    lease_put(KEYS[2], ARGV[1], tonumber(ARGV[2]))
     return 1
 end
 if ARGV[3] ~= '' and current == ARGV[3] and ARGV[1] ~= ARGV[3] then
-    redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2])
+    lease_put(KEYS[2], ARGV[1], tonumber(ARGV[2]))
     return 1
 end
 return 0
 """
 
-    _RENEW_EXECUTION_SCRIPT = """
-if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
-redis.call('EXPIRE', KEYS[1], ARGV[2])
+    _RENEW_EXECUTION_SCRIPT = LEASE_LUA + """
+if lease_get(KEYS[1]) ~= ARGV[1] then return 0 end
+lease_put(KEYS[1], ARGV[1], tonumber(ARGV[2]))
 return 1
 """
 
-    _SAVE_CLAIMED_SCRIPT = _SCORE_RESERVATION_SCRIPT + """
-if redis.call('GET', KEYS[4]) ~= ARGV[3] then return 0 end
+    _SAVE_CLAIMED_SCRIPT = LEASE_LUA + _SCORE_RESERVATION_SCRIPT + """
+if lease_get(KEYS[4]) ~= ARGV[3] then return 0 end
 local incoming = cjson.decode(ARGV[1])
 local current_blob = redis.call('GET', KEYS[1])
 if not current_blob then return 0 end
@@ -936,8 +937,8 @@ end
 return 1
 """
 
-    _PUBLICATION_RECORD_SCRIPT = """
-if redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
+    _PUBLICATION_RECORD_SCRIPT = LEASE_LUA + """
+if lease_get(KEYS[2]) ~= ARGV[1] then return 0 end
 local blob = redis.call('GET', KEYS[1])
 if not blob then return 0 end
 local record = cjson.decode(blob)
@@ -1001,8 +1002,8 @@ end
 return 1
 """
 
-    _RELEASE_EXECUTION_SCRIPT = """
-if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+    _RELEASE_EXECUTION_SCRIPT = LEASE_LUA + """
+if lease_get(KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('DEL', KEYS[1])
 return 1
 """
@@ -1199,6 +1200,7 @@ return 1
         return IngestionRecord.from_dict(json.loads(result)) if result else None
 
     def claim_execution(self, ingestion_id: str, claim: ExecutionClaim) -> bool:
+        maybe_reap(self._redis, _LEASE_PREFIX)
         return bool(
             self._redis.eval(
                 self._CLAIM_EXECUTION_SCRIPT,

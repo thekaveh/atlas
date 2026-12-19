@@ -15,7 +15,7 @@ Where to start: choose models in §6 and queue a workflow through the API (§6, 
 
 ## 1. Overview
 
-Image: `ghcr.io/ai-dock/comfyui:v2-cpu-22.04-v0.2.7` (CPU default). `COMFYUI_REF=696672905fd17af2654ced11e3ab590d6a555996` is the commit the image already runs (ComfyUI v0.2.7), so the AI-Dock update is a no-op. A move to v0.27.0 is a separate decision (ticket #2107).
+Image: `ghcr.io/ai-dock/comfyui:v2-cpu-22.04-v0.2.7` (CPU default). `COMFYUI_REF=696672905fd17af2654ced11e3ab590d6a555996` is the commit the image already runs (ComfyUI v0.2.7), so the AI-Dock update is a no-op. A move to v0.27.0 is a separate decision (ticket #2107). The container core (v0.2.7) has no `POST /api/jobs/{job_id}/cancel` route, so cancelling one job by id works only on `managed-localhost-mps` (core v0.27.0).
 
 **`container-gpu` is not GPU-accelerated.** `COMFYUI_IMAGE` stays the CPU image (which forces `--cpu`), and the fragment reserves no NVIDIA device. So `container-gpu` behaves like `container-cpu`, also when `COMFYUI_SOURCE=auto` selects it on NVIDIA hosts. A CUDA ai-dock image alone does not help without a GPU reservation.
 
@@ -189,7 +189,7 @@ docker run --rm -v <project>-comfyui-models:/m alpine \
 
 **Backend REST view.** `GET /comfyui/db/models?active_only=true` on the backend returns the active catalog rows for Open WebUI and n8n.
 
-**Media gateway.** The backend's `POST /media/generate` with `provider=comfyui, modality=image` builds and submits a ComfyUI graph: an SD1.5/SDXL checkpoint graph, or the Krea 2 split-loader graph. It supports img2img (`image_url` and `strength` 0–1; init image at most 4096 px per side) and cancellation with `POST /media/operations/{id}/cancel`. The owner gets the result from `GET /media/operations/{operation_id}/artifacts/{index}`. `GET /comfyui/image/{filename}` remains for n8n and Open WebUI.
+**Media gateway.** The backend's `POST /media/generate` with `provider=comfyui, modality=image` builds and submits a ComfyUI graph: an SD1.5/SDXL checkpoint graph, or the Krea 2 split-loader graph. It supports img2img (`image_url` and `strength` 0–1; init image at most 4096 px per side) and cancellation with `POST /media/operations/{id}/cancel` (not on containers; see §1). The owner gets the result from `GET /media/operations/{operation_id}/artifacts/{index}`. `GET /comfyui/image/{filename}` remains for n8n and Open WebUI.
 
 If the submit reply is lost, malformed or lacks a usable prompt id, `/media/generate` returns `504` with a `local_submission_id`. Atlas keeps a `submission_unknown` operation for reconciliation. Inspect the ComfyUI queue before you retry. Settlement instructions are in [Backend §3.6](../backend/README.md#36-hosted-media-gateway).
 
@@ -232,7 +232,7 @@ curl -X POST http://localhost:${COMFYUI_PORT}/prompt \
   --data-binary @services/comfyui/workflows/krea2-turbo-api.json
 ```
 
-`COMFYUI_PORT` is the published port of the container sources. Under `localhost`, use `COMFYUI_LOCALHOST_PORT` (default `8000`). Under `managed-localhost-mps`, use `COMFYUI_MPS_LOCALHOST_PORT` (default `8188`). Set the variable in your shell to its value in the active env file.
+`COMFYUI_PORT` is the published port of the container sources. Under `localhost`, use `COMFYUI_LOCALHOST_PORT` (default `8000`). Under `managed-localhost-mps`, use `COMFYUI_MPS_LOCALHOST_PORT` (default `8188`). Set the variable in your shell to its value in the active env file. Atlas hides Krea 2 models and skips their downloads on `container-cpu` and `container-gpu` (catalog field `supported_sources`).
 
 ### 8.4. License and deployment obligations
 
@@ -369,7 +369,7 @@ Single catalog entry `hunyuan3d-2` (`mesh_model`, fp16), roughly 4.9 GB on disk,
 
 ### 10.2. Pinned artifact
 
-The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 nodes (`comfy_extras/nodes_hunyuan3d.py`) exist in `v0.27.0` (managed MPS path, `COMFYUI_MPS_REF`) and not in `v0.2.7` (container core, `COMFYUI_REF`).
+The DiT checkpoint (`checkpoints/hunyuan3d-dit-v2.safetensors`) is pinned to revision [`9cd649ba6913f7a852e3286bad86bfa9a2d83dcf`](https://huggingface.co/tencent/Hunyuan3D-2/tree/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf) of [`tencent/Hunyuan3D-2`](https://huggingface.co/tencent/Hunyuan3D-2). `services/comfyui/models.yaml` records its byte size and SHA-256. Its category is `mesh_model`, but `target_dir` is `checkpoints`, so ComfyUI's `ImageOnlyCheckpointLoader` finds it. Native Hunyuan3D-2 nodes (`comfy_extras/nodes_hunyuan3d.py`) exist in `v0.27.0` (managed MPS path, `COMFYUI_MPS_REF`) and not in `v0.2.7` (container core, `COMFYUI_REF`). Atlas hides `hunyuan3d-2` on `container-cpu` and `container-gpu`.
 
 ### 10.3. Core-node workflow
 

@@ -194,11 +194,6 @@ def test_memory_execution_lease_uses_owner_checked_atomic_updates(monkeypatch):
         "job-1", "owner-1", {"facts_merged": 1}
     ) is True
 
-    assert calls[0] == (
-        "set",
-        ("atlas:celery:memory-execution:job-1", "running:owner-1"),
-        {"nx": True, "ex": celery_app.memory_execution_lease_seconds()},
-    )
     assert calls[2][0] == "eval"
     assert calls[2][1][2:] == (
         "atlas:celery:memory-execution:job-1",

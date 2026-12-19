@@ -102,7 +102,7 @@ The notebooks read MinIO bucket names from the `MINIO_BUCKET_*` variables (`MINI
 | `13_chonkie_chunking.ipynb` | Compare Chonkie token, recursive, and optional semantic chunking, then call the Backend `/api/chunk` runtime endpoint. |
 | `14_ragas_evaluation.ipynb` | Evaluate RAG answers with Ragas metrics and the Backend `/api/rag/evaluate` runtime endpoint. |
 | `15_mcp_clients.ipynb` | Discovers and invokes Curated MCP tools through FastMCP 3, exercises error handling, and prototypes an in-process tool. The bootstrapper injects `MCP_SERVERS_URL` only when `MCP_SERVERS_SOURCE=container` and leaves it empty when the curated package is disabled. |
-| `16_opencv_vision.ipynb` | Classical computer vision with OpenCV 5 from the headless contrib wheel: colour conversion, resize, perspective warp, threshold and contours, ORB and a contrib-only LATCH call. Runs offline on generated fixtures and renders through Matplotlib, with no `cv2.imshow` (#601). |
+| `16_opencv_vision.ipynb` | Classical computer vision with OpenCV 5 from the headless contrib wheel: colour conversion, resize, perspective warp, threshold and contours, ORB and a contrib-only LATCH call. Runs on generated fixtures and renders through Matplotlib, with no `cv2.imshow` (#601). Three optional probes read ComfyUI, MinIO and MLflow status with a 5-second timeout and skip when absent. |
 
 **OpenCV.** The image installs `opencv-contrib-python-headless` 5.0.0.93. The headless build has no Qt or GTK window support, and the contrib modules (such as `cv2.xfeatures2d`) are included. Exactly one `cv2` distribution may be installed, so the build fails if a second one appears. The pin moves only with a reviewed lock refresh (#601).
 
@@ -172,6 +172,35 @@ MinIO access goes through `boto3`/`s3fs` against `AWS_ENDPOINT_URL_S3`. To check
 docker exec ${PROJECT_NAME}-jupyterhub python -c \
   "import boto3, s3fs, pyarrow, duckdb; from pyiceberg.catalog import load_catalog; print('ok')"
 ```
+
+
+### 6.2. Optional hosted web search over MCP (data leaves the host)
+
+This recipe sends your search queries and fetched URLs to Parallel, a third-party hosted service. Atlas does not operate or endorse it. Atlas web search stays self-hosted through SearXNG (`SEARXNG_URL`) and the curated MCP server (`MCP_SERVERS_URL`). Do not put credentials, private data or Atlas hostnames in a query or URL.
+
+The cell below uses the public endpoint `https://mcp.parallel.ai/mcp` without a key. It lists the tools, runs one search and fetches one public page.
+
+```python
+from fastmcp import Client
+
+async with Client("https://mcp.parallel.ai/mcp") as client:
+    tools = await client.list_tools()
+    print([t.name for t in tools])
+    found = await client.call_tool("web_search", {
+        "objective": "Find an overview of the Model Context Protocol.",
+        "search_queries": ["model context protocol overview"],
+    })
+    print(found.content[0].text[:500])
+    page = await client.call_tool("web_fetch", {
+        "urls": ["https://modelcontextprotocol.io/"],
+        "objective": "What is the Model Context Protocol?",
+    })
+    print(page.content[0].text[:500])
+```
+
+The free tier is rate limited and runs `fast` mode only. Some tools need a sign-in. A rate-limit rejection (HTTP 429) or a failed connection raises an error in the cell. This recipe sets up no account and no key.
+
+To opt out, do not run the cell. Restart the kernel to drop the connection.
 
 ## 7. Data Persistence
 

@@ -1455,3 +1455,39 @@ def test_owned_single_user_dimension_transition_preserves_backfill_contract(
     assert not re.search(r"\b(?:ERROR|FATAL|PANIC):", result.stderr), result.stderr
     assert result.stderr.count("OWNED_DIMENSION_WRITES_PASSED") == 1, result.stderr
     assert result.stderr.count("OWNED_DIMENSION_REPEAT_PASSED") == 1, result.stderr
+
+
+def _psql_in(container, database, sql):
+    return _docker(
+        "exec", "-i", container, "psql", "-X", "-h", "127.0.0.1",
+        "-U", seed_harness.DB_USER, "-d", database,
+        "-v", "ON_ERROR_STOP=1", "-At", "-f", "-", input_text=sql,
+    )
+
+
+def test_real_pgvector_restored_backfill_dump_resumes_to_a_validated_constraint(disposable_pgvector):
+    container, user, name = disposable_pgvector, seed_harness.DB_USER, seed_harness.DB_NAME
+    _apply_seed_scripts(container, 768)
+    _psql(container, "INSERT INTO public.memory_facts (content, embedding) VALUES "
+                     "('legacy', array_fill(0.125::real, ARRAY[768])::vector(768));")
+    _apply_seed_scripts(container, 1536, only_memory=True)
+    _docker("exec", container, "sh", "-c",
+            f"pg_dump -h 127.0.0.1 -U {user} -d {name} -Fc -f /tmp/mid.dump"
+            f" && createdb -h 127.0.0.1 -U {user} restored"
+            f" && pg_restore -h 127.0.0.1 -U {user} -d restored --no-owner --no-acl --exit-on-error /tmp/mid.dump")
+    probe = ("SELECT phase, convalidated FROM public.memory_embedding_schema_state, pg_constraint "
+             "WHERE conname = 'memory_facts_embedding_dimension';")
+    assert _psql_in(container, "restored", probe).stdout.strip() == "backfill|f"
+    _docker("exec", "-i", container, "psql", "-X", "-h", "127.0.0.1", "-U", user, "-d", "restored",
+            "-v", "ON_ERROR_STOP=1", "-v", "atlas_memory_embedding_dim=1536",
+            "-v", "atlas_memory_embedding_model=ollama/nomic-embed-text",
+            "-f", "-", input_text=MIGRATION.read_text(encoding="utf-8"))
+    _psql_in(container, "restored", """
+        UPDATE public.memory_facts SET embedding = array_fill(0.25::real, ARRAY[1536])::vector(1536),
+               embedding_model = s.pgvector_target_model, embedding_generation = s.pgvector_target_generation
+          FROM public.memory_embedding_schema_state s;
+        SELECT public.contract_memory_embedding_contract(
+            pgvector_target_model, target_dimension, pgvector_target_generation)
+          FROM public.memory_embedding_schema_state;
+    """)
+    assert _psql_in(container, "restored", probe).stdout.strip() == "ready|t"

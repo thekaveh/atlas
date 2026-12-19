@@ -233,7 +233,7 @@
 | COMFYUI_BASE_URL | comfyui | http://comfyui:18188 | In-container default. Runtime value is COMFYUI_ENDPOINT computed by hook. |
 | COMFYUI_KONG_URL | comfyui | http://kong-api-gateway:8000/comfyui | Passed to the comfyui container as SUPABASE_URL for the inert Supabase output upload. Default http://kong-api-gateway:8000/comfyui. |
 | COMFYUI_ARGS | comfyui | --listen | ComfyUI launch arguments passed to the AI-Dock image verbatim. The manifest default is --listen; compose falls back to --listen --cpu when the value is unset. |
-| COMFYUI_AUTO_UPDATE | comfyui | true | AI-Dock startup update flag. Atlas keeps this true so COMFYUI_REF pins the upstream ComfyUI core even when the base image tag lags. |
+| COMFYUI_AUTO_UPDATE | comfyui | true | AI-Dock startup update flag. Atlas keeps this true. With the default COMFYUI_REF, the image's own commit, the update is a no-op. A different COMFYUI_REF moves the core at container start. |
 | COMFYUI_REF | comfyui | 696672905fd17af2654ced11e3ab590d6a555996 | Pinned upstream ComfyUI git ref passed to AI-Dock. Use a release tag or full commit SHA when deliberately changing the ComfyUI core. |
 | COMFYUI_PLATFORM | comfyui | linux/amd64 | Compose platform for the comfyui image (default linux/amd64). |
 | COMFYUI_UPLOAD_TO_SUPABASE | comfyui | true | Inert placeholder. Nothing in the ai-dock image, Atlas provisioning or the backend reads it, so ComfyUI does not upload outputs to Supabase. Kept for a future output-upload custom node. |
@@ -634,6 +634,7 @@
 | MINIO_DOCLING_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the docling bucket. |
 | MINIO_BUCKET_LANGFUSE | minio | langfuse | Bucket minio-init creates for the langfuse service account. Langfuse uses it for event, media and batch-export uploads. |
 | MINIO_SPARK_HISTORY_RETENTION_DAYS | minio | 30 | Days before minio-init's expiry rule deletes Spark event logs in the spark-history bucket. 0 creates no rule and removes an earlier one. The History Server is off by default, so the logs are read only when it is enabled. |
+| MINIO_ICEBERG_SMOKE_RETENTION_DAYS | minio | 1 | Days before the expiry rule removes the Iceberg advanced-SQL smoke's objects under atlas-smoke-advanced-json/ in the landing and checkpoints buckets. 0 creates no rule. |
 | MINIO_LANGFUSE_EVENTS_RETENTION_DAYS | minio | 0 | Days before the expiry rule deletes Langfuse's raw events under events/ in the langfuse bucket. 0 (the default) creates no rule and removes an earlier one. Langfuse may read those events again; confirm that before a non-zero value. |
 | MINIO_LANGFUSE_ACCESS_KEY | minio |  | Auto-generated scoped MinIO access key for the langfuse bucket. |
 | MINIO_LANGFUSE_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for the langfuse bucket. |
@@ -818,8 +819,8 @@
 | RAY_IMAGE | ray | rayproject/ray:2.56.0 | CPU build. Same image used for both head and CPU workers. |
 | RAY_GPU_IMAGE | ray | rayproject/ray:2.56.0-gpu | GPU build with CUDA runtime. Selected by ray-container-gpu source. |
 | REDIS_SOURCE | redis | container | Single-option source: Redis always runs as a container. It is an env entry, not a sources block, so the wizard shows no one-option dropdown. The source validator expects REDIS_SOURCE=container. |
-| REDIS_MAXMEMORY | redis | 0 | Redis memory cap, e.g. 512mb. 0 means unlimited: Redis grows until the container is OOM-killed and loses in-flight queue state. A cap makes every TTL key evictable, including the RAG and memory-consolidation leases. See the Redis README before setting it. |
-| REDIS_MAXMEMORY_POLICY | redis | volatile-lru | volatile-lru evicts TTL keys: LiteLLM cache, settled media records, RAG ingestion records, and the RAG execution and memory-consolidation leases. Budget-tracked in-flight media records and pending ledger intents have no TTL. Without TTL keys, writes fail with OOM. |
+| REDIS_MAXMEMORY | redis | 0 | Redis memory cap, e.g. 512mb. 0 means unlimited. A cap makes TTL keys evictable: LiteLLM cache, media records and RAG job records. The leases carry no TTL. See the Redis README. |
+| REDIS_MAXMEMORY_POLICY | redis | volatile-lru | volatile-lru evicts TTL keys: LiteLLM cache, media records and RAG job records. The RAG and memory-consolidation leases have no TTL. Without TTL keys, writes fail with OOM. |
 | REDIS_PORT | redis | 63025 | Host port. Container port is always 6379. |
 | REDIS_PASSWORD | redis | redis_password | Used by Redis consumers, including n8n queues, litellm cache, open-webui websocket storage, and backend state and queues. The default is for fresh-install convenience only; rotate before any deployment. Compose refuses a blank value, which would disable Redis authentication. |
 | REDIS_PASSWORD_URI | redis | redis_password | Startup keeps this percent-encoded REDIS_PASSWORD in sync for URI userinfo. Separate password fields use the raw value. |
