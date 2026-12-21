@@ -52,6 +52,13 @@ _DOCKERFILE_HEREDOC_INSTRUCTION = re.compile(
 )
 _COMMIT_SHA = re.compile(r"^[0-9a-f]{40}$")
 _IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+# The platforms Atlas builds and scans for a remote-context base image; it
+# must equal scripts.container_security._DEFAULT_SCAN_PLATFORMS (a test pins
+# this). Docker official images rebuild other platforms (riscv64, s390x, ...)
+# and re-sign attestations on their own schedules. Each such rebuild moves the
+# index digest without changing these manifests, so an index move alone is
+# not drift (#2411).
+_REVIEWED_PLATFORMS = ("linux/amd64", "linux/arm64")
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,11 +530,17 @@ def probe_curated_models(models: Sequence[str], *, timeout: float) -> ProbeResul
     return ProbeResult("curated Ollama models", True, f"checked {len(models)} model(s)")
 
 
-def _imagetools_inspect(reference: str, timeout: float) -> subprocess.CompletedProcess:
+def _imagetools_inspect(
+    reference: str, timeout: float, *, raw: bool = False
+) -> subprocess.CompletedProcess:
     """Run ``docker buildx imagetools inspect``, retrying only a registry throttle."""
+    command = ["docker", "buildx", "imagetools", "inspect"]
+    if raw:
+        command.append("--raw")
+    command.append(reference)
     for attempt in range(1, _REGISTRY_ATTEMPTS + 1):
         result = subprocess.run(
-            ["docker", "buildx", "imagetools", "inspect", reference],
+            command,
             timeout=timeout,
             check=False,
             capture_output=True,
@@ -555,9 +568,12 @@ def _inspect_image(reference: str, timeout: float) -> str | None:
     return f"{detail}: {_bounded_detail(output)}" if output else detail
 
 
-def _resolve_image_digest(reference: str, timeout: float) -> tuple[str | None, str | None]:
+def _inspect_output(
+    reference: str, timeout: float, *, raw: bool = False
+) -> tuple[str | None, str | None]:
+    """Return ``imagetools inspect`` stdout, or a bounded failure detail."""
     try:
-        result = _imagetools_inspect(reference, timeout)
+        result = _imagetools_inspect(reference, timeout, raw=raw)
     except subprocess.TimeoutExpired:
         return None, f"{reference} (timed out after {timeout}s)"
     except OSError as exc:
@@ -566,10 +582,124 @@ def _resolve_image_digest(reference: str, timeout: float) -> tuple[str | None, s
         output = " ".join(part for part in (result.stdout, result.stderr) if part).strip()
         detail = f"{reference} (exit {result.returncode})"
         return None, f"{detail}: {_bounded_detail(output)}" if output else detail
-    match = re.search(r"^Digest:\s+(sha256:[0-9a-f]{64})\s*$", result.stdout, re.MULTILINE)
+    return result.stdout, None
+
+
+def _resolve_image_digest(reference: str, timeout: float) -> tuple[str | None, str | None]:
+    stdout, failure = _inspect_output(reference, timeout)
+    if failure is not None:
+        return None, failure
+    match = re.search(r"^Digest:\s+(sha256:[0-9a-f]{64})\s*$", stdout or "", re.MULTILINE)
     if match is None:
         return None, f"{reference} (inspect output contained no index digest)"
     return match.group(1), None
+
+
+def _platform_label(platform: object) -> str | None:
+    """Return ``os/arch[/variant]`` for an index entry, folding arm64/v8 into arm64."""
+    if not isinstance(platform, dict):
+        return None
+    os_name = platform.get("os")
+    architecture = platform.get("architecture")
+    variant = platform.get("variant")
+    if not isinstance(os_name, str) or not isinstance(architecture, str):
+        return None
+    if isinstance(variant, str) and variant and (architecture, variant) != ("arm64", "v8"):
+        return f"{os_name}/{architecture}/{variant}"
+    return f"{os_name}/{architecture}"
+
+
+def _index_manifests(reference: str, timeout: float) -> tuple[list | None, str | None]:
+    """Return the ``manifests`` list of a multi-platform image index."""
+    stdout, failure = _inspect_output(reference, timeout, raw=True)
+    if failure is not None:
+        return None, failure
+    try:
+        document = json.loads(stdout or "")
+    except json.JSONDecodeError:
+        return None, f"{reference} (raw inspect output is not JSON)"
+    manifests = document.get("manifests") if isinstance(document, dict) else None
+    if not isinstance(manifests, list):
+        return None, f"{reference} (not a multi-platform image index)"
+    return manifests, None
+
+
+def _reviewed_index_entries(manifests: list) -> dict[str, list[object]]:
+    """Group an index's digests by reviewed platform; other platforms are ignored."""
+    entries: dict[str, list[object]] = {platform: [] for platform in _REVIEWED_PLATFORMS}
+    for entry in manifests:
+        if isinstance(entry, dict):
+            label = _platform_label(entry.get("platform"))
+            if label in entries:
+                entries[label].append(entry.get("digest"))
+    return entries
+
+
+def _resolve_platform_digests(
+    reference: str, timeout: float
+) -> tuple[dict[str, str] | None, str | None]:
+    """Return the reviewed platforms' manifest digests listed by an image index."""
+    manifests, failure = _index_manifests(reference, timeout)
+    if failure is not None:
+        return None, failure
+    found: dict[str, str] = {}
+    for platform, digests in _reviewed_index_entries(manifests or []).items():
+        if not digests:
+            return None, f"{reference} (index has no {platform} manifest)"
+        if len(digests) > 1:
+            return None, f"{reference} (index lists {platform} more than once)"
+        digest = digests[0]
+        if not isinstance(digest, str) or _IMAGE_DIGEST.fullmatch(digest) is None:
+            return None, f"{reference} ({platform} entry has no sha256 digest)"
+        found[platform] = digest
+    return found, None
+
+
+def _reviewed_platform_drift(reference: str, reviewed_index: str, timeout: float) -> str | None:
+    """Describe how a moved index changed the reviewed platforms, or None if it did not."""
+    reviewed, failure = _resolve_platform_digests(f"{reference}@{reviewed_index}", timeout)
+    if failure is not None:
+        return f"reviewed index unreadable: {failure}"
+    live, failure = _resolve_platform_digests(reference, timeout)
+    if failure is not None:
+        return failure
+    # Short platform digests keep both platforms inside the bounded detail; the
+    # full new index digest is reported beside them.
+    changed = [
+        f"{platform} {reviewed[platform][:19]} -> {live[platform][:19]}"
+        for platform in _REVIEWED_PLATFORMS
+        if live[platform] != reviewed[platform]
+    ]
+    return f"changed {'; '.join(changed)}" if changed else None
+
+
+def _compare_reviewed_base(
+    reference: str, expected: str, timeout: float
+) -> tuple[str | None, str | None]:
+    """Return (carry-forward note, failure) for one reviewed remote base image."""
+    digest, failure = _resolve_image_digest(reference, timeout)
+    if failure is not None:
+        return None, failure
+    if digest == expected:
+        return None, None
+    # An index move is drift only when a reviewed platform manifest changed.
+    drift = _reviewed_platform_drift(reference, expected, timeout)
+    if drift is not None:
+        return None, f"{reference} digest drift: expected {expected}, observed {digest}; {drift}"
+    return f"{reference} index {digest}", None
+
+
+def _remote_contexts_detail(contexts: int, bases: int, carried: Sequence[str]) -> str:
+    detail = (
+        f"validated {contexts} pinned Dockerfile(s) and matched "
+        f"{bases} reviewed base-image digest(s)"
+    )
+    if carried:
+        detail += (
+            f"; index moved with unchanged {', '.join(_REVIEWED_PLATFORMS)} manifests: "
+            + ", ".join(carried)
+        )
+    return detail
 
 
 def probe_manifest_images(
@@ -661,14 +791,15 @@ def probe_remote_build_contexts(
         missing = sorted(bases - set(expected_digests))
         stale = sorted(set(expected_digests) - bases)
         failures.append(f"digest baseline mismatch (missing={missing}, stale={stale})")
+    carried: list[str] = []
     for reference in sorted(bases & set(expected_digests)):
-        digest, failure = _resolve_image_digest(reference, image_timeout)
+        note, failure = _compare_reviewed_base(
+            reference, expected_digests[reference], image_timeout
+        )
         if failure is not None:
             failures.append(failure)
-        elif digest != expected_digests[reference]:
-            failures.append(
-                f"{reference} digest drift: expected {expected_digests[reference]}, observed {digest}"
-            )
+        elif note is not None:
+            carried.append(note)
     if failures:
         return ProbeResult(
             "remote build contexts", False, _bounded_detail("; ".join(failures))
@@ -676,8 +807,7 @@ def probe_remote_build_contexts(
     return ProbeResult(
         "remote build contexts",
         True,
-        f"validated {len(contexts)} pinned Dockerfile(s) and matched "
-        f"{len(bases)} reviewed base-image digest(s)",
+        _remote_contexts_detail(len(contexts), len(bases), carried),
     )
 
 
