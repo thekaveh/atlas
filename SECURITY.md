@@ -162,10 +162,14 @@ A scheduled workflow scans the whole fleet:
 - **`Build-validation (Dockerfile + requirements.txt installability)`** is a
   required check. Despite its name it builds no local Dockerfile. It verifies
   the two commit-pinned remote build contexts against their reviewed
-  base-image index digests. It also Trivy-scans the manifest-owned remote
-  images whose declarations changed in the pull request. That includes an
-  image a Compose line now names by a different `${VAR}`. Local Dockerfile
-  builds run in the Final-image scan below.
+  base-image index digests. If an index digest moved, the check fails only
+  when its `linux/amd64` or `linux/arm64` manifest changed. Atlas builds and
+  scans only those platforms.
+
+  It also Trivy-scans the manifest-owned remote images whose declarations
+  changed in the pull request. That includes an image a Compose line now names
+  by a different `${VAR}`. Local Dockerfile builds run in the Final-image scan
+  below.
 - **`Final-image scan (local Compose and init images)`** builds each local
   Compose and init image. It fails on any fixable HIGH or CRITICAL finding
   that `.trivyignore.yaml` does not except. Trivy runs with
