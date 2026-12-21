@@ -625,9 +625,10 @@ jobs:
     # Despite the historical name, this job builds no local Dockerfile: the
     # per-context build loop moved to the non-required final-image-scan job
     # (#991). It verifies the commit-pinned remote build contexts against
-    # their reviewed base-image digests and Trivy-scans manifest-owned remote
-    # images whose declarations changed. Local Dockerfile and requirements
-    # breakage surfaces in final-image-scan.
+    # their reviewed base-image digests (an index move fails only when the
+    # linux/amd64 or linux/arm64 manifest changed, #2411) and Trivy-scans
+    # manifest-owned remote images whose declarations changed. Local
+    # Dockerfile and requirements breakage surfaces in final-image-scan.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -679,7 +680,8 @@ jobs:
         run: |
           set -euo pipefail
           # `remote_base_digests` records the reviewed indexes for the two remote
-          # build contexts and is refreshed whenever a floating upstream tag moves.
+          # build contexts and is refreshed whenever upstream changes the
+          # linux/amd64 or linux/arm64 manifest behind a floating tag (#2411).
           # Feeding that churn into the changed-image set re-scanned all 69
           # manifest-owned image/platform pairs for an edit that changes no image
           # Atlas ships, so the baseline is filtered out here. A manifest or

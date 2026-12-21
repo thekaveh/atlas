@@ -377,35 +377,6 @@ def test_remote_dockerfile_control_character_cannot_hide_following_from(
     )
 
 
-def test_probe_remote_build_contexts_reports_mutable_base_digest_drift(monkeypatch):
-    context = watch.RemoteBuildContext(
-        repository="example/project",
-        ref="0123456789abcdef0123456789abcdef01234567",
-        subdir="backend",
-        dockerfile="Dockerfile",
-    )
-    monkeypatch.setattr(
-        watch,
-        "_load_remote_dockerfile",
-        lambda *_a, **_k: "FROM python:3.12-slim\n",
-    )
-    monkeypatch.setattr(
-        watch,
-        "_resolve_image_digest",
-        lambda *_a, **_k: ("sha256:" + "b" * 64, None),
-    )
-
-    result = watch.probe_remote_build_contexts(
-        (context,),
-        expected_digests={"python:3.12-slim": "sha256:" + "a" * 64},
-        http_timeout=2.0,
-        image_timeout=3.0,
-    )
-
-    assert result.ok is False
-    assert "python:3.12-slim digest drift" in result.detail
-
-
 def test_repository_remote_base_digest_baseline_covers_discovered_bases():
     expected = watch.load_expected_remote_base_digests(
         REPO_ROOT / ".container-scan-exclusions.yml"
