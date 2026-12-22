@@ -147,7 +147,7 @@ tornado==6.6.1
 tqdm==4.70.1
 traitlets==5.14.3
 trampoline==0.1.2
-transformers==5.10.0
+transformers==5.25.0
 typer==0.12.5
 types-python-dateutil==2.9.0.20241003
 typing-extensions==4.16.0
