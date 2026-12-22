@@ -9,7 +9,7 @@ annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.14.2
 apache-airflow==3.3.2
-apache-airflow-core==3.3.2
+apache-airflow-core==3.4.0
 apache-airflow-providers-amazon==9.34.0
 apache-airflow-providers-apache-spark==5.6.0
 apache-airflow-providers-common-compat==1.18.0
