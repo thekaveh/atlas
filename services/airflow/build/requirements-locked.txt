@@ -189,7 +189,7 @@ sortedcontainers==2.4.0
 soupsieve==4.1
 sqlalchemy==2.0.51
 sqlalchemy-utils==0.42.1
-sqlparse==0.6.0
+sqlparse==0.6.1
 starlette==1.3.1
 structlog==26.1.0
 svcs==26.1.0
