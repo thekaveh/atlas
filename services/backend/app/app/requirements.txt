@@ -78,7 +78,7 @@ langgraph>=0.0.15
 # CVE-2026-118667 (GHSA-3fx2-cqw9-xr3c), unencoded thread/assistant ids in
 # request paths. 0.4.6 also carries GHSA-fvww-7h3r-vfhp (fixed in 0.4.4).
 langgraph-sdk>=0.4.6
-transformers>=4.39.3
+transformers>=5.25.0
 
 # Memory (LangMem-inspired persistent memory)
 pgvector>=0.3.0
