@@ -29,7 +29,7 @@ huggingface_hub>=0.20.0
 # NeMo 3.0.0 declares Transformers without a version bound. Keep Atlas on the
 # patched 5.x line while preserving NeMo's ASRModel.from_pretrained contract.
 # PYSEC-2026-3929 is fixed in 5.10.0.
-transformers>=5.10.0,<6
+transformers>=5.25.0,<6
 # NeMo's older transitive floors contain patched model-file traversal and
 # protobuf recursion issues, so keep the runtime on the secure compatible set.
 onnx>=1.22.0
