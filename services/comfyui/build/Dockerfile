@@ -1,8 +1,9 @@
 # Derived ComfyUI image (#1905). The ai-dock base's system store trusts the
 # emSign ECC Root CA - G3 through its Ubuntu 22.04 ca-certificates package.
-# Pinning ca-certificates to the jammy-updates build that drops it removes G3
-# from the system store. That build removes 44 roots and adds 27 (ledger
-# section 24). The build fails if G3 is still trusted.
+# Pinning ca-certificates to a jammy-updates build without it removes G3 from
+# the system store. The first such pin removed 44 roots and added 27 (ledger
+# section 24); 20261130 (Mozilla 2.94) removes seven more (ledger section 50).
+# The build fails if G3 is still trusted.
 ARG BASE_IMAGE=ghcr.io/ai-dock/comfyui:v2-cpu-22.04-v0.2.7@sha256:b47cd16007c309ebbb78b85f87bbc69ac9f7f3fc7596607e81940eeb7dca2421
 FROM ${BASE_IMAGE}
 
@@ -11,12 +12,12 @@ FROM ${BASE_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       apt=2.4.15ubuntu0.1 apt-transport-https=2.4.15ubuntu0.1 apt-utils=2.4.15ubuntu0.1 dirmngr=2.2.27-3ubuntu2.5 \
-      gir1.2-packagekitglib-1.0=1.2.5-2ubuntu3.1 git=1:2.34.1-1ubuntu1.18 git-man=1:2.34.1-1ubuntu1.18 gnupg=2.2.27-3ubuntu2.5 \
+      gir1.2-packagekitglib-1.0=1.2.5-2ubuntu3.1 git=1:2.34.1-1ubuntu1.20 git-man=1:2.34.1-1ubuntu1.20 gnupg=2.2.27-3ubuntu2.5 \
       gnupg-l10n=2.2.27-3ubuntu2.5 gnupg-utils=2.2.27-3ubuntu2.5 gpg=2.2.27-3ubuntu2.5 gpg-agent=2.2.27-3ubuntu2.5 \
       gpg-wks-client=2.2.27-3ubuntu2.5 gpg-wks-server=2.2.27-3ubuntu2.5 gpgconf=2.2.27-3ubuntu2.5 gpgsm=2.2.27-3ubuntu2.5 \
       gpgv=2.2.27-3ubuntu2.5 libapt-pkg6.0=2.4.15ubuntu0.1 libbrotli1=1.0.9-2ubuntu0.1 libpackagekit-glib2-18=1.2.5-2ubuntu3.1 \
-      libssl3=3.0.2-0ubuntu1.30 libtiff5=4.3.0-6ubuntu0.13 linux-libc-dev=5.15.0-204.214 openssl=3.0.2-0ubuntu1.30 \
-      packagekit=1.2.5-2ubuntu3.1 rar=2:6.23-1~22.04.1 rsync=3.2.7-0ubuntu0.22.04.7 sudo=1.9.9-1ubuntu2.7 \
+      libssl3=3.0.2-0ubuntu1.31 libtiff5=4.3.0-6ubuntu0.15 linux-libc-dev=5.15.0-217.227 openssl=3.0.2-0ubuntu1.31 \
+      packagekit=1.2.5-2ubuntu3.1 rar=2:6.23-1~22.04.1 rsync=3.2.8-0ubuntu0.22.04.2 sudo=1.9.9-1ubuntu2.8 \
       unrar=1:6.1.5-1ubuntu0.1 \
  && rm -rf /var/lib/apt/lists/*
 
@@ -33,7 +34,7 @@ RUN echo 'certifi==2026.10.19 --hash=sha256:42d35340cc5b9ba78e818ddbff0c5b1c2b77
 # Restores the tracked custom_nodes files before the AI-Dock update checkout (#2107).
 COPY atlas-preflight-custom-nodes.sh /opt/ai-dock/bin/preflight.d/05-atlas-custom-nodes.sh
 
-ARG CA_CERTIFICATES_VERSION=20260816ubuntu0.22.04.2
+ARG CA_CERTIFICATES_VERSION=20261130ubuntu0.22.04.1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates=${CA_CERTIFICATES_VERSION} \

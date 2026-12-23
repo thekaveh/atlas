@@ -3,7 +3,7 @@ services:
     build:
       context: ./build
       args:
-        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.3.2}
+        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7}
     image: ${PROJECT_NAME}-airflow:local
     container_name: ${PROJECT_NAME}-airflow-webserver
     restart: unless-stopped
@@ -92,7 +92,7 @@ services:
     build:
       context: ./build
       args:
-        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.3.2}
+        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7}
     image: ${PROJECT_NAME}-airflow:local
     container_name: ${PROJECT_NAME}-airflow-scheduler
     restart: unless-stopped
@@ -107,7 +107,7 @@ services:
       # LocalExecutor task processes run inside this container; upstream's 32
       # concurrent tasks do not fit the 2g limit (#1356).
       AIRFLOW__CORE__PARALLELISM: ${AIRFLOW_PARALLELISM:-4}
-      # Airflow 3.3.2's Task-SDK supervisor resolves the Execution API per task
+      # Airflow 3's Task-SDK supervisor resolves the Execution API per task
       # via get_execution_api_server_url(), which falls back to
       # http://localhost:8080/execution/ when unset — but `airflow api-server`
       # runs in the separate airflow-webserver container, so localhost is
@@ -184,13 +184,13 @@ services:
   # /opt/airflow/dags are never parsed, the UI shows zero DAGs, and no
   # DAG runs schedule. Confirmed against the Airflow 3 upgrade guide
   # ("The Dag processor must now be started independently, even for
-  # local or development setups") and the 3.3.2 reference deployment,
+  # local or development setups") and the Airflow 3 reference deployment,
   # which ships an `airflow-dag-processor` service.
   airflow-dag-processor:
     build:
       context: ./build
       args:
-        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.3.2}
+        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7}
     image: ${PROJECT_NAME}-airflow:local
     container_name: ${PROJECT_NAME}-airflow-dag-processor
     restart: unless-stopped
@@ -255,7 +255,7 @@ services:
     build:
       context: ./build
       args:
-        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.3.2}
+        BASE_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7}
     image: ${PROJECT_NAME}-airflow:local
     container_name: ${PROJECT_NAME}-airflow-init
     deploy:
@@ -325,7 +325,7 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags
       - ./init/scripts:/scripts:ro
-    # CRITICAL: apache/airflow:3.3.2's ENTRYPOINT is /entrypoint
+    # CRITICAL: apache/airflow's ENTRYPOINT is /entrypoint
     # (entrypoint_prod.sh) which treats the first arg as an `airflow`
     # subcommand and exec's `airflow "$@"`. A bare `["/scripts/init-airflow.sh"]`
     # becomes `exec airflow /scripts/init-airflow.sh` → invalid

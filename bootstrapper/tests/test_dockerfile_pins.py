@@ -6,7 +6,7 @@ tracks the latest patch).
 A floating tag means rebuilds can pick up a future supply-chain-compromised
 or behaviorally-changed base image without lockstep visibility. Today the
 stack uses patch-version tags everywhere (e.g. `python:3.12.13-slim`,
-`apache/airflow:3.3.2`, `pytorch/pytorch:2.13.0-cuda12.6-cudnn9-runtime`).
+`apache/airflow:3.4.1`, `pytorch/pytorch:2.13.0-cuda12.6-cudnn9-runtime`).
 This test locks that posture in CI so a future contributor can't
 re-introduce a floating tag silently.
 
@@ -1005,11 +1005,40 @@ def test_standalone_jackson_jars_are_swapped_for_fixed_patch_releases(
     assert runs[0].index("test -f") < runs[0].index("rm -f")
     old_jars = {f"jackson-core-{old}.jar", f"jackson-databind-{old}.jar"}
     assert old_jars <= set(re.findall(r"jackson-\w+-[\d.]+\.jar", runs[0]))
-    assert runs[0].count("sha512sum -c -") == 2
+    assert len(re.findall(r"  jackson-\S+ \| sha512sum -c -", runs[0])) == 2
     # Only core and databind move; the other jackson modules stay as shipped.
     assert set(re.findall(r"jackson-(\w+)-\$\{", runs[0])) == {"core", "databind"}
     _assert_jackson_jar_fetched(runs[0], args, prefix, "core")
     _assert_jackson_jar_fetched(runs[0], args, prefix, "databind")
+
+
+@pytest.mark.parametrize(
+    ("prefix", "version", "old_jar", "new_jar"),
+    [
+        ("SPARK_GUAVA", "33.7.2-jre", "guava-33.4.8-jre.jar", "guava-${SPARK_GUAVA_VERSION}.jar"),
+        ("SPARK_SNAPPY", "1.1.10.9", "snappy-java-1.1.10.8.jar", "snappy-java-${SPARK_SNAPPY_VERSION}.jar"),
+        ("SPARK_JLINE", "3.30.15", "jline-3.29.0-jdk8.jar", "jline-${SPARK_JLINE_VERSION}-jdk8.jar"),
+    ],
+)
+def test_airflow_swaps_pyspark_jars_in_the_install_layer(
+    prefix: str, version: str, old_jar: str, new_jar: str
+) -> None:
+    """#1948: PySpark's standalone guava, snappy-java and jline jars are replaced.
+
+    The swap shares the install RUN, so the old jars never ship in a lower layer.
+    `test -f` fails the build when a PySpark bump renames them.
+    """
+    text = (REPO_ROOT / "services/airflow/build/Dockerfile").read_text(encoding="utf-8")
+    args = dict(re.findall(r"^ARG (\w+)=(\S+)$", text, flags=re.MULTILINE))
+    runs = _runs_mentioning(text, "-r /tmp/airflow-providers.txt")
+
+    assert (args[f"{prefix}_VERSION"], len(runs)) == (version, 1)
+    assert re.fullmatch(r"[0-9a-f]{128}", args[f"{prefix}_SHA512"])
+    run = runs[0]
+    check, fetch = f"test -f {old_jar}", f'-o "{new_jar}"'
+    verify = f"${{{prefix}_SHA512}}  {new_jar}"
+    assert run.index(check) < run.rindex(old_jar) < run.index(fetch) < run.index(verify)
+    assert old_jar in run[run.rindex("rm -f"):run.index(fetch)]
 
 
 ZEPPELIN_REMOVED_INTERPRETERS = (

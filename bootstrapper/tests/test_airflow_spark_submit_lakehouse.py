@@ -208,7 +208,7 @@ def _wait_for_exit(pid: int) -> bool:
 def test_airflow_image_has_real_spark_submit_client_and_lakehouse_jars() -> None:
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
-    assert "openjdk-17-jdk-headless" in dockerfile
+    assert "openjdk-21-jdk-headless" in dockerfile
     assert "JAVA_HOME=/opt/java/openjdk" in dockerfile
     assert "SPARK_HOME=/home/airflow/spark" in dockerfile
     assert "hadoop-aws-${HADOOP_AWS_VERSION}.jar" in dockerfile
