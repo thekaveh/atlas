@@ -17,6 +17,9 @@ services:
       # can scrape without managing a token. Scraped on the S3 API port
       # (9000) — see services/prometheus/config/prometheus.yml.
       MINIO_PROMETHEUS_AUTH_TYPE: 'public'
+      # Without this MinIO reflects any browser origin, so any web page could
+      # read those public metrics on the direct port (#1407).
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_API_CORS_ALLOW_ORIGIN:-http://localhost,http://127.0.0.1,http://localhost:*,http://127.0.0.1:*,http://*.localhost:*,https://localhost,https://127.0.0.1,https://localhost:*,https://127.0.0.1:*,https://*.localhost:*}
     ports:
       - "${HOST_BIND_IP-127.0.0.1:}${MINIO_PORT}:9000"
       - "${HOST_BIND_IP-127.0.0.1:}${MINIO_CONSOLE_PORT}:9001"
