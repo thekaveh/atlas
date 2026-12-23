@@ -118,7 +118,7 @@ on their host.
   unused; remove it when upstream publishes a patched release or the transitive
   dependency disappears.
 - Parakeet GPU model loading: **operator-controlled**. The GPU runtime lock
-  pins NeMo `3.0.0` and Transformers `5.16.1`. Atlas loads only the
+  pins NeMo `3.0.0` and Transformers `5.25.0`. Atlas loads only the
   `PARAKEET_MODEL` chosen in process environment at startup. Transcription
   requests cannot supply or change a model repository.
 - Capped fsspec, Hydra and Zod advisories: **time-boxed exceptions**.

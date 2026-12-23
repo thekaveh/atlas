@@ -108,7 +108,7 @@ def test_small_api_frameworks_resolve_patched_security_baselines() -> None:
 
     parakeet_gpu = _text("services/parakeet/provider/gpu/requirements.txt")
     assert "nemo_toolkit[asr]>=3.0.0,<4.0" in parakeet_gpu
-    assert "transformers>=5.10.0,<6" in parakeet_gpu
+    assert "transformers>=5.25.0,<6" in parakeet_gpu
     assert "onnx>=1.22.0" in parakeet_gpu
     assert "protobuf>=5.29.6,<5.30" in parakeet_gpu
 
@@ -380,12 +380,13 @@ def test_docling_localhost_and_jupyterhub_take_the_2026_10_01_fixes() -> None:
     """Floors for the advisories that turned the runtime-lock audit red."""
     docling_project = _text("services/docling/provider/localhost/pyproject.toml")
     docling_lock = "services/docling/provider/localhost/uv.lock"
-    # transformers: PYSEC-2026-3929 (fixed in 5.10.0) and CVE-2026-80047;
+    # transformers: PYSEC-2026-3929 (fixed in 5.10.0), CVE-2026-80047 and
+    # CVE-2026-145808 (fixed in 5.25.0);
     # accelerate: PYSEC-2026-3804 (fixed in 1.15.0). One version per package,
     # so the darwin fork that held transformers at 5.8.1 is gone.
-    assert '"transformers>=5.10.0"' in docling_project
+    assert '"transformers>=5.25.0"' in docling_project
     assert '"accelerate>=1.15.0"' in docling_project
-    assert _locked_version(docling_lock, "transformers") == "5.18.0"
+    assert _locked_version(docling_lock, "transformers") == "5.25.0"
     assert _locked_version(docling_lock, "accelerate") == "1.15.0"
 
     # tornado 6.5.9: GHSA-3hv7-mjh2-fv65, GHSA-c2m8-h5v5-343r, GHSA-chx6-46f5-w4vp;
@@ -476,8 +477,8 @@ def _docling_lock(mode):
 
 @pytest.mark.parametrize("mode", ("gpu", "localhost"))
 @pytest.mark.parametrize("package,floor", {
-    "docling": "2.142.0", "docling-core": "2.104.0",
-    "docling-ibm-models": "4.0.4", "docling-parse": "7.22.4",
+    "docling": "2.144.0", "docling-core": "2.104.0",
+    "docling-ibm-models": "4.0.5", "docling-parse": "7.22.4",
     "doclang": "0.8.0", "pillow": "13.0.0",
 }.items())
 def test_docling_patch_family_floor(mode, package, floor) -> None:
@@ -498,7 +499,7 @@ def test_docling_qualification_choice_tracks_the_core_lock(mode) -> None:
 def test_docling_slim_and_gpu_transformers_floor(mode) -> None:
     lock = _docling_lock(mode)
     assert lock["docling-slim"] == lock["docling"]
-    assert "\ntransformers>=5.10.0\n" in _text("services/docling/provider/gpu/requirements.txt")
+    assert "\ntransformers>=5.25.0\n" in _text("services/docling/provider/gpu/requirements.txt")
     assert Version(lock["transformers"]).major == 5
 
 

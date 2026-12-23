@@ -523,11 +523,14 @@ All 25 findings have purl-scoped exceptions expiring 2026-12-09. Upstream releas
 
 ### 9.1. Current package contract
 
-Both providers pin `docling==2.142.0` and resolve `docling-slim==2.142.0`.
+Both providers pin `docling==2.144.0` and resolve `docling-slim==2.144.0`.
+This is the first Docling release that admits huggingface-hub 2.x, which Transformers 5.25.0 requires (CVE-2026-145808, 2026-12-23).
+The evidence in 9.2 was gathered on Docling 2.142.0 and IBM models 4.0.4.
 The July record above retains its historical version and evidence.
 
-The locks use IBM models 4.0.4, parse 7.22.4, core 2.104.0 and doclang 0.8.0.
-These are the earliest compatible family updates that admit Pillow 13.0.0.
+The locks use IBM models 4.0.5, parse 7.22.4, core 2.104.0 and doclang 0.8.0.
+Parse, core and doclang are the earliest compatible family updates that admit Pillow 13.0.0.
+IBM models 4.0.5 is the first release that also admits huggingface-hub 2.x.
 Torch 2.13.0, torchvision 0.28.0 and the GPU base image remain unchanged.
 Localhost requires Python 3.11 or later.
 
@@ -535,11 +538,11 @@ The inputs preserve patched certifi, setuptools, fsspec, Transformers and accele
 Pillow 13.0.0 and filelock 4.2.1 apply to GPU and localhost.
 The Python 3.11 minimum removes the former localhost filelock 3.29.0 branch.
 
-The [Docling metadata](https://pypi.org/pypi/docling/2.142.0/json),
-[slim metadata](https://pypi.org/pypi/docling-slim/2.142.0/json) and
+The [Docling metadata](https://pypi.org/pypi/docling/2.144.0/json),
+[slim metadata](https://pypi.org/pypi/docling-slim/2.144.0/json) and
 [parse metadata](https://pypi.org/pypi/docling-parse/7.22.4/json) define the required companions.
 The [core metadata](https://pypi.org/pypi/docling-core/2.104.0/json) and
-[IBM models metadata](https://pypi.org/pypi/docling-ibm-models/4.0.4/json) admit Pillow 13.
+[IBM models metadata](https://pypi.org/pypi/docling-ibm-models/4.0.5/json) admit Pillow 13.
 
 ### 9.2. Local evidence and qualification limits
 
@@ -680,7 +683,7 @@ No advisory exceptions were added.
 | MLflow image (`MLFLOW_IMAGE`) | `ghcr.io/mlflow/mlflow:v3.17.2`, moved from v3.16.1 | Image pulled 2026-11-15: Python 3.11.15, MLflow 3.17.2, SQLAlchemy 2.1.5. Fixes CVE-2026-116692 (CRITICAL), CVE-2026-116690 and CVE-2026-53995 (HIGH). | Guard tests; `pip check` in the built image; guard smoke on the built image; Trivy 0.74.0 with `--ignore-unfixed` and `.trivyignore.yaml`, 0 fixable HIGH or CRITICAL findings. | Moved in `service.yml`, `compose.yml`, the Dockerfile and the `atlas_server.py` guard. Old value listed in `RETIRED_DEFAULTS`. License record pins LICENSE at commit `d0b397f8`. |
 | MLflow route table, 3.16.1 to 3.17.2 | 356 Flask rules, identical in both. 3.17.2 adds `/health`, `/api/3.0/mlflow/server-info`, `/ajax-api/3.0/mlflow/server-info` and two `/gateway` routes. | Route tables of both wheels diffed on 2026-11-15. | Denylist run over every route on both versions. Every gateway route is closed; the three new read-only routes stay open. | MLflow's code says server-info carries no secrets, credentials, tenant data or internal addresses. Assistant and MCP access routes were open on 3.16.1 too and are now closed. |
 | Postgres driver | Explicit `postgresql+psycopg2://` in both MLflow store URIs. | SQLAlchemy 2.1.5 selects psycopg 3 for a bare `postgresql://` URL. | Dockerfile dialect check and smoke driver probe. MLflow's URI classifier matches the scheme by prefix. | Atlas installs `psycopg2-binary`, so the explicit driver keeps the audited pin in use. |
-| MLflow overlay pins | GitPython 3.2.1, sqlparse 0.6.0, pillow 13.0.0, pyasn1 0.6.5, aiohttp 3.14.4, certifi 2026.10.19 | MLflow 3.17.2 declares `gitpython<4,>=3.1.9` and `sqlparse<1,>=0.4.0`. The 3.17.2 base ships aiohttp 3.14.5. | `pip check` clean in the built image. Trivy has no fixable finding for these packages. | Overlay still pins aiohttp 3.14.4, one patch below the base. Raising that pin is a follow-up. |
+| MLflow overlay pins | GitPython 3.2.1, sqlparse 0.6.1 (from 0.6.0 on 2026-12-23, CVE-2026-112307), pillow 13.0.0, pyasn1 0.6.5, aiohttp 3.14.4, certifi 2026.10.19 | MLflow 3.17.2 declares `gitpython<4,>=3.1.9` and `sqlparse<1,>=0.4.0`. The 3.17.2 base ships aiohttp 3.14.5. | `pip check` clean in the built image. Trivy has no fixable finding for these packages. | Overlay still pins aiohttp 3.14.4, one patch below the base. Raising that pin is a follow-up. |
 
 
 

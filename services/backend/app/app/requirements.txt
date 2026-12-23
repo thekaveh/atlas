@@ -19,6 +19,8 @@ h2>=4.4.1  # CVE-2026-71554 (HTTP/2 duplicate-Host smuggling; patch bump)
 # The 6.21.2 floor also closes CVE-2026-113786 (crafted PDFs reach arbitrary
 # image parsers), CVE-2026-113789..113795 (memory, infinite loops) and
 # CVE-2026-115572/115580/115585 (long runtimes; first fixed in 6.21.2).
+# CVE-2026-150312 (memory use) is fixed only in 7.2.0, which neo4j-graphrag's
+# pypdf<7 cap excludes. scripts/audit_runtime_locks.py holds the exception.
 pypdf>=6.21.4  # CVE-2026-84309/84310/84311, CVE-2026-102993..103000 and CVE-2026-119203..119209 (parser DoS: long runtimes, unbounded memory)
 python-multipart>=0.0.31
 prometheus-fastapi-instrumentator>=7.0.0
@@ -78,7 +80,9 @@ langgraph>=0.0.15
 # CVE-2026-118667 (GHSA-3fx2-cqw9-xr3c), unencoded thread/assistant ids in
 # request paths. 0.4.6 also carries GHSA-fvww-7h3r-vfhp (fixed in 0.4.4).
 langgraph-sdk>=0.4.6
-transformers>=4.39.3
+# CVE-2026-145808: the `transformers serve` command ignores its force_model pin
+# (fixed in 5.25.0). Atlas never runs that command.
+transformers>=5.25.0
 
 # Memory (LangMem-inspired persistent memory)
 pgvector>=0.3.0

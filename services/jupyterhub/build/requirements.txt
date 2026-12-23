@@ -24,6 +24,9 @@ langgraph-sdk>=0.4.6
 # 01_litellm_basics imports it directly — pin it explicitly.
 openai>=1.40.0
 llama-index>=0.14.24
+# transformers 5.25.0 fixes CVE-2026-145808 (`transformers serve`). It needs
+# huggingface-hub 2.x, whose datasets releases need pyarrow>=24, above the pyarrow
+# pin below. scripts/audit_runtime_locks.py holds the exception until 2027-02-12.
 transformers>=4.40.0
 sentence-transformers>=3.0.0
 
@@ -55,6 +58,7 @@ dnspython>=2.9.2
 filelock>=4.3.0
 msgpack==1.2.3  # exact input to the reviewed pip vendoring refresh
 opentelemetry-api>=1.45.2
+sqlparse>=0.6.1  # CVE-2026-112307 (transitive via MLflow)
 
 # Configuration and Utils
 python-dotenv>=1.2.3
