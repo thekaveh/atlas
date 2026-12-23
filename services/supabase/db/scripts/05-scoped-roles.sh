@@ -641,7 +641,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"admin_role" IN SCHEMA public
   GRANT SELECT ON TABLES TO
     :"airflow_reader", :"mcp_reader", :"jupyter_reader", :"zeppelin_reader";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"n8n_role" IN SCHEMA n8n
-  GRANT SELECT ON TABLES TO
+  REVOKE SELECT ON TABLES FROM
     :"airflow_reader", :"mcp_reader", :"jupyter_reader", :"zeppelin_reader";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"storage_role" IN SCHEMA storage
   GRANT SELECT ON TABLES TO
@@ -651,9 +651,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"storage_role" IN SCHEMA storage
 -- (none have RLS). Keep stored credentials away from the readers, which back
 -- the MCP Postgres tool and notebooks: whole credential tables are revoked,
 -- and account tables keep every column except the secret ones. Re-applied on
--- each boot, right after the bulk grant re-adds table-level SELECT. n8n's
--- default grant above still exposes tables n8n creates after this script
--- (first boot, upgrades) until the next boot re-applies the revoke.
+-- each boot, right after the bulk grant re-adds table-level SELECT. n8n
+-- tables created after this script (first boot, upgrades) stay closed to
+-- the readers until the next boot grants them and re-applies this revoke.
 SELECT format('REVOKE SELECT ON %s FROM %I, %I, %I, %I', c.oid::regclass,
               :'airflow_reader', :'mcp_reader', :'jupyter_reader', :'zeppelin_reader')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
