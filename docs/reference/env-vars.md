@@ -27,7 +27,7 @@
 | AIRFLOW_SCHEDULER_CPU_LIMIT | airflow | 1.0 | Container CPU limit for airflow-scheduler (deploy.resources.limits.cpus). 1.0 core is sufficient for LocalExecutor task scheduling on a dev/staging host. |
 | AIRFLOW_DAG_PROCESSOR_MEMORY_LIMIT | airflow | 2g | Container memory limit for airflow-dag-processor (deploy.resources.limits.memory). DAG parsing is Python-heavy but short-lived per cycle; 2 g prevents unbounded growth from parsing pathological DAG files. |
 | AIRFLOW_DAG_PROCESSOR_CPU_LIMIT | airflow | 1.0 | Container CPU limit for airflow-dag-processor (deploy.resources.limits.cpus). 1.0 core covers the periodic DAG file parsing cycle. |
-| AIRFLOW_IMAGE | airflow | apache/airflow:3.3.2 | Container image for `airflow-webserver`. |
+| AIRFLOW_IMAGE | airflow | apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7 | Container image for `airflow-webserver`. |
 | ASSET_BAKER_SOURCE | asset-baker | disabled | Deployment mode for the Blender HP→LP bake worker. container-cpu runs deterministic Cycles-CPU bakes (GPU-optional, deferred). |
 | ASSET_BAKER_PORT | asset-baker | 63052 | Host port for the asset-baker API (in-container listen port is 8096). |
 | ASSET_BAKER_SCALE | asset-baker |  | Set by ./start.sh from ASSET_BAKER_SOURCE; do not edit. 1 runs asset-baker (container-cpu), 0 does not. |
