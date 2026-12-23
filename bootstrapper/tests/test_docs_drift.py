@@ -65,7 +65,8 @@ _REVIEWED_README_CONTRACTS = {
         "contains": (
             "not the RLS-bypassing `supabase_admin` owner",
             "no schema, table, or column allowlist or output redaction",
-            "privileged SQL functions and Neo4j procedures can still cause",
+            "privileged SQL functions can still cause side effects",
+            "Any other `CALL` is refused",
             "backend-network containers can call the unauthenticated",
         )
     },

@@ -180,6 +180,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Security — runtime locks clear the December 2026 advisories.** transformers 5.25.0, sqlparse 0.6.1, axios 1.22.0 and docling 2.144.0 fix advisories that failed the required lock audit on every pull request. huggingface-hub moves to 2.x, which reads certificates from the operating system and no longer accepts short dataset names. Three exceptions run until a fix can be installed: Pillow CVE-2026-137940, pypdf CVE-2026-150312 in the Backend, and transformers CVE-2026-145808 in JupyterHub.
 - **Docling — a ZIP upload cannot expand past `DOCLING_MAX_FILE_SIZE`.** docling 2.144.0 accepts ZIP files and expands them in memory. Both providers now pass the upload limit to the converter.
 - **ComfyUI — the image builds again (#2108).** Ubuntu removed eight pinned package versions and the pinned `ca-certificates` build. The pins move to the current versions. The new certificate bundle drops seven more roots, and emSign G3 stays untrusted.
+- **Security — the MCP Neo4j tool runs only six named `db.*` procedures (#2312).** The guard accepted any statement that started with `CALL db.`, and the tool holds the Neo4j admin login. Every `CALL` must now name one of six read-only `db.*` procedures or one of the three `apoc.meta.*` calls. Other reads, such as `CALL db.info()` or `CALL db.index.vector.queryNodes(...)`, are refused through this tool.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
