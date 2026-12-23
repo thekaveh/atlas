@@ -16,7 +16,7 @@ cd services/docling/provider/localhost
 uv sync
 ```
 
-This installs the locked dependencies, including `docling==2.142.0` and
+This installs the locked dependencies, including `docling==2.144.0` and
 `torch==2.13.0`. The PyPI torch wheel supports CUDA on Linux x86_64 and MPS on
 Apple Silicon, so no separate torch install is needed. Do not install another
 torch with `uv pip install`: `uv run` restores the locked version.

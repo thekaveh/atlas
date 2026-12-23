@@ -1,11 +1,14 @@
-docling==2.142.0
+# 2.144.0 is the first docling release that admits huggingface-hub 2.x, which
+# transformers 5.25.0 requires.
+docling==2.144.0
 # docling-slim[standard] and docling-ibm-models pull accelerate in
 # transitively. Keep it at or above its PYSEC-2026-3804 fix (1.15.0),
 # matching the localhost provider's floor.
 accelerate>=1.15.0
 # Preserve patched transitive floors when this graph is resolved afresh.
+# transformers 5.25.0 fixes CVE-2026-145808.
 certifi>=2026.10.19
-transformers>=5.10.0
+transformers>=5.25.0
 setuptools>=84.1.0
 fsspec>=2026.6.0
 filelock>=4.3.0

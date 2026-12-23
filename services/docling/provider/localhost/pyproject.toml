@@ -4,7 +4,7 @@ version = "1.0.0"
 description = "Atlas - Docling Document Processor localhost server"
 requires-python = ">=3.11.5"
 dependencies = [
-    "docling==2.142.0",
+    "docling==2.144.0",
     "fastapi>=0.115.6",
     "uvicorn[standard]>=0.34.0",
     "python-multipart>=0.0.31",
@@ -23,10 +23,12 @@ dependencies = [
     "scipy>=1.16.0; sys_platform == 'darwin'",
     # docling-ibm-models and docling-core pull these in transitively. Keep the
     # resolved packages on every platform at or above their patched releases:
-    # transformers for PYSEC-2026-3929 (5.10.0) and CVE-2026-80047, accelerate
-    # for PYSEC-2026-3804 (1.15.0). docling-core 2.82.0's darwin-only
-    # transformers<5.9.0 cap is gone from the docling-core release this resolves.
-    "transformers>=5.10.0",
+    # transformers for PYSEC-2026-3929 (5.10.0), CVE-2026-80047 and
+    # CVE-2026-145808 (5.25.0), accelerate for PYSEC-2026-3804 (1.15.0).
+    # transformers 5.25.0 needs huggingface-hub 2.x, which docling admits from
+    # 2.144.0. docling-core 2.82.0's darwin-only transformers<5.9.0 cap is gone
+    # from the docling-core release this resolves.
+    "transformers>=5.25.0",
     "accelerate>=1.15.0",
 ]
 
