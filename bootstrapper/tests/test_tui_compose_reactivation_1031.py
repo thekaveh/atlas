@@ -282,6 +282,46 @@ def test_pipeline_cancellation_reaps_owned_tree_before_propagating(
         _stop_control(control)
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process-group contract")
+@pytest.mark.parametrize("resists_term", [False, True])
+def test_loop_shutdown_still_stops_the_tree_and_reports_nothing(
+    tmp_path: Path, monkeypatch, resists_term
+) -> None:
+    """Detach ends the event loop, which cancels every task it still has. The
+    grace wait was one of them: cleanup stopped before SIGKILL, and each
+    Ctrl+Q printed a traceback on the restored terminal (#2291)."""
+    monkeypatch.setattr(wizard_screen, "_PROCESS_TERMINATION_GRACE_SECONDS", 1.0)
+    pid_file = tmp_path / "logs.pid"
+    ignore = "signal.signal(signal.SIGTERM, signal.SIG_IGN); " if resists_term else ""
+    script = (
+        "import os,pathlib,signal,time; " + ignore
+        + f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid())); time.sleep(30)"
+    )
+    reported: list[dict] = []
+
+    async def app() -> asyncio.Task:
+        asyncio.get_running_loop().set_exception_handler(
+            lambda _loop, context: reported.append(context)
+        )
+        follower = asyncio.create_task(wizard_screen._run_streamed_command(
+            [sys.executable, "-c", script], cwd=tmp_path, env=dict(os.environ),
+            on_line=lambda _line: None, timeout_seconds=None,
+            termination_grace_seconds=wizard_screen._PROCESS_TERMINATION_GRACE_SECONDS,
+        ))
+        await asyncio.to_thread(_wait_for_pid, pid_file)
+        follower.cancel()  # Textual cancels its workers, then the app returns.
+        await asyncio.sleep(0.02)
+        return follower
+
+    started = time.monotonic()
+    follower = asyncio.run(app())
+    elapsed = time.monotonic() - started
+    assert follower.cancelled() and reported == []
+    assert not _process_is_live(_wait_for_pid(pid_file))
+    if not resists_term:
+        assert elapsed < 0.95, "the wait must end when the process group is gone"
+
+
 def test_nonzero_exit_is_returned_with_stable_redacted_diagnostic(
     tmp_path: Path
 ) -> None:
@@ -360,7 +400,8 @@ def test_pipeline_installs_bounded_executor_as_the_actual_compose_hook() -> None
     source = inspect.getsource(wizard_screen.WizardScreen._run_pipeline_and_stream)
 
     assert "_ThreadedComposeExecutor(" in source
-    assert "docker_manager.execute_compose_command = compose_executor" in source
+    assert "docker_manager.set_compose_executor(compose_executor)" in source
+    assert "docker_manager.set_compose_executor(None)" in source
     assert "restore_stream = compose_executor.bridge_stream()" in source
     assert "restore_stream()" in source
     # Every plan stage runs on the executor's thread (#1043).

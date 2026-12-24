@@ -53,6 +53,8 @@ class DockerManager:
     # When set, execute_compose_command pipes the child's output here instead
     # of the terminal (the TUI teardown, 2026-10-08 run, cycle 48).
     output_sink: Optional[Callable[[str], None]] = None
+    # When set, runs every compose command instead of this class (#2291).
+    _compose_executor: Optional[Callable[..., int]] = None
 
     def __init__(self, root_dir: Optional[str] = None):
         """
@@ -328,6 +330,10 @@ class DockerManager:
         Returns:
             int: Return code from the command
         """
+        if self._compose_executor is not None:
+            return self._compose_executor(
+                args, use_env_file=use_env_file, project_name=project_name
+            )
         compose_cmd = self.detect_docker_compose_command().split()
         
         # Build the full command
@@ -405,6 +411,13 @@ class DockerManager:
         breaking the alternate screen. Reset to `print` for the legacy flow.
         """
         self._on_command = callback
+
+    def set_compose_executor(self, executor: Optional[Callable[..., int]]) -> None:
+        """Run compose commands through ``executor``; ``None`` restores the default.
+
+        The TUI passes its bounded, cancellable runner for the time of a launch.
+        """
+        self._compose_executor = executor
     
     def stop_services(self, remove_volumes: bool = False, remove_orphans: bool = True) -> int:
         """

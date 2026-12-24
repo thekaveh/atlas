@@ -214,6 +214,8 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Consumers — `gateway_routes` puts a consumer's own web service behind Kong (#2164).** Each entry in `atlas.consumer.yml` serves `<name>.localhost` from an upstream that the consumer runs. The route always requires the dashboard login.
 - **Inference — use a model server that you already run on the host (#1211, #2298).** `LOCAL_LLM_ATTACH_SOURCE=localhost` registers an OpenAI-compatible server, such as LM Studio or `llama-server`, with LiteLLM. You set its port and model id. Atlas never installs, starts or stops it. `./start.sh doctor` reports whether it answers, refuses the key or lacks the model. Off by default.
 - **Bootstrapper — both launch front ends share the steps after `compose up` (#1043).** The init check, the n8n webhook step and the managed-host commit run from `core/post_up.py`.
+- **Wizard — detaching no longer prints a traceback (#2291).** Ctrl+Q ended the event loop while Atlas waited for the log follower to stop. That printed a traceback on the terminal and skipped the final kill of a process that ignored the first signal. Cleanup now finishes first. The line that says what keeps running (#2332) was lost and now appears.
+- **Bootstrapper — the Textual launch captures output through `core/launch_events.py` (#2291).** It no longer replaces `sys.stdout`, `sys.stderr` and the compose method by hand. The log lines are unchanged.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

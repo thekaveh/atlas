@@ -66,7 +66,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2164 attributes the gateway_routes parser and its tests (see refresh_notes_2026_12_24_issue_2164).
     # #1211 attributes the local-llm-attach family, its doctor check and tests (see refresh_notes_2026_12_24_issue_1211).
     # #1043 attributes the shared post-up steps and their tests (see refresh_notes_2026_12_24_issue_1043).
-    "tracked_files": 1816,
+    # #2291 attributes the launch event sink and its tests (see refresh_notes_2026_12_24_issue_2291).
+    "tracked_files": 1818,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

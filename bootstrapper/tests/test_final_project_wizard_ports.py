@@ -90,6 +90,7 @@ def pipeline_screen(s, options, monkeypatch):
     s.hosts_manager = NS(set_logger=lambda *a: None)
     s.docker_manager.execute_compose_command = forbidden
     s.docker_manager.set_command_echo_callback = lambda *a: None
+    s.docker_manager.set_compose_executor = lambda *a: None
     for name in ("apply_source_overrides", "apply_profile_overrides", "apply_cloud_api_keys",
                  "apply_user_model_selections", "validate_source_configurations",
                  "reconcile_default_models", "preflight_managed_host_processes",

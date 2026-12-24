@@ -84,6 +84,9 @@ class _Docker:
     def set_command_echo_callback(self, _cb):
         pass
 
+    def set_compose_executor(self, _executor):
+        pass
+
     def execute_compose_command(self, *_args, **_kwargs):
         return 0
 
