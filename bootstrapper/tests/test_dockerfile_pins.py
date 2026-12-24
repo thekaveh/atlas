@@ -1041,6 +1041,35 @@ def test_airflow_swaps_pyspark_jars_in_the_install_layer(
     assert old_jar in run[run.rindex("rm -f"):run.index(fetch)]
 
 
+@pytest.mark.parametrize(
+    ("dockerfile", "prefix", "old_jar"),
+    [
+        *((f"services/{service}/build/Dockerfile", prefix, old_jar)
+          for service in ("spark", "zeppelin")
+          for prefix, old_jar in (
+              ("SPARK_GUAVA", "guava-33.4.8-jre.jar"),
+              ("SPARK_SNAPPY", "snappy-java-1.1.10.8.jar"),
+              ("SPARK_JLINE", "jline-3.29.0-jdk8.jar"),
+          )),
+        ("services/neo4j/build/Dockerfile", "NEO4J_SNAPPY", "snappy-java-1.1.10.8.jar"),
+    ],
+)
+def test_spark_and_neo4j_images_swap_the_same_jars_as_airflow(
+    dockerfile: str, prefix: str, old_jar: str
+) -> None:
+    """#1002: executors and drivers run the same fixed guava, snappy-java and jline."""
+    def pins(path: str, name: str) -> tuple[str, str]:
+        found = dict(re.findall(r"^ARG (\w+)=(\S+)$", (REPO_ROOT / path).read_text(encoding="utf-8"), flags=re.MULTILINE))
+        return found[f"{name}_VERSION"], found[f"{name}_SHA512"]
+
+    airflow = pins("services/airflow/build/Dockerfile", prefix.replace("NEO4J", "SPARK"))
+    assert pins(dockerfile, prefix) == airflow
+    runs = _runs_mentioning((REPO_ROOT / dockerfile).read_text(encoding="utf-8"), f"${{{prefix}_VERSION}}")
+    assert len(runs) == 1 and old_jar in runs[0]
+    order = [runs[0].index(part) for part in ("test -f", "rm -f", f"/${{{prefix}_VERSION}}/", f"${{{prefix}_SHA512}}  ")]
+    assert order == sorted(order)
+
+
 ZEPPELIN_REMOVED_INTERPRETERS = (
     "alluxio",
     "bigquery",

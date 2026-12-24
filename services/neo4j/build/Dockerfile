@@ -44,6 +44,20 @@ RUN set -eux; \
     chown neo4j:neo4j jackson-core-${NEO4J_JACKSON_VERSION}.jar jackson-databind-${NEO4J_JACKSON_VERSION}.jar; \
     chmod 0644 jackson-core-${NEO4J_JACKSON_VERSION}.jar jackson-databind-${NEO4J_JACKSON_VERSION}.jar
 
+# snappy-java 1.1.10.8 carries CVE-2026-108106, fixed in 1.1.10.9.
+ARG NEO4J_SNAPPY_VERSION=1.1.10.9
+ARG NEO4J_SNAPPY_SHA512=f987b2ba02f8fd6d3fb8f7d550148fd1818ce930deaccd32b5f187449fbb7a5cba7eae6d37c7709b0b8d593d2182982fa4d4a06a3e76ff2dd0115d1558286aac
+RUN set -eux; \
+    cd /var/lib/neo4j/lib; \
+    test -f snappy-java-1.1.10.8.jar; \
+    rm -f snappy-java-1.1.10.8.jar; \
+    wget -q --tries=5 --waitretry=5 --retry-on-http-error=429,503 \
+        -O snappy-java-${NEO4J_SNAPPY_VERSION}.jar \
+        "https://repo.maven.apache.org/maven2/org/xerial/snappy/snappy-java/${NEO4J_SNAPPY_VERSION}/snappy-java-${NEO4J_SNAPPY_VERSION}.jar"; \
+    echo "${NEO4J_SNAPPY_SHA512}  snappy-java-${NEO4J_SNAPPY_VERSION}.jar" | sha512sum -c -; \
+    chown neo4j:neo4j snappy-java-${NEO4J_SNAPPY_VERSION}.jar; \
+    chmod 0644 snappy-java-${NEO4J_SNAPPY_VERSION}.jar
+
 # Copy backup and restore scripts
 COPY ./scripts/backup.sh /usr/local/bin/backup.sh
 COPY ./scripts/restore.sh /usr/local/bin/restore.sh
