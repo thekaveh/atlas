@@ -75,6 +75,11 @@ def prepare_s3a_assets(**_ctx) -> None:
     )
 
 
+# No credentials here: spark-submit and the worker put every conf entry on a
+# command line, which any host user can read with `docker top` (#2307). In
+# cluster mode the driver and executors inherit the Spark worker's own
+# MINIO_SPARK_* key: core-site.xml serves S3A, the AWS_* environment serves
+# Iceberg. Client mode has no such source and is not supported by this DAG.
 spark_conf = {
     "spark.master": os.environ.get("SPARK_MASTER_URL", "spark://spark-master:7077"),
     "spark.app.name": "atlas-airflow-lakehouse-smoke",
@@ -84,19 +89,13 @@ spark_conf = {
     "spark.standalone.submit.waitAppCompletion": "true",
     "spark.hadoop.fs.s3a.endpoint": MINIO_ENDPOINT,
     "spark.hadoop.fs.s3a.endpoint.region": REGION,
-    "spark.hadoop.fs.s3a.access.key": os.environ.get("MINIO_SPARK_ACCESS_KEY", ""),
-    "spark.hadoop.fs.s3a.secret.key": os.environ.get("MINIO_SPARK_SECRET_KEY", ""),
     "spark.hadoop.fs.s3a.path.style.access": "true",
     "spark.hadoop.fs.s3a.connection.ssl.enabled": "false",
     "spark.hadoop.fs.s3a.aws.credentials.provider": (
         "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider"
     ),
-    "spark.driverEnv.AWS_ACCESS_KEY_ID": os.environ.get("MINIO_SPARK_ACCESS_KEY", ""),
-    "spark.driverEnv.AWS_SECRET_ACCESS_KEY": os.environ.get("MINIO_SPARK_SECRET_KEY", ""),
     "spark.driverEnv.AWS_REGION": REGION,
     "spark.driverEnv.AWS_ENDPOINT_URL_S3": MINIO_ENDPOINT,
-    "spark.executorEnv.AWS_ACCESS_KEY_ID": os.environ.get("MINIO_SPARK_ACCESS_KEY", ""),
-    "spark.executorEnv.AWS_SECRET_ACCESS_KEY": os.environ.get("MINIO_SPARK_SECRET_KEY", ""),
     "spark.executorEnv.AWS_REGION": REGION,
     "spark.executorEnv.AWS_ENDPOINT_URL_S3": MINIO_ENDPOINT,
     "spark.sql.extensions": "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions",
@@ -107,12 +106,6 @@ spark_conf = {
     "spark.sql.catalog.lakehouse.io-impl": "org.apache.iceberg.aws.s3.S3FileIO",
     "spark.sql.catalog.lakehouse.s3.endpoint": MINIO_ENDPOINT,
     "spark.sql.catalog.lakehouse.s3.path-style-access": "true",
-    "spark.sql.catalog.lakehouse.s3.access-key-id": os.environ.get(
-        "MINIO_ICEBERG_ACCESS_KEY", ""
-    ),
-    "spark.sql.catalog.lakehouse.s3.secret-access-key": os.environ.get(
-        "MINIO_ICEBERG_SECRET_KEY", ""
-    ),
     "spark.sql.catalog.lakehouse.client.region": REGION,
     "spark.eventLog.enabled": "true",
     # Same bucket the Spark cluster and history server use (minio service.yml).

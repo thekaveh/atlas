@@ -1068,3 +1068,12 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 | Model name that Hermes sends | `nousresearch/hermes-agent:v2026.6.19`, provider `custom` | Read and run in the image, 2026-12-24. | Hermes strips `ollama/` before it calls LiteLLM. | With only `ollama/<name>` in the key, a chat failed: `key not allowed to access model`. With both names it returned 200. |
 | Scoped key (`HERMES_LITELLM_API_KEY`) | `ghcr.io/berriai/litellm:v1.84.0` with Postgres | Live with `hermes-init`, two starts, and a mock model. | The first start registers the key, and the second refreshes it. | A chat returns 200, and a model outside the scope returns 401. `/key/generate`, `/key/update`, `/key/delete` and `/user/new` return 401, and `/model/new` returns 403. No probe key was created. |
 | Dashboard default | Same Hermes image | Same run. | `HERMES_DASHBOARD=false`. | Nothing listens on port 9119. The master key is neither in the agent's environment nor in `/opt/data`. |
+
+## 56. 2026-12-24 S3 credentials of a Spark cluster-mode driver (#2307)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `spark-submit` conf in standalone cluster mode (`services/airflow/dags/lakehouse_spark_submit_smoke.py`) | `apache/spark:4.1.2`, PySpark 4.1.2 in Airflow 3.4.1 | Live on a scratch stack from Atlas's compose files, 2026-12-24, linux/arm64. | Every conf entry appears on the `spark-submit` command line and as a `-D` option of the driver JVM. | Before: one process on the scheduler and one on the worker held both secret values. After: none, in four successful runs. |
+| Worker environment in the driver and executors | Same images | Same runs. | The driver JVM inherits `AWS_*` and has the worker's `HADOOP_CONF_DIR` on its classpath. | S3A, the event log and `S3FileIO` worked without a key in the conf. The job wrote one Iceberg row per run. |
+| Submit environment | Same images | Variable names read from the driver process. | Spark copies the environment of `spark-submit` into the driver. | The driver process also holds the Airflow scheduler's variables. They are not on a command line. Unchanged by #2307. |
+| MinIO keys | `spark` and `iceberg` consumers in `init-minio.sh` | Policies read, 2026-12-24. | Both keys can read, write and delete in the lakehouse, jars, checkpoints and landing buckets. The Spark key also covers `spark-history`. | The catalog in this job uses the Spark key. |
