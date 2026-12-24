@@ -18,8 +18,12 @@ FROM ${BASE_IMAGE}
 #
 # gosu only serves the Postgres server entrypoint, which this image never runs,
 # and it is built with Go 1.24.6, which several open advisories affect.
+#
+# curl cancels a timed-out Weaviate backup; BusyBox wget cannot send DELETE
+# (#1376). Alpine drops old builds, so repin it from `apk policy curl` when the
+# build reports that this version is gone.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache 'openssl>=3.5.9-r1' \
+    && apk add --no-cache 'openssl>=3.5.9-r1' curl=8.23.0-r0 \
     && rm -f /usr/local/bin/gosu
 
 # Baked, not downloaded: the statically linked client is taken from the
