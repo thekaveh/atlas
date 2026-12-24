@@ -591,7 +591,7 @@ def _litellm_credential_claims(document, context):
 
 @pytest.mark.parametrize("surface", ["repo", "site", "wiki"])
 @pytest.mark.parametrize("context", ["capability", "future"])
-def test_litellm_credentials_describe_trueforge_exception(surface, context, env_reference_config):
+def test_litellm_credentials_describe_dedicated_keys(surface, context, env_reference_config):
     import re
     from tests.three_surface_test_utils import ROOT, surface_text
 
@@ -601,7 +601,9 @@ def test_litellm_credentials_describe_trueforge_exception(surface, context, env_
     assert claims, (surface, context, "missing credential explanation")
     for claim in claims:
         assert re.search(r"\bTrueForge\b[^.!?]*\bvirtual key\b", claim, re.I), (surface, context, claim)
-        assert re.search(r"\bmaster.key\b[^.!?]*\bfall(?:back|s back)\b|\bfall(?:back|s back)\b[^.!?]*\bmaster.key\b", claim, re.I), (surface, context, claim)
+        # #2280: a failed mint stops trueforge-init; it never uses the master key.
+        assert re.search(r"\binit stops\b", claim, re.I), (surface, context, claim)
+        assert not re.search(r"\bfall(?:back|s back)\b", claim, re.I), (surface, context, claim)
         for limitation in ["spend caps", "team budgets"]:
             assert re.search(r"\bno\b[^.!?]*\b" + limitation + r"\b", claim, re.I), (surface, context, claim)
 

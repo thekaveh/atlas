@@ -186,6 +186,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Example — the promptfoo recipe lock takes semver 7.8.6, parse5 8.1.1 and hono 4.13.28.** `npm audit` falls from 10 advisories to the 7 that the owner accepted for this example (#1894).
 - **Init images — the LightRAG init image builds again, and the Alpine images take published updates (#1002).** Alpine stopped serving `python3` 3.14.10-r2, so LightRAG init repins 3.14.11-r0. The eight Alpine init images now run `apk upgrade` first, which clears the busybox and OpenSSL findings. The backup image deletes the unused `gosu`.
 - **n8n — the community-node lock moves to `n8n-workflow` 2.50.13 and Zod 4.** This clears GHSA-mrhx-c7xc-m3w5, so the reviewed Zod exception is retired. The n8n server stays on 2.48.7. The next start reinstalls the community nodes and needs access to the npm registry.
+- **Security — TrueForge never receives the LiteLLM master key (#2280).** When LiteLLM did not issue a key, `trueforge-init` gave TrueForge the master key instead. Init now stops with `FAILED at litellm key generate` before it writes anything, and TrueForge keeps the key it had. If an earlier fallback stored the master key, the next successful `./start.sh` replaces it. On a new install, TrueForge has no models until init succeeds.
 - **CI — `actions/upload-pages-artifact` moves to 5.0.1.** It only updates the pinned `actions/upload-artifact` to 7.0.1.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)

@@ -8,9 +8,10 @@
 //   4. seed one `custom` model provider pointed at LiteLLM,
 //   5. confirm the replacement and retire only previously settled keys,
 //   6. seed the in-stack mcp-servers connector when that family is enabled.
-// Agent traffic normally uses the virtual key (#1159 Q4 mitigation); mint
-// failure retains the existing loud master-key fallback. Pending and legacy
-// keys remain valid until an operator reconciles their uncertain history.
+// Agent traffic always uses the virtual key (#1159 Q4 mitigation). A failed
+// mint stops init before any provider write, so TrueForge never receives the
+// master key and keeps the key it had (#2280). Pending and legacy keys remain
+// valid until an operator reconciles their uncertain history.
 //
 // Skills and sandbox providers are deliberately not seeded (#1159 Q3):
 // TrueForge rejects agent specs that request them at session creation, which
@@ -185,8 +186,8 @@ async function captureSettledKeys() {
     return { hashes, available: true };
   } catch (err) {
     if (shutdown.signal.aborted || remainingBudgetMs() <= 0) throw err;
-    // Preserve mint/master fallback when the key-management database is down.
-    // An unavailable inventory never supplies any retirement authority.
+    // An unavailable inventory only defers retirement; it never supplies any
+    // retirement authority. The mint that follows decides whether init goes on.
     console.warn("trueforge-init: WARNING key inventory unavailable; settled-key retirement deferred");
     return { hashes: [], available: false };
   }
@@ -195,26 +196,21 @@ async function captureSettledKeys() {
 // A candidate starts pending. Only this run may confirm it, after its sole
 // provider PUT definitely succeeds. Never revoke a pending or legacy key:
 // an earlier timed-out server PUT can still install that credential later.
+// A dedicated key is required (#2280): any failed or unusable answer throws.
 async function mintVirtualKey() {
+  const operation = "litellm key generate";
   const alias = `${VIRTUAL_KEY_ALIAS}-${randomUUID()}`;
-  try {
-    const res = await litellm("litellm key generate", "/key/generate", {
-      key_alias: alias,
-      metadata: ownership("pending"),
-    });
-    if (res.ok) {
-      const data = await responseJson(res, "litellm key generate");
-      if (typeof data?.key === "string" && data.key.length > 0) {
-        console.log(`trueforge-init: minted LiteLLM virtual key (alias ${alias})`);
-        return { key: data.key, hash: createHash("sha256").update(data.key).digest("hex") };
-      }
-    }
-    console.warn(`trueforge-init: WARNING /key/generate answered ${res.status}; falling back to the master key`);
-  } catch (err) {
-    if (shutdown.signal.aborted) throw err;
-    console.warn(`trueforge-init: WARNING ${err.operation || "key mint"} failed (${err.message}); falling back to the master key`);
+  const res = await litellm(operation, "/key/generate", {
+    key_alias: alias,
+    metadata: ownership("pending"),
+  });
+  if (!res.ok) throw new BootstrapError(operation, new Error(`answered ${res.status}`));
+  const data = await responseJson(res, operation);
+  if (typeof data?.key !== "string" || data.key.length === 0) {
+    throw new BootstrapError(operation, new Error("returned no key"));
   }
-  return { key: LITELLM_MASTER_KEY, hash: null };
+  console.log(`trueforge-init: minted LiteLLM virtual key (alias ${alias})`);
+  return { key: data.key, hash: createHash("sha256").update(data.key).digest("hex") };
 }
 
 async function confirmVirtualKey(hash) {
@@ -399,11 +395,9 @@ async function main() {
     auth: { api_key: candidate.key },
     models: modelIds.map((id) => ({ model_id: id, name: resourceName(id, taken), properties: {} })),
   }, true);
-  if (candidate.hash) {
-    await confirmVirtualKey(candidate.hash);
-    if (settled.available) {
-      await retireSettledKeys(settled.hashes.filter((hash) => hash !== candidate.hash));
-    }
+  await confirmVirtualKey(candidate.hash);
+  if (settled.available) {
+    await retireSettledKeys(settled.hashes.filter((hash) => hash !== candidate.hash));
   }
   console.log(`trueforge-init: provider ${PROVIDER_NAME} carries ${modelIds.length} gateway model(s)`);
 

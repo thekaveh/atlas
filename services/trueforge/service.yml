@@ -25,7 +25,7 @@ capabilities:
   - name: "Authenticated multi-user access"
     status: not-supported
     verification: documented
-    note: "The OIDC triple is unset, so TrueForge runs with a fixed local admin identity. Anyone who reaches the server or the Kong route is admin, like the other Atlas UIs. The seeded provider normally holds a dedicated LiteLLM virtual key. If key minting fails at init, for example before LiteLLM's database is ready, init uses the LiteLLM master key until the next start. Meanwhile anyone reaching TrueForge holds LiteLLM admin rights."
+    note: "The OIDC triple is unset, so TrueForge runs with a fixed local admin identity. Anyone who reaches the server or the Kong route is admin, like the other Atlas UIs. The seeded provider holds a dedicated LiteLLM virtual key with no model or budget limit. If init cannot mint that key, for example while LiteLLM's database is down, it stops with an error and the provider stays as it was."
 
 containers:
   - trueforge
