@@ -103,8 +103,6 @@ weaviate_request() {
     run_bounded wget -q -O "${database_output}" \
       --header='Content-Type: application/json' --post-data="${database_body}" \
       "${database_url}" || return $?
-  elif [ "${database_method}" = DELETE ]; then
-    run_bounded wget -q -O "${database_output}" --method=DELETE "${database_url}" || return $?
   else
     run_bounded wget -q -O "${database_output}" "${database_url}" || return $?
   fi
@@ -160,7 +158,7 @@ wait_for_weaviate_status() {
 
 cancel_owned_weaviate_backup() {
   database_cancel_response=$1
-  run_bounded wget -q -O /dev/null --method=DELETE \
+  run_bounded curl -fsS -X DELETE -o /dev/null \
     "${WEAVIATE_URL}/v1/backups/filesystem/${database_weaviate_snapshot_id}" || return 1
   database_cancel_deadline=$(( $(date +%s) + BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS ))
   while [ "$(date +%s)" -lt "${database_cancel_deadline}" ]; do

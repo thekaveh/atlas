@@ -57,7 +57,7 @@ controls:
 
 - A blank Chonkie model uses `minishlab/potion-base-32M`.
 - The LightRAG pipeline-status timeout accepts finite values above zero, up to 3,600 seconds.
-- The ingestion-state TTL accepts 60 through 31,536,000 seconds.
+- The ingestion-state TTL accepts 60 through 31,536,000 seconds. It starts when the job ends.
 - An invalid timeout or TTL uses the 30-second or seven-day default.
 
 The bootstrapper computes these when enabled. The URLs contain the percent-encoded Redis password as a concrete value, without a dotenv variable reference.

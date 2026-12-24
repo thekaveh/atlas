@@ -10,20 +10,33 @@ services:
     restart: "no"
     deploy:
       replicas: ${OPENCLAW_INIT_SCALE:-0}
+    depends_on:
+      litellm:
+        condition: service_healthy
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000
+      # Master key: init only reads the model catalog and registers
+      # OPENCLAW_LITELLM_API_KEY with it. The gateway never receives it (#1377).
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      OPENCLAW_LITELLM_API_KEY: ${OPENCLAW_LITELLM_API_KEY:-}
     volumes:
       - openclaw-config:/home/node/.openclaw
       - openclaw-workspace:/home/node/.openclaw/workspace
+      - ./init/scripts:/scripts:ro
     entrypoint:
       - sh
       - -c
       - |
         set -e
+        # openclaw.json can hold an API key: keep each rewrite private.
+        umask 077
         CONFIG=/home/node/.openclaw/openclaw.json
         # Write via tmp + mv on EVERY write: `> "$$CONFIG"` truncates
         # the target before jq runs, so a missing/failed jq used to
         # leave a 0-byte config the gateway chokes on (and re-runs
         # could not self-heal — jq errors on the empty file).
         command -v jq >/dev/null 2>&1 || { echo "openclaw-init: jq is required" >&2; exit 1; }
+        sh /scripts/register-litellm-key.sh || exit 1
         # OpenClaw reads its config as JSON5 (comments, trailing commas); jq
         # cannot. Failing on such a file kept the gateway from starting
         # although OpenClaw would run on it, so leave it unpatched instead.
@@ -70,9 +83,9 @@ services:
     environment:
       HOME: /home/node
       TERM: xterm-256color
-      # LLM access through the LiteLLM gateway
+      # LLM access through the LiteLLM gateway, with OpenClaw's own virtual key
       LITELLM_BASE_URL: http://litellm:4000
-      LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_API_KEY: ${OPENCLAW_LITELLM_API_KEY:-}
       # Per-OpenClaw cloud overrides (optional — allow OpenClaw to call cloud
       # providers directly when explicitly configured; otherwise route via LiteLLM).
       ANTHROPIC_API_KEY: ${OPENCLAW_ANTHROPIC_API_KEY:-}

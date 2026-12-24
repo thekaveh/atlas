@@ -404,7 +404,9 @@ ATLAS_COMFYUI_LIVE_ENDPOINT=http://localhost:8188 \
 
 **`container-gpu` runs at CPU speed.** Expected. `container-gpu` uses the same CPU image as `container-cpu`, which starts ComfyUI with `--cpu`, and Atlas reserves no GPU for it (§1). An NVIDIA Container Toolkit on the host does not change this. For Metal acceleration on Apple Silicon, use `managed-localhost-mps` (§9). Otherwise run a GPU ComfyUI yourself and use `localhost`.
 
-**First start takes a long time.** ComfyUI starts only after `comfyui-init` exits successfully, and `comfyui-init` waits for `ollama-pull`. A large `COMFYUI_USER_MODELS` selection can be tens of GB (Krea 2 alone is 35.4 GB). Follow progress with `docker logs -f <project>-comfyui-init`. If a required download fails, `comfyui-init` exits nonzero and ComfyUI does not start. Re-run `./start.sh` to retry.
+**First start takes a long time.** ComfyUI starts only after `comfyui-init` exits successfully, and `comfyui-init` waits for `ollama-pull`. A large `COMFYUI_USER_MODELS` selection can be tens of GB (Krea 2 alone is 35.4 GB). Follow progress with `docker logs -f <project>-comfyui-init`. If a required download fails, `comfyui-init` exits nonzero and ComfyUI does not start. Re-run `./start.sh` to retry. Downloads with a SHA-256 resume from the partial file; downloads without one restart from zero.
+
+**`checksum mismatch` after an interrupted download.** The partial file sits next to the model as `<filename>.part`. It was corrupt or came from another version of the model. `comfyui-init` deletes it and publishes nothing. Re-run `./start.sh` to download from zero. A `.part` file also stays when you deselect a model after a failed download. Delete it by hand to free the space.
 
 **Generated images don't appear in Supabase.** Expected: the Supabase upload path is inert (§1). Retrieve outputs from the `comfyui-output` volume or the `/view` endpoint.
 

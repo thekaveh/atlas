@@ -52,7 +52,13 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1033 attributes the storage restore script and its test module (see refresh_notes_2026_12_14_issue_1033).
     # #2411 attributes the reviewed-platform drift test module (see refresh_notes_2026_12_20_issue_2411).
     # #1407 attributes the direct-port CORS test module (see refresh_notes_2026_12_23_issue_1407).
-    "tracked_files": 1790,
+    # #2280 attributes the TrueForge failed-mint test module (see refresh_notes_2026_12_23_issue_2280).
+    # #1377 attributes OpenClaw's LiteLLM key script (see refresh_notes_2026_12_23_issue_1377).
+    # #2287 attributes the live RAG record eviction and reaper tests (see refresh_notes_2026_12_23_issue_2287).
+    # #1380 attributes the n8n owner hash script and its test module (see refresh_notes_2026_12_23_issue_1380).
+    # #2254 attributes the consumer webhook probe module (see refresh_notes_2026_12_23_issue_2254).
+    # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
+    "tracked_files": 1797,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

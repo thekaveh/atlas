@@ -14,11 +14,15 @@
  *      (registers the production webhook on the RUNNING instance, no restart).
  *   3. Reconcile: delete any `atlas-consumer-*` workflow no longer declared
  *      (a since-removed manifest entry) so removal doesn't orphan a live webhook.
- *   4. Probe declared webhooks for readiness (opt-in; POST only when probe:true).
  *
  * Best-effort: a per-workflow failure is logged + isolated and NEVER fails the
  * stack launch (exit 0), so one bad consumer workflow can't abort `compose up
  * --wait`. Secrets: workflow bodies are never printed — only ids/paths/statuses.
+ *
+ * `--probe` (#2254) runs none of the steps above. Atlas calls it after the
+ * post-seed n8n restart. It checks every webhook that declares `probe: true`:
+ * the declared workflow must own the route, and the call must return
+ * `expect_status`. It exits 1 when a check fails, and that fails the start.
  */
 'use strict';
 
@@ -29,6 +33,9 @@ const { URL } = require('url');
 const PLAN = process.env.N8N_SEED_PLAN || '/consumer-workflows/plan.json';
 const BASE = (process.env.N8N_SEED_BASE_URL || 'http://n8n:5678').replace(/\/+$/, '');
 const KEY = process.env.N8N_API_KEY || '';
+const EXPORT_FILE = '/tmp/atlas-n8n-export.json';
+// n8n registers production webhooks shortly after it reports ready.
+const REGISTRATION_WAIT_MS = 60000;
 
 function positiveMilliseconds(name, fallback) {
   const value = Number.parseInt(process.env[name] || '', 10);
@@ -112,12 +119,12 @@ function request(method, path, opts) {
 const ok = (s) => s >= 200 && s < 300;
 const authHeaders = () => ({ 'X-N8N-API-KEY': KEY, 'accept': 'application/json' });
 
-async function waitHealthy(timeoutMs) {
+async function waitHealthy(timeoutMs, path) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) return false;
-    const r = await request('GET', '/healthz', {
+    const r = await request('GET', path || '/healthz', {
       timeoutMs: Math.min(HTTP_TIMEOUT_MS, remaining),
     });
     if (ok(r.status)) return true;
@@ -129,10 +136,19 @@ async function waitHealthy(timeoutMs) {
 
 function runCommand(command, args, timeoutMs) {
   return spawnSync(command, args, {
-    stdio: ['ignore', 'ignore', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe'],
     timeout: timeoutMs || COMMAND_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
+}
+
+// One line on why an n8n command failed. n8n 2.48.7 logs its errors to stdout,
+// so add the last line there. Earlier lines can hold workflow content.
+function failureDetail(res) {
+  const line = (text) => text.replace(/\s+/g, ' ').trim().slice(0, 500) || 'empty';
+  const lastLine = String(res.stdout || '').trim().split('\n').pop();
+  const code = res.status ?? res.error?.code ?? res.signal;
+  return `exit ${code}; stderr: ${line(String(res.stderr || ''))}; last n8n message: ${line(lastLine)}`;
 }
 
 function effectiveActive(wf) {
@@ -246,7 +262,7 @@ async function main() {
       log(`✓ imported '${wf.id}' (owner=${wf.consumer})`);
       imported++;
     } else {
-      log(`ERROR - import failed for '${wf.id}' (owner=${wf.consumer}) — skipping others unaffected`);
+      log(`ERROR - import failed for '${wf.id}' (owner=${wf.consumer}, file=${wf.file}): ${failureDetail(res)}. Other workflows are unaffected`);
       failed++;
       continue;
     }
@@ -301,25 +317,105 @@ async function main() {
     log('note: N8N_API_KEY unset — cannot reconcile removed workflows; orphaned atlas-consumer-* workflows persist until a key is set');
   }
 
-  // Coalesced webhook readiness probes (opt-in only; POST probes are
-  // side-effecting and were explicitly probe:true in the manifest).
-  for (const wf of workflows) {
-    for (const p of (wf.webhooks || []).filter((x) => x.probe)) {
-      const r = await request(p.method, p.path);
-      if (r.status === p.expect_status) {
-        log(`✓ webhook ready: ${p.method} ${p.path} → ${r.status}`);
-      } else {
-        log(`WARN - webhook ${p.method} ${p.path} returned ${r.status || 'none'}, expected ${p.expect_status}`);
+  log(`seed summary: imported=${imported} failed=${failed}`);
+}
+
+// n8n strips one leading and one trailing slash from a webhook path.
+const trimSlashes = (path) => String(path).replace(/^\//, '').replace(/\/$/, '');
+
+function exportWorkflows() {
+  try {
+    const res = runCommand('n8n', ['export:workflow', '--all', '--output=' + EXPORT_FILE]);
+    if (res.status !== 0) throw new Error('n8n export:workflow failed: ' + failureDetail(res));
+    return JSON.parse(fs.readFileSync(EXPORT_FILE, 'utf8'));
+  } finally {
+    fs.rmSync(EXPORT_FILE, { force: true });
+  }
+}
+
+// Map 'GET some/path' to the ids of every workflow with that webhook node.
+function routeOwners(workflows) {
+  const owners = new Map();
+  for (const workflow of workflows) {
+    for (const node of workflow.nodes || []) {
+      if (node.type !== 'n8n-nodes-base.webhook') continue;
+      const parameters = node.parameters || {};
+      // A node that accepts several methods stores them as a list.
+      for (const method of [].concat(parameters.httpMethod || 'GET')) {
+        const route = `${method} ${trimSlashes(parameters.path || '')}`;
+        owners.set(route, (owners.get(route) || new Set()).add(workflow.id));
       }
     }
   }
+  return owners;
+}
 
-  log(`seed summary: imported=${imported} failed=${failed}`);
+function ownsRoute(wf, p, owners) {
+  const route = `${p.method} ${trimSlashes(p.path.replace(/^\/webhook\//, ''))}`;
+  const holders = owners.get(route) || new Set();
+  const others = [...holders].filter((id) => id !== wf.seed_id);
+  if (others.length) {
+    log(`ERROR - webhook ${p.method} ${p.path} is declared for workflow '${wf.seed_id}' but is also in '${others.join("', '")}'; delete the other workflow or change its path`);
+  } else if (!holders.size) {
+    log(`ERROR - workflow '${wf.seed_id}' has no webhook node for ${p.method} ${p.path}`);
+  }
+  return holders.size > 0 && !others.length;
+}
+
+async function callWebhook(p, deadline) {
+  for (;;) {
+    const r = await request(p.method, p.path);
+    // Retry only n8n's own "not registered" answer: no workflow ran for it. A
+    // HEAD answer has no body to tell the two kinds of 404 apart.
+    const unregistered = r.status === 404 && p.expect_status !== 404
+      && (p.method === 'HEAD' || /webhook.* is not registered/.test(r.body));
+    if (!unregistered || Date.now() >= deadline) return r.status;
+    await sleep(2000);
+  }
+}
+
+async function probe() {
+  const plan = JSON.parse(fs.readFileSync(PLAN, 'utf8'));
+  const targets = (plan.workflows || []).flatMap(
+    (wf) => (wf.webhooks || []).filter((p) => p.probe).map((p) => ({ wf, p })));
+  // /healthz answers before the migrations finish, and until then every route
+  // returns 200 with a "starting up" text. /healthz/readiness does not.
+  if (!(await waitHealthy(300000, '/healthz/readiness'))) {
+    throw new Error('n8n not ready after 300s; no webhook was probed');
+  }
+  const owners = routeOwners(exportWorkflows());
+  const deadline = Date.now() + REGISTRATION_WAIT_MS;
+  let failed = 0;
+  for (const { wf, p } of targets) {
+    // Never call a route that another workflow may answer.
+    if (!ownsRoute(wf, p, owners)) {
+      failed++;
+      continue;
+    }
+    const status = await callWebhook(p, deadline);
+    const result = `workflow '${wf.seed_id}' webhook ${p.method} ${p.path} returned ${status || 'none'}`;
+    if (status === p.expect_status) {
+      log(`✓ ${result}`);
+    } else {
+      failed++;
+      const limits = status ? '' : ` (limits: N8N_SEED_HTTP_TIMEOUT_MS=${HTTP_TIMEOUT_MS}, N8N_SEED_MAX_RESPONSE_BYTES=${MAX_RESPONSE_BYTES})`;
+      log(`ERROR - ${result}, expected ${p.expect_status}${limits}`);
+    }
+  }
+  log(`probe summary: passed=${targets.length - failed} failed=${failed}`);
+  return failed === 0;
 }
 
 module.exports = { removeOrphan, request, runCommand, waitHealthy };
 
-if (require.main === module) {
+if (require.main === module && process.argv.includes('--probe')) {
+  probe()
+    .then((passed) => process.exit(passed ? 0 : 1))
+    .catch((e) => {
+      log('ERROR - webhook probe: ' + (e && e.message ? e.message : e));
+      process.exit(1);
+    });
+} else if (require.main === module) {
   main()
     .then(() => process.exit(0))
     .catch((e) => {

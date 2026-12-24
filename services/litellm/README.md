@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-LiteLLM is the always-on OpenAI-compatible front door for every LLM provider in the stack. The default consumers (Backend, Open WebUI, n8n, JupyterHub, Local Deep Researcher, OpenClaw, Weaviate vectorization) use **one gateway** (`http://litellm:4000`) and **one key** (`LITELLM_MASTER_KEY`). LiteLLM routes each request to the upstream for its model name. Services with a documented native-provider override, such as LightRAG role bindings, can bypass this path.
+LiteLLM is the always-on OpenAI-compatible front door for every LLM provider in the stack. The default consumers (Backend, Open WebUI, n8n, JupyterHub, Local Deep Researcher) use **one gateway** (`http://litellm:4000`) and **one key** (`LITELLM_MASTER_KEY`). Hermes, OpenClaw, TrueForge and Weaviate use the same gateway, each with its own virtual key. LiteLLM routes each request to the upstream for its model name. Services with a documented native-provider override, such as LightRAG role bindings, can bypass this path.
 
 To open the dashboard or call the API, see §5 Access. To check a running gateway, see §10 Smoke tests.
 
@@ -317,7 +317,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Gateway persistence and response caching | supported | tested | LiteLLM stores its control and spend data in a dedicated Supabase database and uses the authenticated shared Redis service for namespaced bounded-TTL response caching. |
 | Vision-model default consumption | stubbed | documented | Atlas resolves and persists LITELLM_VISION_MODEL for selection UX, but the manifest explicitly has no current consumer route for that default. |
 | Unified speech routing | not-supported | documented | STT and TTS consumers call their provider endpoints directly; LiteLLM does not register the stock audio transcription or speech routes. |
-| Per-service gateway credentials and budgets | partial | documented | TrueForge normally uses a dedicated virtual key, with a master-key fallback on mint failure. Other stock consumers use the master key by default. Manifests can declare `litellm_key` (#682 stage 1) for one generated key per consumer; LiteLLM provisions it in stage 2 (#2321). Atlas provisions no per-service spend caps or team budgets. |
+| Per-service gateway credentials and budgets | partial | documented | TrueForge, Hermes, OpenClaw and Weaviate each use a dedicated virtual key. Their init stops when it cannot register one. Other stock consumers use the master key by default. Manifests can declare `litellm_key` (#682 stage 1) for one generated key per consumer; LiteLLM provisions it in stage 2 (#2321). Atlas provisions no per-service spend caps or team budgets. |
 
 ## 15. Dependencies & Integrations
 
@@ -398,7 +398,7 @@ _No high-confidence opportunities identified._
 <a id="146-future--unused-features-in-this-service"></a>
 
 - **Guardrails** — *Why pursue:* presidio PII redaction, lakera prompt-injection scanning, hide-secrets — all configurable per virtual key. Stack handles user data but has zero LLM-side PII controls today. *Effort:* medium.
-- **Virtual keys + team budgets** — *Why pursue:* TrueForge already uses a dedicated virtual key, with a master-key fallback on mint failure. Other stock consumers use the master key by default. Atlas provisions no per-service spend caps or team budgets. Extending virtual keys to n8n / jupyterhub / open-webui would support separate budgets and credential revocation. *Effort:* small.
+- **Virtual keys + team budgets** — *Why pursue:* TrueForge, Hermes, OpenClaw and Weaviate each use a dedicated virtual key. Their init stops when it cannot register one. Other stock consumers use the master key by default. Atlas provisions no per-service spend caps or team budgets. Extending virtual keys to n8n / jupyterhub / open-webui would support separate budgets and credential revocation. *Effort:* small.
 - **Semantic caching + per-key cache controls** — *Why pursue:* basic Redis response caching is already enabled stack-wide; LiteLLM's embedding-similarity semantic cache and per-virtual-key TTL/namespace controls remain unused. *Effort:* small.
 - **`/v1/audio/transcriptions` + `/v1/audio/speech` routing** — *Why pursue:* see pair-integrations above. *Effort:* medium.
 - **Fallback model chains** — *Why pursue:* declare `fallbacks: [{"gpt-5": ["claude-opus", "ollama/qwen3.8"]}]` so a cloud outage degrades gracefully to local Ollama. *Effort:* small.

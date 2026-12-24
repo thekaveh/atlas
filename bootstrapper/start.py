@@ -462,6 +462,7 @@ from core.auto_base_port import _parsed_base_port
 from core.auto_base_port import AutoBasePortMixin
 from core.readiness_targets import ReadinessTargetsMixin
 from core.consumer_litellm_keys import ConsumerLitellmKeysMixin
+from core.n8n_webhooks import N8nWebhooksMixin, _n8n_disabled, _n8n_seed_expected
 from core.docker_manager import DockerManager
 from core.port_manager import PortManager
 from core.process_runner import (
@@ -839,7 +840,7 @@ def _detect_port_collisions(rows) -> list[str]:
     return warnings
 
 
-class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin, ConsumerLitellmKeysMixin):
+class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin, ConsumerLitellmKeysMixin, N8nWebhooksMixin):
     """Main class for starting Atlas."""
     
     def __init__(self):
@@ -4184,7 +4185,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         except Exception:  # noqa: BLE001 — unknown means stop as before
             return None
 
-    def _reactivate_n8n_if_needed(self) -> bool:
+    def _restart_n8n_for_webhooks(self) -> bool:
         """Restart n8n once after seeding so a consumer's production webhook
         registers when the workflow was activated **without** an ``N8N_API_KEY``.
 
@@ -5170,18 +5171,6 @@ def _n8n_workflow_effective_active(wf) -> bool:
         return bool(data.get("active"))
     except Exception:
         return False
-
-
-def _n8n_disabled(env: "dict[str, str]") -> bool:
-    """True only for an explicit ``N8N_SOURCE=disabled``. A missing value means
-    the manifest default (container), as for ``MINIO_SOURCE`` in consumer storage."""
-    return str(env.get("N8N_SOURCE") or "container").strip().lower() == "disabled"
-
-
-def _n8n_seed_expected(consumer_config, env: "dict[str, str]") -> bool:
-    """Whether the one-shot ``n8n-seed`` runs: workflows are declared and n8n is
-    not disabled (the overlay is dropped then)."""
-    return bool(consumer_config.n8n_workflows) and not _n8n_disabled(env)
 
 
 def _n8n_needs_reactivation_restart(env: "dict[str, str]", consumer) -> bool:

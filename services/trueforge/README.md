@@ -55,8 +55,8 @@ Model, MCP, skill and sandbox configuration does **not** use env catalogs. `true
 ### 4.2. What trueforge-init seeds (idempotent, every start)
 
 1. Reads the gateway's live `/v1/models` catalog. It rejects an empty or unusable catalog before key generation. A failed read also stops init. TrueForge keeps its working key.
-2. Reads all key-inventory pages and captures only settled generations with the exact Atlas ownership metadata and generation-alias format. If inventory is unavailable, it defers retirement and continues the mint/fallback path.
-3. Mints a **LiteLLM virtual key** with a unique `trueforge-<uuid>` alias and marks it `pending`. Previous keys stay valid. Mint failure retains the logged master-key fallback.
+2. Reads all key-inventory pages and captures only settled generations with the exact Atlas ownership metadata and generation-alias format. If inventory is unavailable, it defers retirement and still tries to mint a key.
+3. Mints a **LiteLLM virtual key** with a unique `trueforge-<uuid>` alias and marks it `pending`. Previous keys stay valid. A failed mint stops init before the provider write, so TrueForge keeps the key it had.
 4. Writes one `custom` provider (`atlas-litellm` → `http://litellm:4000/v1`) with the new key and catalog. It checks the provider confirmation before marking the key settled.
 
     All enabled Ollama and cloud models arrive through this provider. **Ollama needs no direct wiring**. Model availability follows the gateway at every restart.
@@ -74,7 +74,7 @@ A timed-out provider write can still finish on the server. Its key stays pending
 
 An install from before the key-rotation fix can still hold a LiteLLM key with the exact alias `trueforge`. After the first start of the new init, TrueForge uses a `trueforge-<uuid>` key and no longer uses the legacy key.
 
-To retire the legacy key, first check two things. The init log must not say "falling back to the master key", and the `atlas-litellm` provider must work. Then delete the key with the alias `trueforge` in the LiteLLM admin UI, under Virtual Keys. Do not delete a `trueforge-<uuid>` key.
+To retire the legacy key, first check two things. The init log must end with `trueforge-init: done`, and the `atlas-litellm` provider must work. Then delete the key with the alias `trueforge` in the LiteLLM admin UI, under Virtual Keys. Do not delete a `trueforge-<uuid>` key.
 
 Successful serialized runs retire settled generation keys. Concurrent successes can leave additional confirmed generations, which a later serialized run retires. Logs report retained-key counts without credential values or hashes.
 
@@ -84,7 +84,10 @@ Settings writes replace by name. Each HTTP call has a per-request timeout, and t
 
 ### 4.3. Security posture
 
-- No OIDC (fixed admin identity): the same network-trusted tier as the other Atlas UIs. Two mitigations apply. The Kong route has the dashboard-user basic-auth/ACL guard. The model provider normally holds a scoped LiteLLM virtual key, not raw provider credentials. If key minting fails, init uses the LiteLLM master key until the next start (§4.2). Wire the `OIDC_*` triple to an external IdP before any exposure beyond a trusted host.
+- No OIDC (fixed admin identity): the same network-trusted tier as the other Atlas UIs. Two mitigations apply:
+    - The Kong route has the dashboard-user basic-auth/ACL guard.
+    - The model provider holds a dedicated LiteLLM virtual key, not raw provider credentials. That key has no model or budget limit, but it cannot manage LiteLLM. If key minting fails, init stops with an error (§4.2).
+- Wire the `OIDC_*` triple to an external IdP before any exposure beyond a trusted host.
 - Skills and sandbox execution are **off**: no skill sources or sandbox provider are configured. The pinned [settings API](https://github.com/truefoundry/trueforge/blob/8b1d98e4d06a6214d5ea2e977c8d9dae46006c62/packages/trueforge/src/schemas/sandboxProvider.ts#L51) exposes Daytona only. TrueForge rejects agent specs that request either at session creation, so the boundary is explicit.
 
 ### 4.4. Observability
@@ -108,7 +111,7 @@ Support tier: **experimental** — Capability contract declared for upstream v0.
 | MCP tool calling with per-call human approvals | supported | documented | Remote streamable-HTTP MCP connectors with per-tool-call approvals and @write/@destructive gating. trueforge-init registers the in-stack mcp-servers endpoint when that family is enabled; other connectors are user-added. |
 | Scheduled unattended agent runs | supported | documented | The trueforge-controller container dispatches hourly/daily/weekly schedules through the server API. Raw cron expressions and webhook/event triggers are not part of upstream v0.2. |
 | Git-backed skills and code sandbox execution | not-supported | documented | Atlas configures no skill sources or sandbox provider. The pinned settings API exposes Daytona only. TrueForge rejects agent specs that request skills or a sandbox at session creation, so the boundary is explicit rather than silently degraded. |
-| Authenticated multi-user access | not-supported | documented | The OIDC triple is unset, so TrueForge runs with a fixed local admin identity. Anyone who reaches the server or the Kong route is admin, like the other Atlas UIs. The seeded provider normally holds a dedicated LiteLLM virtual key. If key minting fails at init, for example before LiteLLM's database is ready, init uses the LiteLLM master key until the next start. Meanwhile anyone reaching TrueForge holds LiteLLM admin rights. |
+| Authenticated multi-user access | not-supported | documented | The OIDC triple is unset, so TrueForge runs with a fixed local admin identity. Anyone who reaches the server or the Kong route is admin, like the other Atlas UIs. The seeded provider holds a dedicated LiteLLM virtual key with no model or budget limit. If init cannot mint that key, for example while LiteLLM's database is down, it stops with an error and the provider stays as it was. |
 
 ## 6. Troubleshooting
 
@@ -118,6 +121,11 @@ Set `PROJECT_NAME` in your shell to the value in `.env` (default `atlas`) before
     - an unprovisioned database: check that `supabase-db-init` completed;
     - an empty `TRUEFORGE_API_KEY`: run `./start.sh` once so the bootstrapper generates it. Do not hand-write `.env` from scratch.
 - **No models in the UI**: `trueforge-init` seeds the provider from LiteLLM's live catalog; check `docker logs ${PROJECT_NAME}-trueforge-init`. An empty gateway catalog fails the seed on purpose rather than registering a dead provider.
+- **`trueforge-init: FAILED at litellm key generate`**: LiteLLM did not issue a key. This usually means its database is down or still starting.
+    - TrueForge keeps the provider it had, and init does not update the `atlas-tools` connector. A new install has no models until init succeeds.
+    - An Atlas version before #2280 could store the LiteLLM master key in the provider. That key also stays until a mint succeeds.
+    - `./start.sh --detach` reports the failed init and exits nonzero. A plain `./start.sh` does not check this container.
+    - Check `docker logs ${PROJECT_NAME}-litellm`, then run `./start.sh` again.
 - **Agent creation rejected with a skills/sandbox error**: expected: Atlas configures neither (§4.3). Remove the skills/sandbox blocks from the agent spec.
 - **Schedules never fire**: the controller is a separate container. Check `docker logs ${PROJECT_NAME}-trueforge-controller`. It runs `node_modules/@truefoundry/trueforge/dist/controller-main.js`, the path the pinned image keeps it at; `Cannot find module` there means the image layout changed. Check that `TRUEFORGE_API_KEY` is the same for server and controller; it is, unless `.env` was edited by hand.
 - **Slow first boot on Apple Silicon**: the amd64 image runs emulated; allow extra start-up time before the healthcheck settles (the compose healthcheck budgets for this).

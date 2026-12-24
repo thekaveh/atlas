@@ -4,4 +4,4 @@ FROM ${BASE_IMAGE}
 # The pinned Alpine base lags its published updates, so the final-image scan sees
 # fixable findings the pin cannot clear (#1002). Same pattern as services/backup.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache jq=1.8.2-r0
+    && apk add --no-cache curl=8.23.0-r0 jq=1.8.2-r0

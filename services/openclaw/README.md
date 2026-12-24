@@ -21,12 +21,15 @@ OpenClaw runs as a single gateway process that:
 - Stores configuration in `~/.openclaw/` directory
 - Stores workspace files in `~/.openclaw/workspace/`
 
-OpenClaw reaches models through LiteLLM. The container gets `LITELLM_API_KEY` (the LiteLLM master key), which OpenClaw's bundled `litellm` provider reads. Its default base URL `http://localhost:4000` does not resolve in the container. `openclaw-init` therefore sets `models.providers.litellm.baseUrl` to `http://litellm:4000` when it is unset. It keeps an operator value and does not patch a JSON5 config (see below). OpenClaw does not read `LITELLM_BASE_URL`.
+OpenClaw reaches models through LiteLLM. The gateway gets `LITELLM_API_KEY`, which OpenClaw's bundled `litellm` provider reads. Its value is `OPENCLAW_LITELLM_API_KEY`, a virtual key limited to the models LiteLLM listed at the last start (§4.2).
+
+The provider's default base URL `http://localhost:4000` does not resolve in the container. `openclaw-init` therefore sets `models.providers.litellm.baseUrl` to `http://litellm:4000` when it is unset. It keeps an operator value and does not patch a JSON5 config (see below). OpenClaw does not read `LITELLM_BASE_URL`.
 
 Select models from the `litellm` provider. Its built-in default `litellm/claude-opus-4-6` works only if LiteLLM serves a model with that name. You can also point the `openai` provider at LiteLLM (§7). Keep `OPENCLAW_OPENAI_API_KEY` empty then, or a real OpenAI key goes to LiteLLM. `OPENCLAW_OPENAI_API_KEY` and `OPENCLAW_ANTHROPIC_API_KEY` bypass LiteLLM (§4.3).
 
 **Container Mode Initialization**: When running in container mode, an `openclaw-init` container runs first to:
 
+- Register `OPENCLAW_LITELLM_API_KEY` with LiteLLM. If that fails, init exits with an error and the gateway does not start.
 - Set correct volume permissions (uid 1000/node) on config and workspace volumes
 - Pre-configure the gateway for non-loopback binding (`gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback`). Init sets it to `true` only when the config has neither an explicit value nor a `gateway.controlUi.allowedOrigins` list, so an operator's hardening survives restarts.
 
@@ -133,6 +136,7 @@ OPENCLAW_SOURCE=disabled
 | `OPENCLAW_GATEWAY_PORT` | Gateway HTTP port | `63076` |
 | `OPENCLAW_BRIDGE_PORT` | Bridge port | `63077` |
 | `OPENCLAW_GATEWAY_TOKEN` | Bearer token for the gateway API and dashboard; generated into `.env` at startup when empty and kept afterwards | generated |
+| `OPENCLAW_LITELLM_API_KEY` | OpenClaw's LiteLLM virtual key; generated into `.env` at startup when empty and kept afterwards | generated |
 | `OPENCLAW_SCALE` | Container replicas (set by bootstrapper) | `0` |
 
 ### 4.2. LLM Configuration
@@ -143,7 +147,20 @@ By default, OpenClaw uses these configuration and environment settings for LiteL
 |---------|-------------|---------|
 | `models.providers.litellm.baseUrl` | Provider URL in `openclaw.json`; `openclaw-init` sets it only when unset and keeps operator values | `http://litellm:4000` (in-network) |
 | `LITELLM_BASE_URL` | Compatibility environment value; OpenClaw does not read it | `http://litellm:4000` (in-network) |
-| `LITELLM_API_KEY` | Bearer key for LiteLLM (equals `LITELLM_MASTER_KEY`) | auto-generated |
+| `LITELLM_API_KEY` | Bearer key for LiteLLM (equals `OPENCLAW_LITELLM_API_KEY`, never `LITELLM_MASTER_KEY`) | auto-generated |
+
+**OpenClaw's own LiteLLM key (#1377).** OpenClaw can run commands, so it must not hold the LiteLLM master key. `openclaw-init` registers `OPENCLAW_LITELLM_API_KEY` at every start under the alias `atlas-openclaw`. LiteLLM 1.84.0 refuses key, user, model and spend management with this key.
+
+- The key reaches only the models LiteLLM listed at the last start. Run `./start.sh` again after you add a model.
+- The key has no spend budget.
+- To rotate it, clear `OPENCLAW_LITELLM_API_KEY` in `.env` and run `./start.sh`. If you saved the old value in OpenClaw (§7), save the new one too.
+
+**Upgrade from a version that used the master key.** The first start generates the new key, and the gateway receives it. OpenClaw's saved settings can still hold the master key:
+
+- `openclaw-init` replaces it in a strict-JSON `openclaw.json`. It does not edit any other file.
+- It logs a `WARNING` for each other file in the config volume that still holds the master key. Read them with `docker logs ${PROJECT_NAME}-openclaw-init`.
+- For OpenClaw's credential store, run onboarding again (§3.1) and enter the new key. For a JSON5 config, edit the file. Delete old `openclaw.json.bak` copies.
+- The agent's workspace is not searched.
 
 ### 4.3. Optional Direct-Provider Overrides
 
@@ -279,7 +296,7 @@ No OpenClaw agent (default).
 
 ### 10.1. Required
 
-- **LiteLLM** — the gateway container waits for `litellm` to be healthy (`depends_on`). No other service requires OpenClaw.
+- **LiteLLM** — `openclaw-init` and the gateway wait for `litellm` to be healthy (`depends_on`). LiteLLM must list at least one model. No other service requires OpenClaw.
 
 ### 10.2. LLM access
 
@@ -302,7 +319,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
-| LiteLLM-backed messaging agent gateway | partial | tested | Atlas injects the LiteLLM key, and openclaw-init points the bundled litellm provider at http://litellm:4000 when its baseUrl is unset. Messaging channels and approvals require onboarding and are not exercised against live platforms. |
+| LiteLLM-backed messaging agent gateway | partial | tested | Atlas injects a LiteLLM virtual key for the models listed at the last start. Init points the bundled litellm provider at http://litellm:4000 when its baseUrl is unset. Messaging channels and approvals require onboarding and are not exercised against live platforms. |
 | Container and operator-host sources | partial | tested | Atlas initializes and runs the container source, while localhost mode only resolves an existing operator-managed gateway and cannot guarantee its version, onboarding, or supervision. |
 | Direct cloud-provider overrides | partial | tested | Optional OpenClaw-specific Anthropic or OpenAI keys can bypass LiteLLM, which also bypasses Atlas gateway accounting and centralized provider routing. |
 | OpenClaw gateway authentication | partial | tested | OPENCLAW_GATEWAY_TOKEN, generated at startup, protects the gateway API and dashboard; the CORS-only Kong route adds no Atlas authentication of its own. Direct gateway ports are loopback-only by default; an operator who deliberately publishes them remotely must secure that exposure separately. |
@@ -328,7 +345,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 **Solution**:
 
-1. Check logs (set `PROJECT_NAME` as in §7): `docker logs ${PROJECT_NAME}-openclaw-gateway`
+1. Check logs (set `PROJECT_NAME` as in §7): `docker logs ${PROJECT_NAME}-openclaw-init`, then `docker logs ${PROJECT_NAME}-openclaw-gateway`. The gateway stays down when init cannot register its LiteLLM key.
 2. Verify image is available: `docker pull ghcr.io/openclaw/openclaw:2026.6.10`
 3. Ensure ports 63076/63077 (the gateway and bridge defaults; `OPENCLAW_GATEWAY_PORT` / `OPENCLAW_BRIDGE_PORT`) are free
 4. Check `docker logs` for an exit code 137 (out of memory) and give Docker more memory if you see it
@@ -364,7 +381,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
     ```
 
 3. Check the provider config (`baseUrl` must be `http://litellm:4000`; set `PROJECT_NAME` as in §7): `docker exec ${PROJECT_NAME}-openclaw-gateway openclaw config get models.providers.litellm`. Check `models.providers.openai` only if you repurposed it (§7).
-4. Confirm that `LITELLM_API_KEY` is set in the OpenClaw container environment
+4. Confirm that `LITELLM_API_KEY` is set in the OpenClaw container environment. If LiteLLM answers `key not allowed to access model`, the model was added after the last start. Run `./start.sh` again (§4.2).
 5. For Ollama models, set `LLM_PROVIDER_SOURCE` to an `ollama-*` value (not `none`), so LiteLLM has an Ollama upstream
 
 ### 13.4. Dashboard Not Loading
