@@ -360,9 +360,9 @@ def _default_model_replacements(env: Dict[str, str]) -> tuple[Dict[str, str], Di
     embedding = _embedding_replacement(env, stale)
     if not embedding:
         print(
-            "WARNING: the default embedding model will not be routed this "
-            "launch, and no active provider offers an embedding model; memory "
-            "and RAG embedding calls will fail until one is selected."
+            "WARNING: no active provider offers an embedding model. RAG fails, and the "
+            "Backend restarts without end while LANGMEM_ENABLED=true (#2446). Select an "
+            "embedding model, or set LANGMEM_ENABLED=false."
         )
         return updates, reasons
     # Both keys are always passed so apply_user_model_selections recomputes

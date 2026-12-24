@@ -216,6 +216,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Bootstrapper — both launch front ends share the steps after `compose up` (#1043).** The init check, the n8n webhook step and the managed-host commit run from `core/post_up.py`.
 - **Wizard — detaching no longer prints a traceback (#2291).** Ctrl+Q ended the event loop while Atlas waited for the log follower to stop. That printed a traceback on the terminal and skipped the final kill of a process that ignored the first signal. Cleanup now finishes first. The line that says what keeps running (#2332) was lost and now appears.
 - **Bootstrapper — the Textual launch captures output through `core/launch_events.py` (#2291).** It no longer replaces `sys.stdout`, `sys.stderr` and the compose method by hand. The log lines are unchanged.
+- **Bootstrapper — the missing-embedding-model warning names the real effect (#2446).** With memory on and no embedding model, the Backend restarts without end. The warning and the READMEs now give the two ways out. The fix is open in #2446.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
