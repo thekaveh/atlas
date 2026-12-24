@@ -68,7 +68,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1043 attributes the shared post-up steps and their tests (see refresh_notes_2026_12_24_issue_1043).
     # #2291 attributes the launch event sink and its tests (see refresh_notes_2026_12_24_issue_2291).
     # #1035 attributes the bind-exposure check and its tests (see refresh_notes_2026_12_24_issue_1035).
-    "tracked_files": 1820,
+    # #2285 attributes the prod-profile runbook (see refresh_notes_2026_12_24_issue_2285).
+    "tracked_files": 1821,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
