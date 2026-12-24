@@ -164,7 +164,7 @@ env:
 # backend_plugins:
 #   - ./backend/plugins                  # host roots; mount them with a compose overlay (step 6)
 # Optional blocks: storage, litellm_models, n8n_workflows, rag_ingestion_profiles,
-# lightrag_query_profiles, managed_host_services, model_sidecars, custom_nodes, blender_mcp
+# lightrag_query_profiles, managed_host_services, model_sidecars, custom_nodes, blender_mcp, gateway_routes
 ```
 
 The optional path entries above are commented out. Create each `env.file` or `compose_overlays` file, and each `backend_plugins` directory, before enabling its entry.

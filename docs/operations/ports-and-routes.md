@@ -64,6 +64,8 @@ Active aliases (every `*-localhost` source also routes through `host.docker.inte
 - `prometheus.localhost` → Prometheus UI + API (`PROMETHEUS_SOURCE != disabled`; no auth — the route adds no login, and the scrape paths stay internal-only)
 - `grafana.localhost` → Grafana dashboards + alerting UI (`GRAFANA_SOURCE != disabled`; admin login via `GRAFANA_ADMIN_USERNAME` / auto-generated `GRAFANA_ADMIN_PASSWORD`)
 
+A consumer manifest can add its own `<name>.localhost` routes behind the same login ([`gateway_routes`](../reference/consumer-manifest.md#15-gateway_routes)). `--setup-hosts` does not add those names.
+
 "Kong dashboard basic-auth/ACL" is the shared `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` pair from `.env`. It gates only the `*.localhost` alias; a direct port bypasses it. Which credential opens each surface is tabulated in [Access and Credentials](access-and-credentials.md).
 
 **Blocked paths.** Kong answers `403` for these paths and does not forward them:

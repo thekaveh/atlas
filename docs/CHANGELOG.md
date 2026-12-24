@@ -211,6 +211,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **CI — one list of local images, and a weekly scan that reports all of them (#1177).** `services-lint.yml` and `container-security.yml` now read `.github/local-build-contexts.txt`. The weekly scan used to stop at the first image with findings. It now scans every image and fails at the end with the full list.
 - **Security — the Parakeet and Docling GPU images drop the distrusted emSign ECC G3 root (#2111).** Both GPU base images trust it in the system store. Each Dockerfile now disables it and fails the build if it stays enabled.
 - **Ingress — MLflow, Label Studio, Langfuse and n8n accept a public address (#1371).** Five new settings, empty by default: `MLFLOW_EXTRA_ALLOWED_HOSTS`, `MLFLOW_EXTRA_CORS_ORIGINS`, `LABEL_STUDIO_PUBLIC_URL`, `LANGFUSE_PUBLIC_URL` and `N8N_PUBLIC_URL`. Behind a tunnel or LAN hostname, these apps refused writes or logins, or redirected to a `*.localhost` address. The n8n editor's live connection still fails there (#2303).
+- **Consumers — `gateway_routes` puts a consumer's own web service behind Kong (#2164).** Each entry in `atlas.consumer.yml` serves `<name>.localhost` from an upstream that the consumer runs. The route always requires the dashboard login.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
