@@ -272,7 +272,7 @@ opentelemetry-proto==1.45.2
 opentelemetry-sdk==1.45.2
 opentelemetry-semantic-conventions==0.66b2
 orderly-set==5.5.0
-orjson==3.12.0
+orjson==3.13.0
 ormsgpack==1.12.2
 packaging==26.3
 pandas==2.3.3
