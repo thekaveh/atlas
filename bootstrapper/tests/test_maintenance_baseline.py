@@ -58,7 +58,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1380 attributes the n8n owner hash script and its test module (see refresh_notes_2026_12_23_issue_1380).
     # #2254 attributes the consumer webhook probe module (see refresh_notes_2026_12_23_issue_2254).
     # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
-    "tracked_files": 1797,
+    # #2437 attributes the local-model price rules and their tests (see refresh_notes_2026_12_24_issue_2437).
+    "tracked_files": 1799,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

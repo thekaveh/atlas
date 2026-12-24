@@ -2317,6 +2317,7 @@ services:
       LLM_PROVIDER_SOURCE: ollama-container-cpu
       OLLAMA_AUTO_IMPORT_LOCAL_MODELS: 'true'
       OLLAMA_CUSTOM_MODELS: ''
+      OLLAMA_CUSTOM_MODEL_PRICES: ''
       OLLAMA_USER_MODELS: qwen3.8:latest,nomic-embed-text,qwen3-embedding:0.6b
       OPENAI_API_KEY: ''
       OPENAI_USER_MODELS: ''

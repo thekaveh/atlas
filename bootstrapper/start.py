@@ -530,7 +530,8 @@ def _env_example_values(env_example_path) -> dict[str, str]:
 # preflight refreshes once a start has persisted the stack's own values.
 _PREFLIGHT_DERIVED_KEYS = frozenset({
     "BACKEND_PLUGINS_DIR", "COMFYUI_CUSTOM_MODELS_FILE",
-    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS", "ATLAS_DERIVED_KEYS",
+    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS", "OLLAMA_CUSTOM_MODEL_PRICES",
+    "ATLAS_DERIVED_KEYS",
 })
 
 
@@ -668,6 +669,7 @@ _DERIVED_KEY_FIELDS = (
     ("COMFYUI_CUSTOM_MODELS_FILE", "comfyui_sidecars"),
     ("COMFYUI_CUSTOM_NODES_FILE", "comfyui_custom_node_files"),
     ("OLLAMA_CUSTOM_MODELS", "ollama_models"),
+    ("OLLAMA_CUSTOM_MODEL_PRICES", "ollama_priced_models"),
 )
 
 
