@@ -26,6 +26,9 @@ Structured Streaming from s3a://landing/ into Iceberg with checkpoints under
 s3a://checkpoints/ (default bucket names; MINIO_BUCKET_ICEBERG_LANDING /
 _CHECKPOINTS override them), and maintenance procedures rewrite_data_files,
 expire_snapshots, and remove_orphan_files.
+
+After a successful run it drops its two tables and deletes everything under
+atlas-smoke-advanced-json/ in the landing and checkpoints buckets.
 USAGE
 }
 
@@ -62,6 +65,7 @@ run_spark_connect() {
   echo "[smoke] running advanced Iceberg SQL through Spark Connect in ${project}-jupyterhub"
   docker exec -i "${project}-jupyterhub" python - <<'PY'
 import os
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from pyspark.sql import SparkSession
 from pyspark.sql.types import LongType, StringType, StructField, StructType
@@ -79,8 +83,8 @@ landing_path = f"s3a://{landing_bucket}/atlas-smoke-advanced-json/{run_id}"
 checkpoint_path = f"s3a://{checkpoint_bucket}/atlas-smoke-advanced-json/{run_id}"
 
 spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
-spark.sql(f"DROP TABLE IF EXISTS {table}")
-spark.sql(f"DROP TABLE IF EXISTS {stream_table}")
+spark.sql(f"DROP TABLE IF EXISTS {table} PURGE")
+spark.sql(f"DROP TABLE IF EXISTS {stream_table} PURGE")
 
 spark.sql(
     f"""
@@ -193,12 +197,21 @@ finally:
 assert spark.table(stream_table).count() >= 2
 
 spark.sql("CALL lakehouse.system.rewrite_data_files(table => 'atlas_smoke.advanced_sql')").collect()
+# The default older_than is five days ago, so it would keep every snapshot made
+# here. A cutoff one day ahead covers them in any Spark session time zone.
+cutoff = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+before = spark.sql(f"SELECT count(*) FROM {table}.snapshots").collect()[0][0]
 spark.sql(
-    "CALL lakehouse.system.expire_snapshots(table => 'atlas_smoke.advanced_sql', retain_last => 1)"
+    "CALL lakehouse.system.expire_snapshots(table => 'atlas_smoke.advanced_sql', "
+    f"older_than => TIMESTAMP '{cutoff}', retain_last => 1)"
 ).collect()
+after = spark.sql(f"SELECT count(*) FROM {table}.snapshots").collect()[0][0]
+assert after < before, (before, after)
 spark.sql(
     "CALL lakehouse.system.remove_orphan_files(table => 'atlas_smoke.advanced_sql', dry_run => true, prefix_listing => true)"
 ).collect()
+spark.sql(f"DROP TABLE IF EXISTS {table} PURGE")
+spark.sql(f"DROP TABLE IF EXISTS {stream_table} PURGE")
 
 # No endpoint: a managed SPARK_REMOTE can carry a token (sc://host/;token=...).
 print("[smoke] Spark Connect advanced Iceberg SQL passed")
@@ -276,17 +289,63 @@ print("[smoke] Zeppelin advanced Iceberg SQL passed through standalone Spark")
 PY
 }
 
+delete_smoke_prefixes() {
+  local mc_image landing checkpoints bucket user="" pass=""
+  require_container "${project}-minio" "--minio-source container"
+  require_container "${project}-minio-init" "--minio-source container"
+  mc_image="$(docker inspect -f '{{.Config.Image}}' "${project}-minio-init")"
+  if [[ -f .env ]]; then
+    user="$(env_value MINIO_ROOT_USER)"
+    pass="$(env_value MINIO_ROOT_PASSWORD)"
+    landing="$(env_value MINIO_BUCKET_ICEBERG_LANDING)"
+    checkpoints="$(env_value MINIO_BUCKET_ICEBERG_CHECKPOINTS)"
+  fi
+  if [[ -z "$user" || -z "$pass" ]]; then
+    echo "[smoke] cannot delete the smoke objects: no MINIO_ROOT_USER or MINIO_ROOT_PASSWORD in $PWD/.env" >&2
+    return 1
+  fi
+  landing="${landing:-landing}"
+  checkpoints="${checkpoints:-checkpoints}"
+  # The prefix is fixed and a bucket must be a plain name, so a wrong .env value
+  # stops here and never widens the delete to a whole bucket.
+  for bucket in "$landing" "$checkpoints"; do
+    if [[ ! "$bucket" =~ ^[a-z0-9][a-z0-9.-]+[a-z0-9]$ ]]; then
+      echo "[smoke] not deleting anything: '$bucket' is not a bucket name" >&2
+      return 1
+    fi
+  done
+  echo "[smoke] deleting atlas-smoke-advanced-json/ in ${landing} and ${checkpoints}"
+  # Root keys go on stdin, not argv: argv is readable with ps and docker top.
+  # shellcheck disable=SC2016 # the program expands its variables in the container
+  printf '%s\n%s\n' "$user" "$pass" | docker run --rm -i --network "container:${project}-minio" \
+    --entrypoint sh "$mc_image" -c '
+      set -eu
+      mc alias set local http://localhost:9000 >/dev/null
+      for bucket in "$@"; do
+        target="local/${bucket:?}/atlas-smoke-advanced-json/"
+        mc rm --recursive --force "$target" >/dev/null
+        left="$(mc ls --recursive "$target")"
+        if [ -n "$left" ]; then
+          echo "[smoke] objects remain under $target" >&2
+          exit 1
+        fi
+      done' sh "$landing" "$checkpoints"
+}
+
 load_env_file
 case "$surface" in
   spark-connect)
     run_spark_connect
+    delete_smoke_prefixes
     ;;
   zeppelin)
     run_zeppelin
+    delete_smoke_prefixes
     ;;
   all)
     run_spark_connect
     run_zeppelin
+    delete_smoke_prefixes
     ;;
   -h|--help|help)
     usage

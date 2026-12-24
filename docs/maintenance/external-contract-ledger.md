@@ -1077,3 +1077,14 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 | Worker environment in the driver and executors | Same images | Same runs. | The driver JVM inherits `AWS_*` and has the worker's `HADOOP_CONF_DIR` on its classpath. | S3A, the event log and `S3FileIO` worked without a key in the conf. The job wrote one Iceberg row per run. |
 | Submit environment | Same images | Variable names read from the driver process. | Spark copies the environment of `spark-submit` into the driver. | The driver process also holds the Airflow scheduler's variables. They are not on a command line. Unchanged by #2307. |
 | MinIO keys | `spark` and `iceberg` consumers in `init-minio.sh` | Policies read, 2026-12-24. | Both keys can read, write and delete in the lakehouse, jars, checkpoints and landing buckets. The Spark key also covers `spark-history`. | The catalog in this job uses the Spark key. |
+
+## 57. 2026-12-24 Iceberg smoke cleanup (#1450)
+
+Live on a scratch stack from Atlas's compose files, linux/arm64, with the Atlas Spark, Zeppelin and Iceberg REST images.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `DROP TABLE … PURGE` through the REST catalog | Iceberg 1.11.0 runtime, `apache/iceberg-rest-fixture:1.10.1` | Object listing before and after. | `PURGE` deletes data, manifest and metadata files. Plain `DROP TABLE` keeps them. | The old smoke left 42 files per run. The new one leaves none on any of the three surfaces. |
+| `expire_snapshots` | Iceberg 1.11.0 runtime | Notebook run: 6 snapshots before, 1 after. | `older_than` accepts a `TIMESTAMP` literal in the future. `retain_last => 1` keeps the newest snapshot. | Each surface fails if no snapshot expires. |
+| `mc rm --recursive --force` | `pgsty/mc:RELEASE.2026-09-16` (digest `cfc83108…`) | Run against Silo `RELEASE.2026-11-12`. | An absent prefix exits 0. An absent bucket exits 1. An empty bucket name exits 1 and deletes nothing. | The script does not hide a failed delete. |
+| Hadoop S3A recursive delete | `hadoop-aws` 3.4.2 | Object listing after the Zeppelin note. | S3A writes an empty marker for the parent folder. | One 0-byte `atlas-smoke-advanced-json/` object per bucket stays after a note run in the UI. The script or the expiry rule removes it. |
