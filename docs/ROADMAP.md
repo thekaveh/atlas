@@ -700,7 +700,7 @@ Tier 3 has five named sub-sections: **General-purpose**, **3D / game-generation*
 
 #### 2.5.1. General-purpose
 
-**Apache Airflow integration** — **Shipped 2026-06-04** (PR #35; currently Apache Airflow 3.3.2, LocalExecutor)
+**Apache Airflow integration** — **Shipped 2026-06-04** (PR #35; currently Apache Airflow 3.4.1, LocalExecutor)
 
 - Workflow orchestration
 - Data pipeline management

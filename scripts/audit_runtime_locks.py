@@ -43,10 +43,13 @@ class AuditSpec:
     display_name: str | None = None
     review_by: date | None = None
     marker_environments: tuple[dict[str, str], ...] = ()
-    # Advisories reviewed on their own, earlier deadline (#2336). They are also in
+    # Advisory groups reviewed on their own deadlines (#2336). Their IDs are also in
     # reviewed_advisories; review_by covers the rest.
-    interim_advisories: frozenset[str] = frozenset()
-    interim_review_by: date | None = None
+    interim_reviews: tuple[tuple[frozenset[str], date], ...] = ()
+
+    @property
+    def interim_advisories(self) -> frozenset[str]:
+        return frozenset().union(*(advisories for advisories, _ in self.interim_reviews))
 
 
 _SYS_PLATFORM = {"Linux": "linux", "Darwin": "darwin", "Windows": "win32"}
@@ -100,16 +103,54 @@ _ALL_TARGET_MARKER_ENVIRONMENTS = tuple(
 _ORJSON_INTERIM = frozenset({"PYSEC-2026-4403", "PYSEC-2026-4405", "PYSEC-2026-4406"})
 _ORJSON_INTERIM_JUPYTERHUB = _ORJSON_INTERIM | {"PYSEC-2026-4404"}
 _ORJSON_INTERIM_REVIEW_BY = date(2027, 1, 9)
+# Pillow CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): an ImageMath integer division or
+# modulo of INT32_MIN by -1 raises a hardware exception and crashes the process. No
+# fixed release exists; 13.0.0 is the newest. It is reachable only when ImageMath
+# evaluates an untrusted mode-I image, and no Atlas code calls PIL.ImageMath
+# (checked 2026-12-23); JupyterHub notebooks are operator-run code. The owner
+# approved this time-boxed exception on 2026-12-23. It expires on 2027-01-22. Every
+# audited lock that carries pillow lists it; the two uv projects do so in
+# UV_PROJECT_EXCEPTIONS.
+_PILLOW_INTERIM = frozenset({"CVE-2026-137940"})
+_PILLOW_INTERIM_REVIEW_BY = date(2027, 1, 22)
+# pypdf CVE-2026-150312 (GHSA-vxwm-8m4v-3m2w, fixed in 7.2.0): a crafted PDF can
+# exhaust memory. neo4j-graphrag 1.24.0, the latest release, comes in through
+# langchain-neo4j and requires pypdf<7.0.0. No Atlas file imports pypdf,
+# langchain-neo4j or neo4j-graphrag. The owner approved this time-boxed exception for
+# the two Backend locks on 2026-12-23. It expires on 2027-01-22, or ends earlier when
+# a neo4j-graphrag release accepts pypdf 7.
+_PYPDF_INTERIM = frozenset({"CVE-2026-150312"})
+_PYPDF_INTERIM_REVIEW_BY = date(2027, 1, 22)
+# transformers CVE-2026-145808 (GHSA-p9cj-vqc4-6qf6, fixed in 5.25.0): the
+# `transformers serve` command lets a client load a model other than the pinned one.
+# 5.25.0 needs huggingface-hub 2.4 or later. The datasets releases that accept it need
+# pyarrow>=24, and Atlas pins pyarrow==23.0.1 for the lakehouse notebooks. Atlas never
+# runs `transformers serve`, but a notebook user could start it by hand. The owner
+# approved this time-boxed exception for the JupyterHub lock on 2026-12-23. It expires
+# on 2027-02-12, or ends earlier with the pyarrow 24 move. Every other lock takes the
+# 5.25.0 fix.
+_TRANSFORMERS_INTERIM = frozenset({"CVE-2026-145808"})
+_TRANSFORMERS_INTERIM_REVIEW_BY = date(2027, 2, 12)
 AUDIT_SPECS = (
     AuditSpec(
         "services/backend/app/app/requirements-locked.txt",
-        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}) | _ORJSON_INTERIM,
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"})
+        | _ORJSON_INTERIM
+        | _PILLOW_INTERIM
+        | _PYPDF_INTERIM,
         review_by=date(2027, 2, 9),
-        interim_advisories=_ORJSON_INTERIM,
-        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
+        interim_reviews=(
+            (_ORJSON_INTERIM, _ORJSON_INTERIM_REVIEW_BY),
+            (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
+            (_PYPDF_INTERIM, _PYPDF_INTERIM_REVIEW_BY),
+        ),
     ),
     AuditSpec("services/airflow/build/requirements-locked.txt"),
-    AuditSpec("services/mlflow/build/requirements-locked.txt"),
+    AuditSpec(
+        "services/mlflow/build/requirements-locked.txt",
+        _PILLOW_INTERIM,
+        review_by=_PILLOW_INTERIM_REVIEW_BY,
+    ),
     AuditSpec(
         "services/jupyterhub/build/requirements-locked.txt",
         # PYSEC-2026-3552 (cryptography) and PYSEC-2026-3865 (mlflow) were
@@ -128,10 +169,15 @@ AUDIT_SPECS = (
                 "CVE-2026-126195",
             }
         )
-        | _ORJSON_INTERIM_JUPYTERHUB,
+        | _ORJSON_INTERIM_JUPYTERHUB
+        | _PILLOW_INTERIM
+        | _TRANSFORMERS_INTERIM,
         review_by=date(2027, 2, 9),
-        interim_advisories=_ORJSON_INTERIM_JUPYTERHUB,
-        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
+        interim_reviews=(
+            (_ORJSON_INTERIM_JUPYTERHUB, _ORJSON_INTERIM_REVIEW_BY),
+            (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
+            (_TRANSFORMERS_INTERIM, _TRANSFORMERS_INTERIM_REVIEW_BY),
+        ),
     ),
     AuditSpec(
         "services/parakeet/provider/gpu/requirements-locked.txt",
@@ -162,24 +208,40 @@ AUDIT_SPECS = (
                 "PYSEC-2026-4217",
                 "PYSEC-2026-4221",
             }
-        ),
+        )
+        | _PILLOW_INTERIM,
         review_by=date(2027, 2, 9),
+        interim_reviews=((_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),),
     ),
     AuditSpec("services/parakeet/provider/mlx/requirements-locked.txt"),
-    AuditSpec("bootstrapper/requirements-locked.txt"),
+    AuditSpec(
+        "bootstrapper/requirements-locked.txt",
+        _PILLOW_INTERIM,
+        review_by=_PILLOW_INTERIM_REVIEW_BY,
+    ),
     AuditSpec("services/asset-baker/app/requirements-locked.txt"),
     AuditSpec("services/asset-baker/app/requirements-blender-locked.txt"),
     AuditSpec("services/asset-worker/app/requirements-locked.txt"),
-    AuditSpec("services/docling/provider/gpu/requirements-locked.txt"),
+    AuditSpec(
+        "services/docling/provider/gpu/requirements-locked.txt",
+        _PILLOW_INTERIM,
+        review_by=_PILLOW_INTERIM_REVIEW_BY,
+    ),
     AuditSpec("services/docling/provider/adapter/requirements-locked.txt"),
     AuditSpec("services/speech-gate/requirements-locked.txt"),
     AuditSpec("services/mcp-servers/runtime/requirements-locked.txt"),
     AuditSpec(
         "services/backend/app/app/requirements-test-locked.txt",
-        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"}) | _ORJSON_INTERIM,
+        frozenset({"PYSEC-2026-2447", "CVE-2026-126195"})
+        | _ORJSON_INTERIM
+        | _PILLOW_INTERIM
+        | _PYPDF_INTERIM,
         review_by=date(2027, 2, 9),
-        interim_advisories=_ORJSON_INTERIM,
-        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
+        interim_reviews=(
+            (_ORJSON_INTERIM, _ORJSON_INTERIM_REVIEW_BY),
+            (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
+            (_PYPDF_INTERIM, _PYPDF_INTERIM_REVIEW_BY),
+        ),
     ),
     AuditSpec("services/mcp-servers/runtime/requirements-test-locked.txt"),
     AuditSpec("services/asset-worker/app/requirements-test-locked.txt"),
@@ -187,8 +249,7 @@ AUDIT_SPECS = (
         "services/local-deep-researcher/build/config/runtime-requirements.lock",
         _ORJSON_INTERIM,
         marker_environments=_LDR_LINUX311_MARKER_ENVIRONMENTS,
-        interim_advisories=_ORJSON_INTERIM,
-        interim_review_by=_ORJSON_INTERIM_REVIEW_BY,
+        interim_reviews=((_ORJSON_INTERIM, _ORJSON_INTERIM_REVIEW_BY),),
     ),
     AuditSpec("services/requirements-init-locked.txt"),
     AuditSpec("services/comfyui/custom-node-locks/instantid.txt"),
@@ -196,9 +257,11 @@ AUDIT_SPECS = (
     AuditSpec("services/comfyui/custom-node-locks/certifi-overlay.txt"),
     AuditSpec(
         "services/comfyui/build/requirements-venv311-locked.txt",
+        _PILLOW_INTERIM,
         reviewed_local_versions=frozenset(
             {"torch==2.14.0+cpu", "torchvision==0.29.0+cpu"}
         ),
+        review_by=_PILLOW_INTERIM_REVIEW_BY,
     ),
     # Residual AI-Dock venvs in the ComfyUI image (#2108). Owner-approved 2026-11-25
     # as recommended. The fixes need Python 3.11+ (tornado 6.6+, soupsieve 4.x) or a
@@ -266,9 +329,13 @@ UV_PROJECT_MARKER_ENVIRONMENTS: dict[str, dict[str, dict[str, str]]] = {
 UV_PROJECT_EXCEPTIONS: dict[str, tuple[frozenset[str], date]] = {
     # The Docling localhost provider's transformers and accelerate entries
     # (PYSEC-2026-3929, PYSEC-2026-3804) were retired on 2026-10-01: its
-    # pyproject now floors transformers>=5.10.0 and accelerate>=1.15.0, which
+    # pyproject now floors transformers>=5.25.0 and accelerate>=1.15.0, which
     # also clears CVE-2026-80047. Project-wide exceptions only; see
     # UV_TARGET_EXCEPTIONS for entries scoped to one marker target.
+    #
+    # Pillow CVE-2026-137940: see _PILLOW_INTERIM above.
+    "bootstrapper": (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
+    "services/docling/provider/localhost": (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
 }
 
 # Reviewed exceptions scoped to one marker target of a uv project, keyed by
@@ -519,15 +586,16 @@ def _coverage_failures(display_name: str, expected: frozenset, payload: dict) ->
 def _spec_deadline_failures(
     spec: AuditSpec, display_name: str, today: date | None
 ) -> list[str]:
-    """Interim advisories keep their own deadline; the rest use review_by (#2336)."""
-    return _review_deadline_failures(
+    """Interim advisories keep their own deadlines; the rest use review_by (#2336)."""
+    failures = _review_deadline_failures(
         display_name,
         spec.reviewed_advisories - spec.interim_advisories,
         spec.review_by,
         today,
-    ) + _review_deadline_failures(
-        display_name, spec.interim_advisories, spec.interim_review_by, today
     )
+    for advisories, review_by in spec.interim_reviews:
+        failures += _review_deadline_failures(display_name, advisories, review_by, today)
+    return failures
 
 
 def audit_spec(

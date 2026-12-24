@@ -108,7 +108,7 @@ def test_small_api_frameworks_resolve_patched_security_baselines() -> None:
 
     parakeet_gpu = _text("services/parakeet/provider/gpu/requirements.txt")
     assert "nemo_toolkit[asr]>=3.0.0,<4.0" in parakeet_gpu
-    assert "transformers>=5.10.0,<6" in parakeet_gpu
+    assert "transformers>=5.25.0,<6" in parakeet_gpu
     assert "onnx>=1.22.0" in parakeet_gpu
     assert "protobuf>=5.29.6,<5.30" in parakeet_gpu
 
@@ -150,18 +150,23 @@ def test_github_actions_are_commit_pinned() -> None:
             )
 
 
+AIRFLOW_BASE = (
+    "apache/airflow:3.4.1"
+    "@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7"
+)
+
+
 def test_airflow_uses_supported_core_and_unfrozen_provider_security_fixes() -> None:
     manifest = _text("services/airflow/service.yml")
     compose = _text("services/airflow/compose.yml")
     dockerfile = _text("services/airflow/build/Dockerfile")
     requirements = _text("services/airflow/build/requirements.txt")
 
-    assert 'default: "apache/airflow:3.3.2"' in manifest
-    assert "apache/airflow:3.3.2" in compose
-    assert "ARG BASE_IMAGE=apache/airflow:3.3.2" in dockerfile
+    assert f'default: "{AIRFLOW_BASE}"' in manifest
+    assert compose.count(f"${{AIRFLOW_IMAGE:-{AIRFLOW_BASE}}}") == 4
+    assert f"ARG BASE_IMAGE={AIRFLOW_BASE}\n" in dockerfile
     assert "--constraint" not in dockerfile
-    # #1329: the base's own tornado 6.5.8 and virtualenv 21.7.9 carry fixed
-    # advisories, so the overlay raises them.
+    # #1329: tornado comes from the base, so the overlay keeps the fixed floor.
     assert "tornado>=6.6" in requirements
     # #782: the 6.x spark provider swapped its dep to pyspark-client, whose
     # overlapping module tree overwrites the pinned pyspark==4.1.2 files and
@@ -177,23 +182,23 @@ def test_airflow_overlay_remains_compatible_with_the_upstream_image() -> None:
     requirements = _text("services/airflow/build/requirements.txt")
 
     assert {
-        "botocore<1.43.76",
+        "botocore<1.43.118",
         "filelock>=4.3.0,<5",
-        "importlib-metadata<9",
         "protobuf<6.34",
-        "websockets<17",
+        "websockets<18",
     } <= set(requirements.splitlines())
     # The overlay installs onto the base with the lock as a constraint. A lock
     # pinning another core release than the base, or a botocore outside the
-    # base's aiobotocore range (3.9.1 on 3.3.2: >=1.43.66,<1.43.76), downgrades
-    # the base and fails the Dockerfile's `pip check`; a pins-only 3.3.1 ->
-    # 3.3.2 bump that kept botocore 1.43.56 would have done exactly that.
+    # base's aiobotocore range (3.10.0 on 3.4.1: >=1.43.115,<1.43.118),
+    # downgrades the base and fails the Dockerfile's `pip check`.
     lock = set(_text("services/airflow/build/requirements-locked.txt").splitlines())
-    base = re.search(r"^ARG BASE_IMAGE=apache/airflow:(\S+)$", dockerfile, re.M).group(1)
+    base = re.search(
+        r"^ARG BASE_IMAGE=apache/airflow:([\d.]+)@sha256:[0-9a-f]{64}$", dockerfile, re.M
+    ).group(1)
     assert (
         f"apache-airflow=={base}" in lock,
         f"apache-airflow-core=={base}" in lock,
-        "botocore==1.43.75" in lock,
+        "botocore==1.43.117" in lock,
     ) == (True, True, True)
     assert "python -m pip check" in dockerfile
     assert "rm -f /usr/bin/docker" in dockerfile
@@ -221,25 +226,25 @@ def test_airflow_security_floors_survive_overlay_refresh(package, floor) -> None
 
 
 @pytest.mark.parametrize(("package", "version"), (
-    ("certifi", "2026.10.19"),
-    ("authlib", "1.9.1"),
+    ("certifi", "2026.11.20"),
+    ("authlib", "1.9.11"),
     ("dnspython", "2.9.2"),
     ("gitpython", "3.2.1"),
-    ("msgpack", "1.2.3"),
-    ("setuptools", "84.1.0"),
-    ("virtualenv", "21.14.13"),
-    ("packaging", "26.3"),
-    ("opentelemetry-api", "1.45.2"),
-    ("opentelemetry-sdk", "1.45.2"),
-    ("opentelemetry-proto", "1.45.2"),
-    ("opentelemetry-exporter-otlp", "1.45.2"),
-    ("opentelemetry-exporter-otlp-proto-common", "1.45.2"),
-    ("opentelemetry-exporter-otlp-proto-grpc", "1.45.2"),
-    ("opentelemetry-exporter-otlp-proto-http", "1.45.2"),
-    ("opentelemetry-semantic-conventions", "0.66b2"),
-    ("opentelemetry-exporter-otlp-common", "0.66b2"),
-    ("opentelemetry-exporter-http-transport", "0.66b2"),
-    ("opentelemetry-exporter-prometheus", "0.66b2"),
+    ("msgpack", "1.2.4"),
+    ("setuptools", "84.2.1"),
+    ("virtualenv", "21.16.0"),
+    ("packaging", "26.4"),
+    ("opentelemetry-api", "1.46.1"),
+    ("opentelemetry-sdk", "1.46.1"),
+    ("opentelemetry-proto", "1.46.1"),
+    ("opentelemetry-exporter-otlp", "1.46.1"),
+    ("opentelemetry-exporter-otlp-proto-common", "1.46.1"),
+    ("opentelemetry-exporter-otlp-proto-grpc", "1.46.1"),
+    ("opentelemetry-exporter-otlp-proto-http", "1.46.1"),
+    ("opentelemetry-semantic-conventions", "0.67b1"),
+    ("opentelemetry-exporter-otlp-common", "0.67b1"),
+    ("opentelemetry-exporter-http-transport", "0.67b1"),
+    ("opentelemetry-exporter-prometheus", "0.67b1"),
     ("prometheus-client", "0.26.0"),
 ))
 def test_airflow_lock_contains_the_compatible_security_patch_family(package, version) -> None:
@@ -297,7 +302,7 @@ def test_airflow_build_validation_uses_runtime_core_release() -> None:
     contributor_docs = _text("docs/CONTRIBUTING-services.md")
     dependabot = _text(".github/dependabot.yml")
 
-    assert "ARG BASE_IMAGE=apache/airflow:3.3.2" in dockerfile
+    assert f"ARG BASE_IMAGE={AIRFLOW_BASE}\n" in dockerfile
     assert '"services/airflow/build|Dockerfile"' in workflow
     assert "--build-arg BASE_IMAGE=apache/airflow" not in workflow
     assert "--build-arg BASE_IMAGE=apache/airflow:3.2.2" not in workflow
@@ -375,12 +380,13 @@ def test_docling_localhost_and_jupyterhub_take_the_2026_10_01_fixes() -> None:
     """Floors for the advisories that turned the runtime-lock audit red."""
     docling_project = _text("services/docling/provider/localhost/pyproject.toml")
     docling_lock = "services/docling/provider/localhost/uv.lock"
-    # transformers: PYSEC-2026-3929 (fixed in 5.10.0) and CVE-2026-80047;
+    # transformers: PYSEC-2026-3929 (fixed in 5.10.0), CVE-2026-80047 and
+    # CVE-2026-145808 (fixed in 5.25.0);
     # accelerate: PYSEC-2026-3804 (fixed in 1.15.0). One version per package,
     # so the darwin fork that held transformers at 5.8.1 is gone.
-    assert '"transformers>=5.10.0"' in docling_project
+    assert '"transformers>=5.25.0"' in docling_project
     assert '"accelerate>=1.15.0"' in docling_project
-    assert _locked_version(docling_lock, "transformers") == "5.18.0"
+    assert _locked_version(docling_lock, "transformers") == "5.25.0"
     assert _locked_version(docling_lock, "accelerate") == "1.15.0"
 
     # tornado 6.5.9: GHSA-3hv7-mjh2-fv65, GHSA-c2m8-h5v5-343r, GHSA-chx6-46f5-w4vp;
@@ -471,8 +477,8 @@ def _docling_lock(mode):
 
 @pytest.mark.parametrize("mode", ("gpu", "localhost"))
 @pytest.mark.parametrize("package,floor", {
-    "docling": "2.142.0", "docling-core": "2.104.0",
-    "docling-ibm-models": "4.0.4", "docling-parse": "7.22.4",
+    "docling": "2.144.0", "docling-core": "2.104.0",
+    "docling-ibm-models": "4.0.5", "docling-parse": "7.22.4",
     "doclang": "0.8.0", "pillow": "13.0.0",
 }.items())
 def test_docling_patch_family_floor(mode, package, floor) -> None:
@@ -493,7 +499,7 @@ def test_docling_qualification_choice_tracks_the_core_lock(mode) -> None:
 def test_docling_slim_and_gpu_transformers_floor(mode) -> None:
     lock = _docling_lock(mode)
     assert lock["docling-slim"] == lock["docling"]
-    assert "\ntransformers>=5.10.0\n" in _text("services/docling/provider/gpu/requirements.txt")
+    assert "\ntransformers>=5.25.0\n" in _text("services/docling/provider/gpu/requirements.txt")
     assert Version(lock["transformers"]).major == 5
 
 

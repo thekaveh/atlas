@@ -188,6 +188,7 @@ fi
 Upload limits:
 
 - A request body may be at most `DOCLING_MAX_FILE_SIZE` plus 1 MiB of form framing. It must arrive within `DOCLING_UPLOAD_TIMEOUT_SECONDS` (default 120 s).
+- A ZIP upload may hold one document. `DOCLING_MAX_FILE_SIZE` also limits what the archive may expand to.
 - Uploads stream to bounded temporary files. An oversized, late or empty upload is rejected with `413`, `408` or `400`, so a failed conversion is never indexed as content.
 - `DOCLING_CHUNK_OVERLAP` must be non-negative and at most half of `DOCLING_CHUNK_SIZE`. One conversion returns at most 10,000 chunks.
 

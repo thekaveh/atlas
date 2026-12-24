@@ -5,7 +5,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - dag-processor
@@ -77,7 +77,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - bash
     - /scripts/init-airflow.sh
@@ -134,7 +134,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - scheduler
@@ -210,7 +210,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - api-server

@@ -76,7 +76,7 @@ Each row represents an image in a service manifest's `images:` list. For locally
 
 | Service · variable | Image | Upstream | License | Hosted use | Source integration | Redistribution | Open items |
 |---|---|---|---|---|---|---|---|
-| `airflow` · `AIRFLOW_IMAGE` | `apache/airflow:3.3.2` | Apache Airflow 3.3.2 | [Apache-2.0](https://github.com/apache/airflow/blob/aa19d2dbb9ed187ec01957a92848d9b005e9ba9d/LICENSE) · [NOTICE](https://github.com/apache/airflow/blob/aa19d2dbb9ed187ec01957a92848d9b005e9ba9d/NOTICE) | permitted | permitted | unresolved | R-BUILD |
+| `airflow` · `AIRFLOW_IMAGE` | `apache/airflow:3.4.1@sha256:027275fd9c9e…` | Apache Airflow 3.4.1 | [Apache-2.0](https://github.com/apache/airflow/blob/d598b0dce41b5718769a4162c76da183246ab84b/LICENSE) · [NOTICE](https://github.com/apache/airflow/blob/d598b0dce41b5718769a4162c76da183246ab84b/NOTICE) | permitted | permitted | unresolved | R-BUILD |
 | `asset-baker` · `ASSET_BAKER_IMAGE` | `python:3.12.14-slim-bookworm@sha256:0f5b26b9518d…` | Python 3.12.14 (build base) | [PSF-2.0](https://github.com/python/cpython/blob/2abcf904b8dac8c999d2b3aac76681abb333798a/LICENSE) | permitted | permitted | unresolved | R-BUILD |
 | `asset-worker` · `ASSET_WORKER_IMAGE` | `python:3.12.14-slim-bookworm@sha256:0f5b26b9518d…` | Python 3.12.14 (build base) | [PSF-2.0](https://github.com/python/cpython/blob/2abcf904b8dac8c999d2b3aac76681abb333798a/LICENSE) | permitted | permitted | unresolved | R-BUILD |
 | `backend` · `BACKEND_IMAGE` | `python:3.12.14-bookworm@sha256:581429e3df12…` | Python 3.12.14 (build base) | [PSF-2.0](https://github.com/python/cpython/blob/2abcf904b8dac8c999d2b3aac76681abb333798a/LICENSE) | permitted | permitted | with notices | — |
