@@ -330,7 +330,7 @@ The result is `verified` only when every applicable probe passed. A probe that f
 
 With `--json`, the detached summary carries the same result as a `verification` object. It holds the `outcome`, the `health` status, and each probe's `name`, `status` and `detail`.
 
-The readiness gates set the exit code. They are the setup steps, `docker compose up`, the required one-shot init containers, n8n reactivation and, under `--detach`, the detached health summary. Post-start probes are advisory. They qualify the result but never fail a launch whose containers converged. Under `--no-tui`, a probe that raised is also reported as `unverified`.
+The readiness gates set the exit code. They are the setup steps, `docker compose up`, the required one-shot init containers, n8n reactivation and, under `--detach`, the detached health summary. A consumer n8n webhook that declares `probe: true` is also a gate. The post-start application probes are advisory. They qualify the result but never fail a launch whose containers converged. Under `--no-tui`, a probe that raised is also reported as `unverified`.
 
 ## 9. Streaming Logs
 

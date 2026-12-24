@@ -360,7 +360,7 @@ spacy==3.8.16
 spacy-legacy==3.0.12
 spacy-loggers==1.0.5
 sqlalchemy==2.0.52
-sqlparse==0.6.0
+sqlparse==0.6.1
 srsly==2.5.3
 sse-starlette==3.4.11
 stack-data==0.6.3

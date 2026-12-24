@@ -30,6 +30,7 @@ FAIL_COUNT=0
 REQUIRED_FAIL_COUNT=0
 OPTIONAL_FAIL_COUNT=0
 PARTIAL_PATH=
+PARTIAL_STABLE=
 LOCK_PATH=
 LOCK_PROOF_PATH=
 DOWNLOAD_LOG=
@@ -76,10 +77,12 @@ cleanup_transfer() {
     wait "$TRANSFER_PID" 2>/dev/null || true
     TRANSFER_PID=
   fi
-  if [ -n "$PARTIAL_PATH" ]; then
+  # The partial of a model with a SHA-256 stays, so the next run resumes it (#2274).
+  if [ -n "$PARTIAL_PATH" ] && [ "$PARTIAL_STABLE" != 1 ]; then
     rm -f "$PARTIAL_PATH"
-    PARTIAL_PATH=
   fi
+  PARTIAL_PATH=
+  PARTIAL_STABLE=
   if [ -n "$DOWNLOAD_LOG" ]; then
     rm -f "$DOWNLOAD_LOG"
     DOWNLOAD_LOG=
@@ -552,7 +555,21 @@ download_one() {
     return 0
   fi
   echo "+ $name → $dest"
-  PARTIAL_PATH=$(mktemp "${dest}.part.XXXXXX")
+  # Only a model with a SHA-256 resumes: the check below is what rejects a
+  # partial that is corrupt or came from another version of the file. The
+  # stable name does not match the abandoned-partial glob in acquire_target_lock.
+  if [ -n "$sha" ]; then
+    PARTIAL_PATH="${dest}.part"
+    PARTIAL_STABLE=1
+    resume_flag=-c
+    if [ -L "$PARTIAL_PATH" ] || { [ -e "$PARTIAL_PATH" ] && [ ! -f "$PARTIAL_PATH" ]; }; then
+      rm -rf -- "$PARTIAL_PATH"
+    fi
+    [ -e "$PARTIAL_PATH" ] || : > "$PARTIAL_PATH"
+  else
+    PARTIAL_PATH=$(mktemp "${dest}.part.XXXXXX")
+    resume_flag=
+  fi
   chmod 600 "$PARTIAL_PATH"
   DOWNLOAD_LOG=$(mktemp "${TMPDIR:-/tmp}/comfyui-download.XXXXXX")
   # The URL can carry a token (?token=...); wget -i reads it from a private
@@ -562,9 +579,10 @@ download_one() {
   printf '%s\n' "$url" > "$URL_FILE"
 
   transfer_rc=0
+  # shellcheck disable=SC2086  # an empty resume_flag must add no argument
   timeout -k 10 "$TOTAL_TIMEOUT" wget \
     --timeout="$CONNECT_TIMEOUT" --tries="$DOWNLOAD_RETRIES" \
-    -i "$URL_FILE" -O "$PARTIAL_PATH" >"$DOWNLOAD_LOG" 2>&1 &
+    -i "$URL_FILE" $resume_flag -O "$PARTIAL_PATH" >"$DOWNLOAD_LOG" 2>&1 &
   TRANSFER_PID=$!
   wait "$TRANSFER_PID" || transfer_rc=$?
   TRANSFER_PID=
@@ -578,12 +596,15 @@ download_one() {
   if [ ! -s "$PARTIAL_PATH" ]; then
     echo "✗ $name failed (empty response)"
     FAIL_COUNT=$((FAIL_COUNT + 1))
+    rm -f "$PARTIAL_PATH"
     cleanup_transfer
     return 0
   fi
   if [ -n "$sha" ] && ! verify_file "$sha" "$PARTIAL_PATH"; then
     echo "✗ $name failed (checksum mismatch)"
     FAIL_COUNT=$((FAIL_COUNT + 1))
+    # Resuming bad bytes would fail the same way on every run.
+    rm -f "$PARTIAL_PATH"
     cleanup_transfer
     return 0
   fi

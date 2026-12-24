@@ -229,11 +229,11 @@ open_items:
 images:
 - service: airflow
   var: AIRFLOW_IMAGE
-  image: apache/airflow:3.3.2
-  upstream: Apache Airflow 3.3.2
+  image: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
+  upstream: Apache Airflow 3.4.1
   license: Apache-2.0
-  url: https://github.com/apache/airflow/blob/aa19d2dbb9ed187ec01957a92848d9b005e9ba9d/LICENSE
-  notice: https://github.com/apache/airflow/blob/aa19d2dbb9ed187ec01957a92848d9b005e9ba9d/NOTICE
+  url: https://github.com/apache/airflow/blob/d598b0dce41b5718769a4162c76da183246ab84b/LICENSE
+  notice: https://github.com/apache/airflow/blob/d598b0dce41b5718769a4162c76da183246ab84b/NOTICE
   open:
   - R-BUILD
   redistribution: unresolved

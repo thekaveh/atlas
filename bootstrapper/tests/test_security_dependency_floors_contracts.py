@@ -673,6 +673,7 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
         ('mlflow-skinny', '3.18.0'),
         ('mlflow-tracing', '3.18.0'),
         ('nltk', '3.10.4'),
+        ('sqlparse', '0.6.1'),
     ),
 )
 def test_jupyter_repaired_lock_contains_the_compatible_fixed_family(name, fixed):
@@ -688,7 +689,7 @@ def test_jupyter_repaired_lock_contains_the_compatible_fixed_family(name, fixed)
     ("filelock", "4.3.0", "4.2.1"),
     ("msgpack", "1.2.3", "1.2.1"),
     ("certifi", "2026.10.19", "2026.7.22"),
-    ("transformers", "5.10.0", "5.5.0"),
+    ("transformers", "5.25.0", "5.24.1"),
 ))
 def test_nemo_gpu_repaired_dependencies_reject_older_vulnerable_versions(name, fixed, previous):
     requirement, = _requirements_named(

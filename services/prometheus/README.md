@@ -74,13 +74,7 @@ Ollama is **deliberately not scraped** — LiteLLM is its gateway and emits per-
 
 **Lifecycle API (#1407).** `--web.enable-lifecycle` is removed, so `/-/reload` and `/-/quit` are not enabled on any port. Nothing in this repo calls them. To reload `config/prometheus.yml`, send SIGHUP with `docker kill -s HUP atlas-prometheus`, or restart the container.
 
-**Open follow-up, not done (MinIO).** The `minio` job scrapes `/minio/v2/metrics/cluster` without a token, because MinIO sets `MINIO_PROMETHEUS_AUTH_TYPE: 'public'`. Any web page can read those metrics on the direct `MINIO_PORT`. This is not fixed.
-
-The change needed: remove the `public` override in `services/minio/compose.yml` and `services/minio/service.yml`, so MinIO uses its default `jwt` auth.
-
-Then generate a bearer token with `mc admin prometheus generate <alias>` on the pinned image, and store it in a secret file. Add an `authorization: {type: Bearer, credentials_file: ...}` block to the `minio` job in `config/prometheus.yml`.
-
-Make that change only after a live scrape check passes. The `minio` target must report `up` with the token, and `/minio/v2/metrics/cluster` must return 200. That check has not been run. See `services/minio/README.md` §2.2.
+**CORS (#1407).** `--web.cors.origin` limits browser reads on the direct `PROMETHEUS_PORT` to localhost and 127.0.0.1 origins. The `minio` job still scrapes `/minio/v2/metrics/cluster` without a token. MinIO CORS is limited the same way, see `services/minio/README.md` §2.2.
 
 ## 5. Capabilities & limitations
 

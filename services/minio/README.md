@@ -42,17 +42,9 @@ The endpoint is stable across restarts for a given `BASE_PORT`, so you can hard-
 
 ### 2.2. Metrics endpoints
 
-`MINIO_PROMETHEUS_AUTH_TYPE=public` lets Prometheus scrape MinIO on the internal network without credentials. Kong's `s3.minio.localhost` answers 403 on `/minio/v2/metrics`, `/minio/metrics/v3` and `/minio/prometheus/metrics`. The direct `MINIO_PORT` serves them without credentials, and MinIO's default API CORS reflects any origin. Any web page can read them there, so keep `MINIO_PORT` loopback-bound.
+`MINIO_PROMETHEUS_AUTH_TYPE=public` lets Prometheus scrape MinIO on the internal network without credentials. Kong's `s3.minio.localhost` answers 403 on `/minio/v2/metrics`, `/minio/metrics/v3` and `/minio/prometheus/metrics`. The direct `MINIO_PORT` serves them without credentials. Keep `MINIO_PORT` loopback-bound.
 
-**Open follow-up, not done (#1407).** The direct-port exposure above stays. Nothing here has changed `MINIO_PROMETHEUS_AUTH_TYPE`.
-
-The fix is to remove the `MINIO_PROMETHEUS_AUTH_TYPE: 'public'` override in `services/minio/compose.yml` and in the `runtime_sc` block of `services/minio/service.yml`. MinIO then uses its default `jwt` auth.
-
-Prometheus then needs a bearer token. Generate one with `mc admin prometheus generate <alias>` on the pinned image, and store it in a secret file.
-
-Then add an `authorization: {type: Bearer, credentials_file: ...}` block to the `minio` job in `services/prometheus/config/prometheus.yml`.
-
-Make that change only after a live scrape check passes. The `minio` target must report `up` with the token, and `/minio/v2/metrics/cluster` must return 200. That check has not been run, so the setting is unchanged. See `services/prometheus/README.md` §4.
+**CORS (#1407).** `MINIO_API_CORS_ALLOW_ORIGIN` limits the direct `MINIO_PORT` to localhost and 127.0.0.1 origins. A web page on another origin gets no CORS headers and cannot read the metrics. Append tunnel or LAN origins to that comma list. `MINIO_PROMETHEUS_AUTH_TYPE` stays `public`, so a local non-browser client can still read the metrics.
 
 ## 3. Default credentials
 
@@ -163,7 +155,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 ## 11. Troubleshooting
 
 - **`SignatureDoesNotMatch`** — most often clock skew between host and container. Sync your host clock.
-- **Browser-based S3 client fails with CORS** — Atlas sets no MinIO CORS policy, and MinIO reflects any origin by default. A CORS failure usually comes from the client or a proxy between them; check the request's `Origin` and the Kong route. Restrict origins with `mc admin config` if needed.
+- **Browser-based S3 client fails with CORS** — MinIO answers only the origins in `MINIO_API_CORS_ALLOW_ORIGIN` (§2.2), by default localhost, `*.localhost:<port>` and 127.0.0.1. Compare the request's `Origin` with that list, append the missing origin in `.env` and restart. The variable overrides `mc admin config set <alias> api cors_allow_origin=...`. On `s3.minio.localhost`, also check `KONG_CORS_EXTRA_ORIGINS`.
 - **`403 AccessDenied`** — confirm the consumer credential's scoped policy matches the target bucket. Use root credentials to inspect: `mc admin policy info local <consumer>-policy`.
 - **Cross-path-style failures** — MinIO requires path-style addressing. In boto3 use `Config(s3={"addressing_style": "path"})`.
 - **`minio` container restart-loops** — usually `MINIO_ROOT_PASSWORD` is empty. If it is blank in `.env`, delete the line and rerun `./start.sh`, which generates a new value.

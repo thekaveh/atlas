@@ -20,6 +20,8 @@ IMMUTABLE_HF_URL = (
     "https://huggingface.co/example/models/resolve/"
     "0123456789abcdef0123456789abcdef01234567/success/model.bin"
 )
+HANG_HF_URL = IMMUTABLE_HF_URL.replace("/success/", "/hang/")
+RESUMABLE_HF_URL = IMMUTABLE_HF_URL.replace("/success/", "/resumable/")
 
 
 def _live_process_identity(pid: int, env: dict[str, str]) -> tuple[str, str]:
@@ -121,17 +123,39 @@ fi
 printf '%s\n' "$*" >> "${TEST_WGET_ARGV:-/dev/null}"
 out=
 url=
+resume=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -O) out="$2"; shift 2 ;;
+    -c) resume=1; shift ;;
     --timeout=*|--tries=*) shift ;;
     -i) url=$(cat "$2"); shift 2 ;;
     *) url="$1"; shift ;;
   esac
 done
 printf 'call\n' >> "$TEST_WGET_COUNTER"
+append_missing_tail() {
+  skip=$(wc -c < "$out")
+  printf '%s' "$TEST_PAYLOAD" | tail -c +$((skip + 1)) >> "$out"
+}
+# Like GNU wget, -c only resumes a partial that already holds bytes.
+[ -s "$out" ] || resume=0
 case "$url" in
-  *success*) printf '%s' "$TEST_PAYLOAD" > "$out" ;;
+  *success*)
+    if [ "$resume" -eq 1 ]; then
+      append_missing_tail
+    else
+      printf '%s' "$TEST_PAYLOAD" > "$out"
+    fi
+    ;;
+  *resumable*)
+    if [ "$resume" -eq 1 ]; then
+      append_missing_tail
+    else
+      printf '%s' "$TEST_PAYLOAD" | head -c 10 > "$out"
+      exit 8
+    fi
+    ;;
   *wrong*) printf '%s' 'wrong payload' > "$out" ;;
   *empty*) : > "$out" ;;
   *failure*) printf 'download failed for %s\n' "$url" >&2; exit 8 ;;
@@ -142,7 +166,7 @@ case "$url" in
     printf '%s' "$TEST_PAYLOAD" > "$out"
     ;;
   *hang*)
-    printf '%s' 'partial payload' > "$out"
+    printf '%s' "$TEST_PAYLOAD" | head -c 10 > "$out"
     : > "$TEST_WGET_READY"
     sleep 30
     ;;
@@ -202,9 +226,25 @@ def _run(tmp_path: Path, row: str) -> tuple[subprocess.CompletedProcess[str], Pa
     return result, models, counter
 
 
+def _run_script(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["sh", str(SCRIPT)], env=env, text=True, capture_output=True, timeout=20, check=False
+    )
+
+
 def _assert_no_transfer_debris(models: Path) -> None:
+    assert not list(models.rglob("*.part"))
     assert not list(models.rglob("*.part.*"))
     assert not list(models.rglob("*.download.lock"))
+
+
+def _assert_only_a_private_partial_remains(models: Path, content: bytes) -> None:
+    """The one file a stopped download may leave is the 0600 partial (#2274)."""
+    target = models / "checkpoints/model.bin"
+    partial = Path(f"{target}.part")
+    assert [path.name for path in target.parent.iterdir()] == [partial.name]
+    assert partial.stat().st_mode & 0o777 == 0o600
+    assert partial.read_bytes() == content
 
 
 def _assert_plan_rejected_without_effects(
@@ -434,10 +474,8 @@ def test_valid_cache_is_reused_only_after_hash_verification(tmp_path: Path) -> N
     assert "must-not-leak" not in result.stdout + result.stderr
 
 
-def test_interrupted_transfer_cleans_private_partial_and_lock(tmp_path: Path) -> None:
-    _, models, _, ready, env = _setup(
-        tmp_path, _row(url="https://huggingface.co/example/models/resolve/0123456789abcdef0123456789abcdef01234567/hang/model.bin")
-    )
+def test_interrupted_transfer_keeps_private_partial_and_cleans_lock(tmp_path: Path) -> None:
+    _, models, _, ready, env = _setup(tmp_path, _row(url=HANG_HF_URL))
     proc = subprocess.Popen(
         ["sh", str(SCRIPT)], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
@@ -450,7 +488,77 @@ def test_interrupted_transfer_cleans_private_partial_and_lock(tmp_path: Path) ->
     proc.communicate(timeout=5)
 
     assert proc.returncode != 0
-    assert not (models / "checkpoints/model.bin").exists()
+    _assert_only_a_private_partial_remains(models, PAYLOAD[:10])
+
+
+def test_failed_hashed_download_resumes_from_its_partial(tmp_path: Path) -> None:
+    """#2274: a second run continues the partial instead of starting over."""
+    _, models, counter, _, env = _setup(tmp_path, _row(url=RESUMABLE_HF_URL))
+
+    assert _run_script(env).returncode != 0
+    _assert_only_a_private_partial_remains(models, PAYLOAD[:10])
+
+    second = _run_script(env)
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert (models / "checkpoints/model.bin").read_bytes() == PAYLOAD
+    assert counter.read_text().splitlines() == ["call", "call"]
+    _assert_no_transfer_debris(models)
+
+
+def test_corrupt_partial_fails_the_checksum_and_is_discarded(tmp_path: Path) -> None:
+    _, models, _, _, env = _setup(tmp_path, _row())
+    target = models / "checkpoints/model.bin"
+    target.parent.mkdir(parents=True)
+    Path(f"{target}.part").write_bytes(b"garbage")
+
+    result = _run_script(env)
+
+    assert result.returncode != 0
+    assert "checksum mismatch" in result.stdout
+    assert not target.exists()
+    _assert_no_transfer_debris(models)
+
+    # Nothing of the bad partial is left, so the next run starts from zero.
+    assert _run_script(env).returncode == 0
+    assert target.read_bytes() == PAYLOAD
+
+
+def test_unhashed_download_never_keeps_or_resumes_a_partial(tmp_path: Path) -> None:
+    """The unhashed row follows a hashed one, so no resume state may carry over."""
+    manifest, models, _, _, env = _setup(tmp_path, _row())
+    unhashed = _row(
+        name="custom", filename="custom.bin", sha="", source="custom",
+        url="https://models.example/resumable/custom.bin",
+    )
+    manifest.write_text(f"{_row()}\n{unhashed}\n", encoding="utf-8")
+    argv_log = tmp_path / "wget-argv"
+    env["TEST_WGET_ARGV"] = str(argv_log)
+
+    assert _run_script(env).returncode != 0
+
+    hashed_argv, unhashed_argv = argv_log.read_text().splitlines()
+    assert " -c " in hashed_argv and " -c " not in unhashed_argv
+    assert (models / "checkpoints/model.bin").read_bytes() == PAYLOAD
+    assert not (models / "checkpoints/custom.bin").exists()
+    _assert_no_transfer_debris(models)
+
+
+@pytest.mark.parametrize("kind", ["symlink", "directory"])
+def test_partial_path_that_is_not_a_regular_file_is_replaced(tmp_path: Path, kind: str) -> None:
+    _, models, _, _, env = _setup(tmp_path, _row())
+    target = models / "checkpoints/model.bin"
+    target.parent.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"not yours")
+    partial = Path(f"{target}.part")
+    if kind == "symlink":
+        partial.symlink_to(outside)
+    else:
+        partial.mkdir()
+
+    assert _run_script(env).returncode == 0
+    assert target.read_bytes() == PAYLOAD
+    assert outside.read_bytes() == b"not yours"
     _assert_no_transfer_debris(models)
 
 
@@ -533,13 +641,15 @@ def _write_lock(
 
 
 def test_stale_same_pid_different_process_identity_is_recovered_promptly(tmp_path: Path) -> None:
-    _, models, _, _, env = _setup(tmp_path, _row())
+    # This URL succeeds only when the stable partial survived the recovery.
+    _, models, _, _, env = _setup(tmp_path, _row(url=RESUMABLE_HF_URL))
     target = models / "checkpoints/model.bin"
     target.parent.mkdir(parents=True)
     stale_lock = Path(str(target) + ".download.lock")
     _write_lock(stale_lock, os.getpid(), "different-process-start")
     stale_partial = Path(str(target) + ".part.abandoned")
     stale_partial.write_bytes(b"abandoned")
+    Path(str(target) + ".part").write_bytes(PAYLOAD[:10])
     env["COMFYUI_DOWNLOAD_LOCK_TIMEOUT_SECONDS"] = "2"
 
     result = subprocess.run(
@@ -675,10 +785,8 @@ def test_stale_owner_from_prior_pid_namespace_is_recovered(tmp_path: Path) -> No
     _assert_no_transfer_debris(models)
 
 
-def test_sigkill_owner_is_recovered_and_abandoned_partial_cleaned(tmp_path: Path) -> None:
-    manifest, models, counter, ready, env = _setup(
-        tmp_path, _row(url="https://huggingface.co/example/models/resolve/0123456789abcdef0123456789abcdef01234567/hang/model.bin")
-    )
+def test_sigkill_owner_is_recovered_and_its_partial_resumed(tmp_path: Path) -> None:
+    manifest, models, counter, ready, env = _setup(tmp_path, _row(url=HANG_HF_URL))
     first = subprocess.Popen(
         ["sh", str(SCRIPT)], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
@@ -688,7 +796,8 @@ def test_sigkill_owner_is_recovered_and_abandoned_partial_cleaned(tmp_path: Path
     assert ready.exists()
     first.kill()
     first.communicate(timeout=5)
-    manifest.write_text(_row() + "\n", encoding="utf-8")
+    # Only a resume of the 10-byte partial makes this URL succeed.
+    manifest.write_text(_row(url=RESUMABLE_HF_URL) + "\n", encoding="utf-8")
     result = subprocess.run(
         ["sh", str(SCRIPT)], env=env, text=True, capture_output=True, timeout=10, check=False
     )

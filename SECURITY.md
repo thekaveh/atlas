@@ -118,15 +118,14 @@ on their host.
   unused; remove it when upstream publishes a patched release or the transitive
   dependency disappears.
 - Parakeet GPU model loading: **operator-controlled**. The GPU runtime lock
-  pins NeMo `3.0.0` and Transformers `5.16.1`. Atlas loads only the
+  pins NeMo `3.0.0` and Transformers `5.25.0`. Atlas loads only the
   `PARAKEET_MODEL` chosen in process environment at startup. Transcription
   requests cannot supply or change a model repository.
-- Capped fsspec, Hydra and Zod advisories: **time-boxed exceptions**.
+- Capped fsspec and Hydra advisories: **time-boxed exceptions**.
   NeMo 3.0.0 and Lightning 2.4.0 hold the Parakeet GPU lock on fsspec
-  2024.12.0 and hydra-core 1.3.2, below their fixes. The n8n packages pin
-  Zod 3.25.76 in the community-node lock. Reachability is not proven. On
-  2026-10-29 the owner approved exceptions for PYSEC-2026-4217, PYSEC-2026-4221
-  and GHSA-mrhx-c7xc-m3w5, renewed on 2026-11-12 to 2027-02-09.
+  2024.12.0 and hydra-core 1.3.2, below their fixes. Reachability is not
+  proven. On 2026-10-29 the owner approved exceptions for PYSEC-2026-4217 and
+  PYSEC-2026-4221, renewed on 2026-11-12 to 2027-02-09.
   `docs/maintenance/external-contract-ledger.md` records the review.
 - Docling localhost on Python 3.11.0–3.11.4: **time-boxed exception**.
   soupsieve 2.10 is the newest release that installs there. CVE-2026-126190,

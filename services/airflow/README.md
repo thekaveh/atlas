@@ -11,14 +11,16 @@ Airflow runs as four containers in the `agents` band:
 - `airflow-dag-processor`: parses DAG files into the metadata DB. Airflow 3 requires it as a separate service.
 - `airflow-init`: runs on every start. It checks the database login, runs `airflow db migrate`, syncs the admin user and seeds Connections.
 
-Image: `apache/airflow:3.3.2` (Apache 2.0), extended by `services/airflow/build/Dockerfile` with:
+Image: `apache/airflow:3.4.1` (Apache 2.0), digest-pinned and extended by `services/airflow/build/Dockerfile` with:
 
 - nine providers: apache-spark, amazon, postgres, redis, common-sql, weaviate, neo4j, openai, fab;
 - `pyspark[connect]==4.1.2` for the sample DAG's Spark Connect step (the `[connect]` extra pulls grpcio);
-- Java 17, PySpark's `spark-submit` on `PATH`, and the S3A and Iceberg jars;
+- Java 21, PySpark's `spark-submit` on `PATH`, and the S3A and Iceberg jars;
 - `/opt/airflow/atlas-jars/atlas-lakehouse-smoke.jar`, built from source for the lakehouse smoke DAG.
 
 LocalExecutor is the only supported executor; tasks run in the scheduler's process pool. The metadata DB is the `airflow` database on Supabase Postgres. `supabase-db-init` creates it (`services/supabase/db/scripts/05-scoped-roles.sh`); `airflow-init` checks the login and runs `airflow db migrate`.
+
+**Upgrading from 3.3.x.** The first start on 3.4.1 migrates the `airflow` database. Back it up first: going back to 3.3.x needs a restore or a manual downgrade.
 
 ## 2. Access
 
@@ -34,7 +36,7 @@ LocalExecutor is the only supported executor; tasks run in the scheduler's proce
 
 ```bash
 AIRFLOW_SOURCE=disabled              # container | disabled
-AIRFLOW_IMAGE=apache/airflow:3.3.2
+AIRFLOW_IMAGE=apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
 AIRFLOW_PORT=                        # auto-assigned (agents band)
 AIRFLOW_DB_USER=airflow              # role on Supabase Postgres
 AIRFLOW_DB_PASSWORD=                 # auto-generated

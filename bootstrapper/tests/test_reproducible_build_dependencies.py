@@ -82,7 +82,7 @@ def test_runtime_init_images_bake_their_tools_in_build_contexts() -> None:
             "python3",
         },
         "ollama": {"curl"},
-        "openclaw": {"jq"},
+        "openclaw": {"curl", "jq"},
     }
     locations = {
         "backup": ("backup", "init"),
@@ -111,7 +111,8 @@ def test_runtime_init_images_bake_their_tools_in_build_contexts() -> None:
         assert build["context"] == context
         dockerfile = ROOT / f"services/{service}/{context}/Dockerfile"
         text = dockerfile.read_text(encoding="utf-8")
-        assert "apk add --no-cache" in text
+        # The pinned base lags Alpine's published security updates (#1002).
+        assert ("RUN apk upgrade --no-cache" in text, "apk add --no-cache" in text) == (True, True)
         for package in packages:
             # Exact pins (`pkg=ver`) and quoted floors (`'pkg>=ver'`, #2282) both count.
             assert re.search(rf"(?:^|\s)'?{re.escape(package)}(?:[=<>'\s\\]|$)", text), (

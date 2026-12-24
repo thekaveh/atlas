@@ -383,8 +383,7 @@ def _marker_audit_lock(root, text):
     return replace(
         _runtime_audit_spec(_LDR_AUDIT_LOCK),
         reviewed_advisories=frozenset(),
-        interim_advisories=frozenset(),
-        interim_review_by=None,
+        interim_reviews=(),
     )
 
 

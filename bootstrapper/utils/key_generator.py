@@ -815,9 +815,9 @@ class KeyGenerator:
         `volumes/api/kong-dynamic.yml` render time, so a placeholder upgrade
         propagates on the next `./start.sh`.
         """
-        if not force and not self._is_placeholder_or_empty('DASHBOARD_PASSWORD'):
-            return True
-        return self.update_env_key('DASHBOARD_PASSWORD', self.generate_password())
+        return self._generate_and_update_when_absent(
+            'DASHBOARD_PASSWORD', self.generate_password, force=force
+        )
 
     def generate_and_update_backend_kong_api_key(self, force: bool = False) -> bool:
         """Generate BACKEND_KONG_API_KEY when absent.
@@ -873,9 +873,18 @@ class KeyGenerator:
         admin user on every boot via the Open WebUI signup API, so a
         placeholder upgrade applies on the next `./start.sh`.
         """
-        if not force and not self._is_placeholder_or_empty('OPEN_WEB_UI_ADMIN_PASSWORD'):
-            return True
-        return self.update_env_key('OPEN_WEB_UI_ADMIN_PASSWORD', self.generate_password())
+        return self._generate_and_update_when_absent(
+            'OPEN_WEB_UI_ADMIN_PASSWORD', self.generate_password, force=force
+        )
+
+    def generate_and_update_n8n_owner_password(self, force: bool = False) -> bool:
+        """Generate `N8N_OWNER_PASSWORD` only when it is empty. n8n-init hashes
+        it on every boot and n8n applies the hash to the owner account, so a
+        value the operator sets takes effect on the next `./start.sh`.
+        """
+        return self._generate_and_update_when_absent(
+            'N8N_OWNER_PASSWORD', self.generate_password, force=force
+        )
 
     def generate_grafana_admin_password(self) -> str:
         """Grafana admin password — 32-char URL-safe random (24 bytes).
@@ -1260,11 +1269,15 @@ class KeyGenerator:
         results['CRAWL4AI_API_TOKEN'] = self.generate_and_update_crawl4ai_api_token(force=False)
         results['SPEACHES_API_KEY'] = self.generate_and_update_speaches_api_key(force=False)
         results['WEAVIATE_LITELLM_API_KEY'] = self.generate_and_update_weaviate_litellm_api_key(force=False)
-        # HERMES_LITELLM_API_KEY (#1377): hermes-init registers this value as a LiteLLM
-        # virtual key scoped to the models Hermes offers, so the agent never holds the
-        # master key. Existing keys stick.
-        results['HERMES_LITELLM_API_KEY'] = bool(self.get_current_env_value('HERMES_LITELLM_API_KEY')) or \
-            self.update_env_key('HERMES_LITELLM_API_KEY', 'sk-atlas-hermes-' + _cli_safe_token_urlsafe(32))
+        # HERMES_LITELLM_API_KEY and OPENCLAW_LITELLM_API_KEY (#1377): hermes-init and
+        # openclaw-init register these values as LiteLLM virtual keys with a model
+        # list, so neither agent holds the master key. Existing keys stick.
+        results.update(
+            (f'{agent.upper()}_LITELLM_API_KEY',
+             bool(self.get_current_env_value(f'{agent.upper()}_LITELLM_API_KEY'))
+             or self.update_env_key(f'{agent.upper()}_LITELLM_API_KEY',
+                                    f'sk-atlas-{agent}-' + _cli_safe_token_urlsafe(32)))
+            for agent in ('hermes', 'openclaw'))
         results['OPENCLAW_GATEWAY_TOKEN'] = self.generate_and_update_openclaw_gateway_token(force=False)
         results['SUPABASE_META_CRYPTO_KEY'] = self.generate_and_update_meta_crypto_key(force=False)
 
@@ -1403,5 +1416,6 @@ class KeyGenerator:
             self.generate_and_update_backend_open_webui_api_token(force=False)
         )
         results['OPEN_WEB_UI_ADMIN_PASSWORD'] = self.generate_and_update_webui_admin_password(force=False)
+        results['N8N_OWNER_PASSWORD'] = self.generate_and_update_n8n_owner_password(force=False)
 
         return results

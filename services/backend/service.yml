@@ -98,7 +98,7 @@ env:
     description: "Finite per-request timeout in seconds for LightRAG pipeline-status polling. Values must be greater than 0 and no greater than 3600; invalid values use 30 seconds. Shared by Backend and Celery ingestion workers."
   - name: RAG_INGESTION_TTL_SECONDS
     default: 604800
-    description: "Redis retention in seconds for RAG ingestion records and idempotency keys. Values must be from 60 through 31536000 (one year); invalid values use the seven-day default. Shared by Backend and Celery ingestion workers."
+    description: "Redis retention in seconds for finished RAG ingestion records and idempotency keys. An unfinished job idle this long is removed. From 60 through 31536000 (one year); invalid values use the seven-day default. Shared by Backend and Celery workers."
   - name: RAG_INGESTION_EXECUTION_LEASE_SECONDS
     default: 30
     description: "Renewable execution-ownership lease for RAG ingestion workers. Must be an integer from 10 through 300; duplicate deliveries retry until the active owner completes, an exact-owner recovery claim succeeds, or the lease expires."

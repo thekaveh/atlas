@@ -55,7 +55,10 @@ def _convert_document(file_path: str, use_ocr: str, table_mode: str):
         enable_formulas=os.getenv("DOCLING_ENABLE_FORMULAS", "true"),
         enable_code_blocks=os.getenv("DOCLING_ENABLE_CODE_BLOCKS", "true"),
     )
-    return build_converter(settings).convert(file_path)
+    # Docling 2.144 expands a ZIP upload in memory. The upload limit also bounds what
+    # each archive may expand to; without it a small file can exhaust memory.
+    max_bytes = int(os.getenv("DOCLING_MAX_FILE_SIZE", "52428800"))
+    return build_converter(settings).convert(file_path, max_file_size=max_bytes)
 
 
 def convert_document_once(file_path: str, *, use_ocr: str, table_mode: str):

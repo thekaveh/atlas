@@ -52,7 +52,7 @@ The stack orchestrates repository-defined containerized and virtual service fami
 - Wizard model: locked LiteLLM tile + selectable LLM Engine (single-select Ollama upstream: `ollama-container-cpu/gpu`, `ollama-localhost`, `none`) + three multi-enable Cloud tiles (OpenAI, Anthropic, OpenRouter).
 - Bootstrapper auto-generates `LITELLM_MASTER_KEY` on first start and refuses to start when no upstream is configured (engine=none + vLLM Metal disabled + all cloud disabled).
 - Persistence: dedicated `litellm` database on the existing Supabase Postgres (Prisma migrations run automatically). Redis used for response cache + rate-limit state.
-- The default consumer path (Backend, Open WebUI, n8n, JupyterHub, Local Deep Researcher, OpenClaw Gateway, Weaviate) addresses `http://litellm:4000` with `LITELLM_MASTER_KEY`. Documented native-provider overrides remain explicit exceptions. Documented backup option: Portkey AI Gateway. No single setting switches the gateway, so a swap changes each `litellm:4000` reference.
+- The default consumer path (Backend, Open WebUI, n8n, JupyterHub, Local Deep Researcher) addresses `http://litellm:4000` with `LITELLM_MASTER_KEY`. OpenClaw Gateway and Weaviate use their own virtual keys. Documented native-provider overrides remain explicit exceptions. Documented backup option: Portkey AI Gateway. No single setting switches the gateway, so a swap changes each `litellm:4000` reference.
 
 **LangMem persistent memory**
 
@@ -700,7 +700,7 @@ Tier 3 has five named sub-sections: **General-purpose**, **3D / game-generation*
 
 #### 2.5.1. General-purpose
 
-**Apache Airflow integration** — **Shipped 2026-06-04** (PR #35; currently Apache Airflow 3.3.2, LocalExecutor)
+**Apache Airflow integration** — **Shipped 2026-06-04** (PR #35; currently Apache Airflow 3.4.1, LocalExecutor)
 
 - Workflow orchestration
 - Data pipeline management

@@ -394,16 +394,20 @@ def test_each_reader_receives_only_owner_specific_future_relation_reads(
         user="supabase_storage_admin",
         password=TEST_SECRETS["SUPABASE_STORAGE_DB_PASSWORD"],
     )
-    result = disposable_postgres.network_sql(
+    shared = disposable_postgres.network_sql(
         "SELECT value FROM public.task3_future_public UNION ALL "
-        "SELECT value FROM n8n.task3_future_n8n UNION ALL "
         "SELECT value FROM storage.task3_future_storage ORDER BY value",
-        user=reader,
-        password=password,
-        check=False,
+        user=reader, password=password, check=False,
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["n8n", "public", "storage"]
+    assert shared.returncode == 0, shared.stderr
+    assert shared.stdout.splitlines() == ["public", "storage"]
+    # n8n creates its credential tables after the deny list ran (#2306).
+    closed = disposable_postgres.network_sql(
+        "SELECT value FROM n8n.task3_future_n8n",
+        user=reader, password=password, check=False,
+    )
+    assert closed.returncode != 0
+    assert "permission denied" in closed.stderr
 
 
 def test_backend_role_can_crud_every_inventoried_backend_table(

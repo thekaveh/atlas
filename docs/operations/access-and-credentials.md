@@ -47,7 +47,7 @@ A Kong gate applies only through the `*.localhost` alias. The service's direct p
 | LLM Graph Builder | `graphbuilder.localhost`, `graphbuilder-api.localhost` | Atlas-generated secret | Kong dashboard basic-auth on both aliases. The app has no login of its own. | `services/llm-graph-builder/README.md` |
 | MCP servers | `mcp.localhost` | Atlas-generated secret | Kong dashboard basic-auth. The MCP server itself only checks Host and Origin. | `services/mcp-servers/README.md` |
 | STT (Parakeet) | `stt.localhost` | Atlas-generated secret | `Authorization: Bearer ${PARAKEET_API_TOKEN}` except `/health`, when the engine is Parakeet. Speaches and whisper.cpp have no login. | `services/stt-provider/README.md` |
-| n8n | `n8n.localhost` | Service-native | The owner account you create on the first visit. | `services/n8n/README.md` |
+| n8n | `n8n.localhost` | Atlas-generated secret | The owner account: `N8N_OWNER_EMAIL` (default `admin@atlas.localhost`) / `N8N_OWNER_PASSWORD`. n8n applies both at every start and overwrites an owner created by hand. With `N8N_OWNER_MANAGED=false`, the first visitor creates the owner. | `services/n8n/README.md` |
 | JupyterHub | `jupyter.localhost` | Service-native | A Jupyter token (`?token=…`). With `JUPYTERHUB_TOKEN` empty, the default, Jupyter generates one and prints it in the container log on every start. | `services/jupyterhub/README.md` |
 | OpenClaw | `openclaw.localhost` | Atlas-generated secret | `OPENCLAW_GATEWAY_TOKEN`, generated into `.env` on start when empty and kept once set. | `services/openclaw/README.md` |
 | Prometheus | `prometheus.localhost` | No login | The route adds no auth; the scrape paths stay internal. | `services/prometheus/README.md` |
@@ -70,6 +70,8 @@ Hermes's agent holds `HERMES_LITELLM_API_KEY`, a LiteLLM virtual key limited to 
 Raw Compose defaults the effective flag to `false`. This checks configuration, not ongoing gateway health.
 For OAuth provider and provisioned-client requirements, see the [Hermes guide](../../services/hermes/README.md#4-configuration).
 
+OpenClaw's gateway holds `OPENCLAW_LITELLM_API_KEY`, a LiteLLM virtual key, not the master key. It reaches the models LiteLLM listed at the last start.
+
 All entry points are `http://<alias>:${KONG_HTTP_PORT}` (default `63000`); see [Ports and Routes](ports-and-routes.md) for the routing details.
 
 ## 3. First login
@@ -80,7 +82,7 @@ The surfaces a new user usually opens first, and what each needs:
 2. **Open WebUI**, `chat.localhost` — an Atlas-generated secret: sign in as `OPEN_WEB_UI_ADMIN_EMAIL` with `OPEN_WEB_UI_ADMIN_PASSWORD` from `.env`.
 3. **LiteLLM UI**, `litellm.localhost/ui` — an Atlas-generated secret: `admin` with `LITELLM_MASTER_KEY`.
 4. **Supabase Studio**, `supabase-studio.localhost` — an Atlas-generated secret: the Kong dashboard pair, `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`.
-5. **n8n**, `n8n.localhost` — a service-native account: create the owner on first visit.
+5. **n8n**, `n8n.localhost` — an Atlas-generated secret: sign in as `N8N_OWNER_EMAIL` with `N8N_OWNER_PASSWORD` from `.env`.
 6. **JupyterHub**, `jupyter.localhost` — a service-native token: `docker logs <PROJECT_NAME>-jupyterhub 2>&1 | grep token`. Atlas runs Compose under `-p <PROJECT_NAME>`, so a bare `docker compose logs` from another directory targets the wrong project.
 7. **Grafana**, `grafana.localhost` — an Atlas-generated secret: `admin` with `GRAFANA_ADMIN_PASSWORD`.
 8. **The Backend API**, `api.localhost` — Supabase identity for your own data (§4), or `BACKEND_INTERNAL_API_TOKEN` for operator routes.

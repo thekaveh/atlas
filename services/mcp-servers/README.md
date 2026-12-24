@@ -66,7 +66,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Database query guardrails | partial | tested | Regex filters, Postgres read-only transactions, Neo4j READ_ACCESS, and row/time caps block common direct mutation syntax. They do not prevent privileged function or procedure side effects within the rights of the connecting role. Postgres runs as the restricted atlas_mcp login; Neo4j runs with its admin credentials. |
 | Tenant-scoped Postgres reads | partial | tested | MCP uses a dedicated read-only login without object ownership or BYPASSRLS and permits bounded SELECT/WITH/SHOW/EXPLAIN. It reads the public, n8n and storage schemas minus a credential deny list. There is no schema, table, or column allowlist or redaction, so access remains operator-scoped rather than tenant-scoped. |
 | MCP ingress authentication | partial | tested | 127.0.0.1 protects only the host publish. Inside Docker, all backend-network containers can call unauthenticated http://mcp-servers:8000/mcp with the allowed mcp-servers Host. They bypass Kong Basic Auth and ACL. Host/Origin checks are not authentication. |
-| Write and administration prevention | partial | tested | Atlas ships no dedicated write or administration tool. Accepted `CALL db.*` procedures run with the Neo4j admin credentials and can cause administration or write side effects. Neo4j loads APOC unrestricted, but the validator admits only argument-free `apoc.meta.*` calls. Accepted SELECT functions run as the restricted atlas_mcp Postgres login. |
+| Write and administration prevention | partial | tested | Atlas ships no dedicated write or administration tool. The Neo4j validator admits only six named read-only `db.*` procedures. Neo4j loads APOC unrestricted, but the validator admits only argument-free `apoc.meta.*` calls. Accepted SELECT functions run as the restricted atlas_mcp Postgres login. |
 | Per-consumer MCP authorization | not-supported | tested | Unauthenticated backend-network callers bypass Kong. All Kong dashboard consumers reach the same tool set and administrator credentials for Neo4j, and the shared atlas_mcp Postgres login. Atlas configures no application credential, OAuth scopes, tenant namespaces, or tool policy. |
 
 ## 6. Security & Guardrails
@@ -77,10 +77,12 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 - Credential deny list: these tables and columns are revoked from the role:
     - Open WebUI: `auth`, `config`, `oauth_session`, `api_key`, `tool.valves`, `function.valves`, `user.api_key`, `user.settings`.
     - n8n: `credentials_entity`, `user_api_keys`, the OAuth token/client/code tables, `secrets_provider_connection`, `deployment_key`, `settings`, `event_destinations`, `variables`, and the `user` password and MFA columns.
-- Deny-list gaps: a table an app adds later is readable until it is added to the list (n8n's from creation, others from the next restart). The list is applied at stack start, before n8n's first migrations. On a fresh install, n8n's listed tables (including a first-session API key) stay readable until the next `./start.sh`. There is no schema, table, or column allowlist or output redaction. Use the tool only with trusted operators.
-- Query side effects: accepted privileged SQL functions and Neo4j procedures can still cause side effects, within the rights of the connecting role.
+- Deny-list gaps: a table an app adds later is readable only after the next restart grants it. It is then readable in full unless it is on the list. Tables that n8n creates after the boot script stay closed until the next restart. The list is applied at stack start. There is no schema, table, or column allowlist or output redaction. Use the tool only with trusted operators.
+- Query side effects: accepted privileged SQL functions can still cause side effects, within the rights of the connecting role.
 - Query side effects (Postgres): the validator rejects multiple statements and common mutation keywords. It does not block every function; it accepts `pg_read_file` and `pg_terminate_backend`. Such calls run as the unprivileged `atlas_mcp` role, which has no superuser, file-read or signal privileges.
-- Query side effects (Neo4j): the tool connects with the Neo4j admin credentials (`GRAPH_DB_USER`, default `neo4j`). The read session blocks writes such as `db.createLabel`, but procedures such as `db.checkpoint` still run.
+- Query side effects (Neo4j): the tool connects with the Neo4j admin credentials (`GRAPH_DB_USER`, default `neo4j`). The validator admits only six named read-only `db.*` procedures and the three `apoc.meta.*` calls below. Any other `CALL` is refused.
+    - The six are `db.labels`, `db.relationshipTypes`, `db.propertyKeys`, `db.schema.visualization`, `db.schema.nodeTypeProperties` and `db.schema.relTypeProperties`.
+    - A read that contains the text `call <name>` for any other name is also refused, even inside a string literal.
 - APOC: Neo4j loads APOC core. `apoc.load.*` sends HTTP requests to any backend-network service, and `apoc.meta.*.of` / `apoc.cypher.*` run Cypher strings, all from a read session. The Cypher validator therefore rejects:
     - any APOC call except exact argument-free `CALL apoc.meta.schema()` / `stats()` / `data()`, optionally with `YIELD … RETURN …` of plain names;
     - any other text that contains `apoc`, including string literals (so a read that filters on a URL containing `apoc` is refused);
@@ -102,7 +104,7 @@ For a local Backend ownership exercise, see the [optional authorization recipe](
 - Owner: `thekaveh` (maintainer).
 - Review by: 2027-03-04, or when caller authentication (#2281) ships, whichever is first.
 
-Neo4j roles need Enterprise Edition, and Atlas ships Community. The Neo4j tool will therefore limit `CALL` to a procedure allowlist (#2312) instead of using a read-only role. Until then it admits any `CALL db.*` procedure.
+Neo4j roles need Enterprise Edition, and Atlas ships Community. The Neo4j tool therefore limits `CALL` to a procedure allowlist (#2312) instead of using a read-only role.
 
 ## 7. Troubleshooting
 

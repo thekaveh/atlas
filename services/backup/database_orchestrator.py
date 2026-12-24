@@ -1673,8 +1673,6 @@ class DatabaseCoordinator:
         command = ["wget", "-qO-", "--timeout=10"]
         if method == "POST":
             command += ["--header=Content-Type: application/json", f"--post-data={body}"]
-        elif method == "DELETE":
-            command += ["--method=DELETE"]
         command.append(f"http://127.0.0.1:8080{path}")
         result = self.runner.run(["docker", "exec", container, *command], timeout=20)
         if len(result.stdout.encode()) > 65536:
@@ -1686,25 +1684,6 @@ class DatabaseCoordinator:
         if not isinstance(value, dict):
             raise ContractError("Weaviate returned a non-object response")
         return value
-
-    def _weaviate_cancel(self, container: str, path: str) -> None:
-        result = self.runner.run(
-            [
-                "docker", "exec", container, "wget", "-qO-", "--timeout=10",
-                "--method=DELETE", f"http://127.0.0.1:8080{path}",
-            ],
-            check=False,
-            timeout=20,
-        )
-        if result.returncode != 0:
-            raise ContractError("Weaviate cancellation request failed")
-        if result.stdout.strip():
-            try:
-                response = json.loads(result.stdout)
-            except json.JSONDecodeError as exc:
-                raise ContractError("Weaviate cancellation returned malformed JSON") from exc
-            if not isinstance(response, dict):
-                raise ContractError("Weaviate cancellation returned a non-object response")
 
     def _validate_weaviate_runtime(self, container: str) -> None:
         self._wait_exec(
@@ -1807,7 +1786,7 @@ class DatabaseCoordinator:
             deadline = time.monotonic() + self.data_timeout  # scales with data, not quiesce
             while weaviate_status_kind(status) == "pending":
                 if time.monotonic() >= deadline:
-                    self._weaviate_cancel(container, f"/v1/backups/filesystem/{snapshot_id}/restore")
+                    # Removing the disposable container below is what stops the restore.
                     raise ContractError("staged Weaviate restore timed out and was canceled")
                 time.sleep(1)
                 response = self._weaviate_json(container, f"/v1/backups/filesystem/{snapshot_id}/restore")

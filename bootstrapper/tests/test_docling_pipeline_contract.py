@@ -4,6 +4,8 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 from pathlib import Path
+import sys
+import types
 
 import pytest
 
@@ -181,6 +183,37 @@ def test_provider_health_uses_converter_status():
     ).read_text(encoding="utf-8")
     assert 'models_loaded=["DocumentConverter"] if ready else []' in api_source
     assert 'models_loaded=["DocLayNet", "TableFormer"]' not in api_source
+
+
+@pytest.mark.parametrize("mode", ("gpu", "localhost"))
+def test_docling_processors_bound_what_a_zip_upload_may_expand_to(mode, monkeypatch):
+    # Docling 2.144 expands ZIP uploads in memory and has no size limit by default.
+    stubs = {
+        "models": ("ChunkMetadata", "ConversionResponse", "DocumentChunk", "DocumentMetadata"),
+        "utils": ("chunk_text", "detect_format", "get_file_size"),
+    }
+    for name, attributes in stubs.items():
+        module = types.ModuleType(name)
+        for attribute in attributes:
+            setattr(module, attribute, object())
+        monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(sys, "path", [str(MODULE_PATH.parent), *sys.path])
+    processor = _load_module(
+        ROOT / f"services/docling/provider/{mode}/processor.py", f"docling_{mode}_processor"
+    )
+    calls = []
+    converter = types.SimpleNamespace(convert=lambda path, **limits: calls.append((path, limits)))
+    monkeypatch.setattr(processor, "build_converter", lambda _settings: converter)
+
+    monkeypatch.setenv("DOCLING_MAX_FILE_SIZE", "1024")
+    processor._convert_document("upload.zip", "auto", "fast")
+    monkeypatch.delenv("DOCLING_MAX_FILE_SIZE")
+    processor._convert_document("upload.zip", "auto", "fast")
+
+    assert calls == [
+        ("upload.zip", {"max_file_size": 1024}),
+        ("upload.zip", {"max_file_size": 52_428_800}),
+    ]
 
 
 def test_both_docling_processors_separate_conversion_from_rendering():
