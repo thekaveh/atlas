@@ -217,6 +217,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Wizard — detaching no longer prints a traceback (#2291).** Ctrl+Q ended the event loop while Atlas waited for the log follower to stop. That printed a traceback on the terminal and skipped the final kill of a process that ignored the first signal. Cleanup now finishes first. The line that says what keeps running (#2332) was lost and now appears.
 - **Bootstrapper — the Textual launch captures output through `core/launch_events.py` (#2291).** It no longer replaces `sys.stdout`, `sys.stderr` and the compose method by hand. The log lines are unchanged.
 - **Bootstrapper — the missing-embedding-model warning names the real effect (#2446).** With memory on and no embedding model, the Backend restarts without end. The warning and the READMEs now give the two ways out. The fix is open in #2446.
+- **Security — share Kong and Open WebUI without publishing the administrative ports (#1035).** `INGRESS_BIND_IP` sets the interface for Kong HTTP, Kong HTTPS and Open WebUI. Empty uses `HOST_BIND_IP`, so an existing `.env` keeps its bindings. **If your `HOST_BIND_IP` is not loopback, `./start.sh` now stops until you set `ADMIN_BIND_ACK=admin-ports-exposed`.** Doctor has a new `bind-exposure` row. Kong also serves routes with no login; the globals README names the limits.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

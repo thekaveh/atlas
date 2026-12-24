@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1818,
+      "tracked_files": 1820,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -39,6 +39,7 @@
 "refresh_notes_2026_12_24_issue_1211": "Issues #1211 and #2298 on top of #2164 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1806 -> 1814 attributes exactly eight additions: services/local-llm-attach/{service.yml, README.md, architecture.html, architecture.svg}, docs/diagrams/img/service-local-llm-attach.png, bootstrapper/core/local_llm_attach_doctor.py, bootstrapper/tests/test_local_llm_attach_registration.py and bootstrapper/tests/test_local_llm_attach_doctor.py. start.py cap 9932 -> 9939 for the doctor wrapper and its list entry (#2298); the check itself lives in core/local_llm_attach_doctor.py. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1043": "Issue #1043 on top of #1211 (refactor/1043-shared-post-up): tracked_files 1814 -> 1816 attributes exactly two additions: bootstrapper/core/post_up.py (the steps after compose up, shared by both front ends) and bootstrapper/tests/test_post_up.py. Both line caps fall to the current size: start.py 9939 -> 9936 and wizard_screen.py 4437 -> 4424. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_2291": "Issue #2291 on top of #1043 (refactor/2291-launch-event-sink): tracked_files 1816 -> 1818 attributes exactly two additions: bootstrapper/core/launch_events.py (the event type, the sink writer and the print capture) and bootstrapper/tests/test_launch_events.py. The wizard_screen.py line cap falls 4424 -> 4423. Every other ceiling is unchanged.",
+"refresh_notes_2026_12_24_issue_1035": "Issue #1035 on top of #2291 (feat/1035-ingress-bind): tracked_files 1818 -> 1820 attributes exactly two additions: bootstrapper/core/bind_exposure.py (the ingress and administrative binds) and bootstrapper/tests/test_bind_exposure.py. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_2164": "Issue #2164 on top of #1371 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1804 -> 1806 attributes exactly two additions: bootstrapper/core/consumer_gateway.py (the gateway_routes parser, kept out of consumer_manifest.py) and bootstrapper/tests/test_consumer_gateway_routes.py. Every code-shape ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1371": "Issue #1371 on top of #2111 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1803 -> 1804 attributes exactly one addition: bootstrapper/tests/test_public_origin_settings.py (the public-address settings reach each app, and stay out when unset). Every code-shape ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_2111": "Issue #2111 on top of #1177 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1802 -> 1803 attributes exactly one addition: bootstrapper/tests/test_gpu_ca_trust.py (the GPU images disable the distrusted emSign ECC G3 root). Every code-shape ceiling is unchanged.",

@@ -21,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
+from core.bind_exposure import admin_bind_findings, merged_env
+
 SUCCEEDED = "succeeded"
 FAILED = "failed"
 CRASHED = "crashed"
@@ -78,6 +80,14 @@ def _validate_sources_for_profile(starter: Any, inputs: LaunchInputs) -> bool:
     return False
 
 
+def _assert_admin_bind_acknowledged(starter: Any, inputs: LaunchInputs) -> bool:
+    """Refuse to publish administrative ports that nobody accepted (#1035)."""
+    findings = admin_bind_findings(merged_env(starter.config_parser.parse_env_file()))
+    if findings:
+        raise StageFailure("; ".join(findings))
+    return True
+
+
 def _assert_no_placeholder_secrets(starter: Any, inputs: LaunchInputs) -> bool:
     """Refuse a prod launch while a managed secret is still its placeholder.
 
@@ -111,6 +121,8 @@ CONFIGURE_STAGES: tuple[LaunchStage, ...] = (
                 lambda s, i: s.apply_profile_overrides(i.profile)),
     LaunchStage("validate-sources-for-profile", "Validate sources for profile",
                 _validate_sources_for_profile),
+    LaunchStage("assert-admin-bind-acknowledged", "Check administrative bind",
+                _assert_admin_bind_acknowledged),
     LaunchStage("apply-cloud-api-keys", "Apply cloud API keys",
                 lambda s, i: s.apply_cloud_api_keys(dict(i.cloud_api_keys))),
     LaunchStage("apply-user-model-selections", "Apply user model selections",

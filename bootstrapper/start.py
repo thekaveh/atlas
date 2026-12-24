@@ -442,6 +442,7 @@ from utils.atomic_write import (
 from utils.banner import BannerDisplay
 from utils.hosts_manager import HostsManager
 from utils.key_generator import KeyGenerator
+from core.bind_exposure import doctor_check_bind_exposure
 from core.env_snapshot import EnvSnapshot
 from core.linear_startup import LinearStartupOptions, json_cli_guard, run_linear_startup
 from core.launch_outcome import (
@@ -5200,7 +5201,6 @@ def _n8n_needs_reactivation_restart(env: "dict[str, str]", consumer) -> bool:
 
 
 
-
 def _split_local_builds(
     services: dict, targets: list[str], core: set[str]
 ) -> tuple[list[str], list[list[str]]]:
@@ -6943,7 +6943,7 @@ DOCTOR_CHECKS = [
     _doctor_check_lightrag_role_transport,
     _doctor_check_comfyui_mps,
     _doctor_check_vllm_metal,
-    _doctor_check_local_llm_attach,
+    _doctor_check_local_llm_attach, doctor_check_bind_exposure,
     _doctor_check_blender_mcp,
     _doctor_check_managed_host_services,
     _doctor_check_redis_aof,

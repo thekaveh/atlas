@@ -11,7 +11,7 @@ Prometheus and Grafana stay the infrastructure metrics layer; Langfuse covers LL
 | Surface | URL | Notes |
 | --- | --- | --- |
 | Kong | `http://langfuse.localhost:${KONG_HTTP_PORT}` | Routed only when `LANGFUSE_SOURCE=container`; guarded by the Kong dashboard basic-auth (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`) before the Langfuse login. |
-| Direct | `http://localhost:${LANGFUSE_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). Set `0.0.0.0:` or a LAN address for deliberate remote access. An empty value also binds all interfaces. |
+| Direct | `http://localhost:${LANGFUSE_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). Set `0.0.0.0:` or a LAN address, with `ADMIN_BIND_ACK=admin-ports-exposed`, for deliberate remote access. An empty value also binds all interfaces. |
 
 The first-run user is controlled by `LANGFUSE_INIT_USER_EMAIL`, `LANGFUSE_INIT_USER_NAME`, and `LANGFUSE_INIT_USER_PASSWORD`. The initial project keys are `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY`; LiteLLM uses those for gateway tracing.
 

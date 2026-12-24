@@ -24,7 +24,9 @@
 | --- | --- | --- |
 | `PROJECT_NAME` | `atlas` | Compose project name and the prefix for containers, volumes and networks. `./stop.sh` uses it to stop what `./start.sh` started. Set a unique name when Atlas runs as a submodule. |
 | `BASE_PORT` | `63000` | Base port. Allocated service ports are this value plus a fixed offset. `_LOCALHOST_` host-service ports keep their own values. |
-| `HOST_BIND_IP` | `127.0.0.1:` | Host interface prefix for all published ports. Keep the trailing colon. Set `0.0.0.0:` only for deliberate remote access. |
+| `HOST_BIND_IP` | `127.0.0.1:` | Interface prefix for the administrative ports: every published port except Kong and Open WebUI. Keep the trailing colon. A non-loopback value stops `./start.sh` until you set `ADMIN_BIND_ACK`. |
+| `INGRESS_BIND_IP` | empty | Interface prefix for Kong HTTP, Kong HTTPS and Open WebUI. Empty uses `HOST_BIND_IP`. Set `0.0.0.0:` to share only these ports (§8.1). |
+| `ADMIN_BIND_ACK` | empty | Set it to `admin-ports-exposed` to accept a non-loopback `HOST_BIND_IP`. No other value counts. |
 | `HOST_GATEWAY_IP` | `host-gateway` | Target of `host.docker.internal`. `./start.sh` computes it: `host-gateway` on Docker, the gateway IP on Podman. |
 | `BRAND_NAME`, `BRAND_TAGLINE`, `BRAND_VERSION`, `BRAND_AUTHOR`, `BRAND_AUTHOR_EMAIL`, `BRAND_LICENSE`, `BRAND_REPO_URL` | Atlas values | Brand metadata in the wizard. The `--no-tui` banner shows the tagline, author, repository URL and license. Only its compact form for narrow terminals shows the name; the full form shows the logo. |
 | `BRAND_LOGO_FILE` | empty | Path to a custom block-art logo. Empty uses the built-in ATLAS lockup. |
@@ -46,7 +48,26 @@ The [environment variable reference](../../docs/reference/env-vars.md) has the f
 
 ## 8. Runtime Integration
 
-Compose fragments bind published ports as `${HOST_BIND_IP-127.0.0.1:}`. An unset variable binds loopback; an explicitly empty value binds all interfaces. Exceptions: Ray, Zeppelin and mcp-servers always bind `127.0.0.1`. Supabase DB, Docling and Parakeet use `${HOST_BIND_IP:-127.0.0.1:}`, so an empty value also binds loopback there.
+Compose fragments bind published ports as `${HOST_BIND_IP-127.0.0.1:}`. An unset variable binds loopback; an explicitly empty value binds all interfaces. Exceptions:
+
+- Kong and Open WebUI use `${INGRESS_BIND_IP:-${HOST_BIND_IP-127.0.0.1:}}`.
+- Ray, Zeppelin and mcp-servers always bind `127.0.0.1`.
+- Supabase DB, Docling and Parakeet use `${HOST_BIND_IP:-127.0.0.1:}`, so an empty value also binds loopback there.
+
+### 8.1. Share Atlas on your network
+
+Keep `HOST_BIND_IP=127.0.0.1:` and set `INGRESS_BIND_IP`:
+
+```bash
+INGRESS_BIND_IP=0.0.0.0:        # or one interface, for example 192.168.1.5:
+```
+
+Kong and Open WebUI then answer on the network, and every other port stays on this machine. Two limits apply:
+
+- **Kong serves routes that have no login**, for example `prometheus.localhost`, `comfyui.localhost` and `ollama.localhost`. Anyone who reaches the Kong port can send that Host header. The [access table](../../docs/operations/access-and-credentials.md#2-access-table) marks these routes "No login". Disable the services you do not want to share.
+- The port check before a start reads `HOST_BIND_IP` only. If another program holds an ingress port on the network address alone, Docker reports the conflict and not Atlas.
+
+To publish the administrative ports too, set `HOST_BIND_IP` and `ADMIN_BIND_ACK=admin-ports-exposed`. Some of them, for example TrueForge, have no login. `./start.sh doctor` shows the result in its `bind-exposure` row.
 
 ## 9. Operations
 

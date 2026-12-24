@@ -201,7 +201,7 @@ Both providers enforce the same conversion fields: the container-GPU provider in
 | `DOCLING_LOCALHOST_PORT` | Local service port for the host-installed source variant. URL is derived as `http://host.docker.internal:${DOCLING_LOCALHOST_PORT}` at compose-render time. | `18159` |
 | `DOCLING_LOCALHOST_BIND_HOST` | Native provider listen address. On Linux Docker Engine, bind the bridge IP or `0.0.0.0` (§2.2). | `127.0.0.1` |
 
-Container mode publishes Docling on loopback by default. Set `HOST_BIND_IP=0.0.0.0:` only when deliberate external access is protected by a firewall or gateway. Native mode is also loopback-only by default; change `DOCLING_LOCALHOST_BIND_HOST` explicitly if remote clients must connect. Linux Docker Engine containers also need a bridge-reachable address (§2.2).
+Container mode publishes Docling on loopback by default. Set `HOST_BIND_IP=0.0.0.0:` and `ADMIN_BIND_ACK=admin-ports-exposed` only when a firewall or gateway protects the access. Native mode is also loopback-only by default; change `DOCLING_LOCALHOST_BIND_HOST` explicitly if remote clients must connect. Linux Docker Engine containers also need a bridge-reachable address (§2.2).
 
 ### 4.5. Provider boundary and LightRAG adapter
 

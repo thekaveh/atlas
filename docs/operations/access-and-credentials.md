@@ -9,7 +9,7 @@ The table below says which credential opens each surface. The Kong gates come fr
 - **Supabase identity** — a user in Supabase Auth, and the JWT Supabase issues for that user. Only the surfaces in §4 accept it.
 - **Atlas-generated secret** — a password, key or token the bootstrapper writes into `.env` on first start (and whenever a value is still a shipped placeholder). Read it from `.env`, for example `grep '^GRAFANA_ADMIN_PASSWORD=' .env`. This includes the shared **Kong dashboard basic-auth** pair, `DASHBOARD_USERNAME` (default `kong_admin`) / `DASHBOARD_PASSWORD`, which Kong asks for in front of several dashboards.
 - **Service-native account or token** — an account you create inside the service, or a token the service generates itself. Atlas does not set it.
-- **No login** — anyone who can reach the port can use it. Published ports are loopback-bound by default (`HOST_BIND_IP`), so "reach" means this machine unless you change that.
+- **No login** — anyone who can reach the port can use it. Published ports are loopback-bound by default (`HOST_BIND_IP`, and `INGRESS_BIND_IP` for Kong and Open WebUI), so "reach" means this machine unless you change that.
 
 A Kong gate applies only through the `*.localhost` alias. The service's direct port, where one is published, bypasses it.
 
