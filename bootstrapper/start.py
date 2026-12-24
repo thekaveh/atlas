@@ -842,6 +842,18 @@ def _detect_port_collisions(rows) -> list[str]:
     return warnings
 
 
+# Init containers that the start itself must check, in report order. The others
+# have a service that waits for them, so `compose up` reports their failure.
+_POST_START_INIT_SCALES = {
+    "n8n-init": "N8N_INIT_SCALE",
+    "open-webui-init": "OPEN_WEB_UI_INIT_SCALE",
+    "comfyui-init": "COMFYUI_INIT_SCALE",
+    "redpanda-init": "REDPANDA_INIT_SCALE",
+    "zeppelin-init": "ZEPPELIN_INIT_SCALE",
+    "trueforge-init": "TRUEFORGE_INIT_SCALE",
+}
+
+
 class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin, ConsumerLitellmKeysMixin, N8nWebhooksMixin):
     """Main class for starting Atlas."""
     
@@ -4559,17 +4571,10 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         The TUI's cancel ends the up-to-900 s wait early through
         ``docker_manager.should_stop`` (#1357)."""
         env_vars = self.config_parser.parse_env_file()
-        services: list[str] = []
-        if env_vars.get("N8N_INIT_SCALE", "0") != "0":
-            services.append("n8n-init")
-        if env_vars.get("OPEN_WEB_UI_INIT_SCALE", "0") != "0":
-            services.append("open-webui-init")
-        if env_vars.get("COMFYUI_INIT_SCALE", "0") != "0":
-            services.append("comfyui-init")
-        if env_vars.get("REDPANDA_INIT_SCALE", "0") != "0":
-            services.append("redpanda-init")
-        if env_vars.get("ZEPPELIN_INIT_SCALE", "0") != "0":
-            services.append("zeppelin-init")
+        services = [
+            name for name, scale in _POST_START_INIT_SCALES.items()
+            if env_vars.get(scale, "0") != "0"
+        ]
         try:
             consumer_config = self.config_parser.load_consumer_config()
         except Exception as exc:
