@@ -60,7 +60,7 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
     # #2437 attributes the local-model price rules and their tests (see refresh_notes_2026_12_24_issue_2437).
     # #1372 attributes the Open WebUI image seed script and its tests (see refresh_notes_2026_12_24_issue_1372).
-    "tracked_files": 1802,
+    "tracked_files": 1803,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

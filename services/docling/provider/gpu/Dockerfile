@@ -8,11 +8,21 @@ WORKDIR /app
 
 # Install system dependencies for Docling
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     gcc \
     g++ \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
+
+# The emSign ECC Root CA - G3 root is distrusted (GHSA-6q48-6c7w-9gw2, #1905).
+# Newer ca-certificates already disable it. Disable it here for older ones, and
+# fail the build if it stays enabled (#2111).
+RUN if grep -q '^mozilla/emSign_ECC_Root_CA_-_G3.crt$' /etc/ca-certificates.conf; then \
+      sed -i 's|^mozilla/emSign_ECC_Root_CA_-_G3.crt$|!mozilla/emSign_ECC_Root_CA_-_G3.crt|' /etc/ca-certificates.conf; \
+    fi \
+    && update-ca-certificates --fresh \
+    && ! grep -q '^mozilla/emSign_ECC_Root_CA_-_G3.crt$' /etc/ca-certificates.conf
 
 # Copy requirements
 COPY gpu/requirements.txt /app/requirements.txt
@@ -24,6 +34,15 @@ COPY gpu/requirements-locked.txt /app/requirements-locked.txt
 RUN pip install --no-cache-dir pip==26.3
 RUN pip install --no-cache-dir -r requirements.txt -c requirements-locked.txt \
     && pip check
+
+# Python's default TLS context reads conda's own CA bundle, which the system
+# store does not cover. Replace it with certifi's, and fail if G3 remains (#2111).
+RUN if [ -f /opt/conda/ssl/cacert.pem ]; then \
+      cp "$(python -c 'import certifi; print(certifi.where())')" /opt/conda/ssl/cacert.pem; \
+      if grep -q "emSign ECC Root CA - G3" /opt/conda/ssl/cacert.pem; then \
+        echo "emSign ECC Root CA - G3 is still in the conda CA bundle" >&2; exit 1; \
+      fi; \
+    fi
 
 # Copy shared components
 COPY shared/*.py /app/

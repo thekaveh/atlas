@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1802,
+      "tracked_files": 1803,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,7 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_24_issue_2111": "Issue #2111 on top of #1177 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1802 -> 1803 attributes exactly one addition: bootstrapper/tests/test_gpu_ca_trust.py (the GPU images disable the distrusted emSign ECC G3 root). Every code-shape ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1177": "Issue #1177 on top of #2188 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1801 -> 1802 attributes exactly one addition: .github/local-build-contexts.txt (the one list of local images that services-lint.yml and container-security.yml both build and scan; it replaces two inline copies). Every code-shape ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1372": "Issue #1372 on top of #2432 (fix/2435-langfuse-db-pool): tracked_files 1799 -> 1801 attributes exactly two additions: services/open-webui/init/scripts/configure-image-generation.py (saves the ComfyUI image settings once) and bootstrapper/tests/test_open_webui_image_seed.py (its tests). No code ceiling or counting rule changed.",
     "refresh_notes_2026_12_24_issue_2437": "Issue #2437 on top of #1002 (feat/2437-local-model-prices): tracked_files 1797 -> 1799 attributes exactly two additions: bootstrapper/utils/ollama_prices.py (the price rules that the manifest loader and litellm-init share) and bootstrapper/tests/test_ollama_model_prices.py (its tests). No code ceiling or counting rule changed.",

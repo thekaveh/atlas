@@ -1111,3 +1111,14 @@ Live on a scratch Supabase, linux/arm64: `supabase/postgres:17.6.1.139`, GoTrue 
 | Studio pages | `supabase/studio:2026.06.22-sha-2207d7f` | Loaded in headless Chrome after the change. | Table editor, Authentication and SQL editor. | No permission error. The only failed calls are the SQL snippet folder, because `SNIPPETS_MANAGEMENT_FOLDER` is not set. |
 | Identity of the SQL editor | Same Studio image | `select current_user` in the editor. | `POSTGRES_USER_READ_WRITE` and `POSTGRES_USER_READ_ONLY`. | The editor runs as `atlas_meta`. Only `/api/mcp?read_only=true` runs as `atlas_studio_readonly`; there `auth.users` is refused and `public.schema_migrations` works. |
 | Authentication page | Same Studio image | One user exists. | The page lists users through SQL as `atlas_meta`, not through the GoTrue admin API. | The page shows no users, before and after. Row-level security on `auth.users` hides them from `atlas_meta`. |
+
+## 60. 2026-12-24 emSign ECC Root CA - G3 in the GPU base images (#2111)
+
+The two bases are 3.9 GB and 10.2 GB compressed, so they were not pulled. Every layer of the amd64 images was streamed and searched for CA files. The layers that hold the system store were then assembled into an image, and the new Dockerfile steps ran on it.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Docling GPU base | `pytorch/pytorch:2.13.0-cuda12.6-cudnn9-runtime` by digest, Ubuntu 24.04.4 | `ca-certificates` 20260601~24.04.1 | System store, before and after the new steps. | Before: G3 enabled and in `/etc/ssl/certs`. After: `ca-certificates` 20261130ubuntu0.24.04.1, G3 disabled and gone from the bundle. |
+| Parakeet GPU base | `nvcr.io/nvidia/pytorch:26.06-py3`, Ubuntu 24.04.4 | `ca-certificates` 20240203 | Same check. | Same result. |
+| Conda bundle | Both bases | No layer has `/opt/conda/ssl/cacert.pem`; Python 3.12 is in `/usr/local`. | The Docling step runs only when the file exists. | The step does nothing on the current base. It guards a later base with conda. |
+| Copies that stay | Debian's `pip` in `/usr/lib/python3` (both bases) and the pip inside NVIDIA Nsight Systems | Vendored certifi with G3. | `pip` 26.3 and the locked `certifi` replace the copies in `/usr/local`, which come first on the path. | Left in place. Neither copy is used by the provider. |
