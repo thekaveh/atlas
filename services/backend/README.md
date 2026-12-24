@@ -348,6 +348,8 @@ RAG_INGESTION_TTL_SECONDS=604800
 
 `POST /api/chunk` splits text with Chonkie's `recursive` (default), `token`, or `semantic` strategy. It returns stable offsets and chunk indexes. Only token chunking honors `overlap`, because the current Chonkie APIs expose no overlap control for the other strategies. `/docs` serves the full schema.
 
+The first `semantic` request downloads the embedding model from Hugging Face, about 125 MB for the default. The model is kept in the container, so a recreated Backend downloads it again.
+
 `tokenizer` must be one of `character`, `word`, `gpt2` (the default), `cl100k_base` or `o200k_base`; any other name is a `400`. Chonkie treats an unknown name as a Hugging Face Hub repo and downloads it. The list stops callers from making the Backend fetch arbitrary repos (#1387).
 
 ```bash
