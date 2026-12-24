@@ -207,6 +207,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Backend — a Redis memory cap no longer interrupts a RAG collection write (#2442).** Redis could evict `atlas:rag:publication:<target>` during the write. The collection then stayed blocked until an operator recovered it. The key now gets its TTL when the write ends.
 - **Security — Airflow secrets no longer reach the Spark driver (#2441).** Spark copies the environment of `spark-submit` into a cluster-mode driver. That included the Airflow Fernet key, the JWT secret, the API secret key and the MinIO Iceberg key, and other jobs on that worker could read them. `AtlasSparkSubmitOperator` now passes only `PATH`, `JAVA_HOME`, `LANG`, `LC_ALL` and names that start with `SPARK_` or `HADOOP_`. If your job reads another Airflow variable in the driver, send it through `conf` or `application_args`. The provider's own `SparkSubmitOperator` still sends everything.
 - **CI — `actions/upload-pages-artifact` moves to 5.0.1.** It only updates the pinned `actions/upload-artifact` to 7.0.1.
+- **Supabase — Studio's read-only database role cannot read `auth` (#2188).** The role held `SELECT` on every `auth` table. Row-level security hid the rows of 16 of the 23 tables, and the other 7 were readable. Every database initialization now revokes those grants, also on existing installs. The role still reads `public`, `realtime`, `storage`, `n8n` and `lightrag`.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

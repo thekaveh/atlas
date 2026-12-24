@@ -1100,3 +1100,14 @@ Live on a scratch stack from Atlas's compose files, linux/arm64. Only variable n
 | Process isolation on a worker | Same Spark image | A second cluster-mode job read `/proc/<pid>/environ` of the first. | All drivers on a worker run as the same user. | It could read every name of the first driver. After the change it finds no Airflow variable, but still the worker's `AWS_*` pair. |
 | `SparkSubmitHook.submit(application, **kwargs)` | `apache-airflow-providers-apache-spark==5.6.0` | Source read in the image. | `kwargs` go to `Popen`. `env_vars` replaces `env` in client mode and is refused in cluster mode. | `scripts/smoke_airflow_spark_hook.py` checks all three against the real provider. |
 | `on_kill` | Same provider | A running driver, task marked failed over the REST API. | The kill goes to `:6066`; no process needs the full environment. | The driver was `KILLED` and `spark-submit` was gone after 5 seconds, before and after. |
+
+## 59. 2026-12-24 studio_role grant narrowing (#2188)
+
+Live on a scratch Supabase, linux/arm64: `supabase/postgres:17.6.1.139`, GoTrue v2.191.0, postgres-meta v0.96.6 and Studio 2026.06.22, with one confirmed user. The final grant set of `studio_role` is `USAGE` and `SELECT` on `public`, `realtime`, `storage`, `n8n` and `lightrag`.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `atlas_studio_readonly` on `auth` | GoTrue v2.191.0 schema, 23 tables | Old and new `05-scoped-roles.sh` on the same database. | `SELECT` held per table, and `select count(*) from auth.users`. | Before: 23 of 23 tables; row-level security returned 0 rows for `auth.users`, and 7 tables have no row-level security. After: 0 of 23, `permission denied for schema auth`. |
+| Studio pages | `supabase/studio:2026.06.22-sha-2207d7f` | Loaded in headless Chrome after the change. | Table editor, Authentication and SQL editor. | No permission error. The only failed calls are the SQL snippet folder, because `SNIPPETS_MANAGEMENT_FOLDER` is not set. |
+| Identity of the SQL editor | Same Studio image | `select current_user` in the editor. | `POSTGRES_USER_READ_WRITE` and `POSTGRES_USER_READ_ONLY`. | The editor runs as `atlas_meta`. Only `/api/mcp?read_only=true` runs as `atlas_studio_readonly`; there `auth.users` is refused and `public.schema_migrations` works. |
+| Authentication page | Same Studio image | One user exists. | The page lists users through SQL as `atlas_meta`, not through the GoTrue admin API. | The page shows no users, before and after. Row-level security on `auth.users` hides them from `atlas_meta`. |
