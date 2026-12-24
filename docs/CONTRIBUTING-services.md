@@ -741,9 +741,10 @@ uv run --project bootstrapper python -m scripts.bounded_subprocess \
   uv tool install pip-audit==2.10.0                                                # job 3 pinned vulnerability-audit tool
 uv run --project bootstrapper python -m scripts.audit_runtime_locks               # job 3 runtime vulnerability audit
 # Final-image scan (not required): docker buildx build over every local Compose
-# and init build context. The full, current list lives in that job's build loop
-# in .github/workflows/services-lint.yml — treat that workflow file as the
-# source of truth, not this doc. Build contexts validated
+# and init build context. The full, current list is
+# .github/local-build-contexts.txt, one context|dockerfile line per image. Add a
+# new Dockerfile there; the weekly container-security job reads the same file.
+# Do not add comments or blank lines to it. Build contexts validated
 # in CI include services/asset-worker/app, services/asset-baker/app,
 # services/backend/app, and others — representative example:
 docker buildx build --load -f services/backend/app/Dockerfile services/backend/app/

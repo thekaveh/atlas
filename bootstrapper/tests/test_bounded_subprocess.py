@@ -1000,7 +1000,10 @@ def _run_final_image_scan(
     # Resolved, so the step's `realpath` output keeps the workspace prefix on
     # hosts where the temp dir is a symlink (macOS /var -> /private/var).
     workspace, stubs = tmp_path.resolve() / "workspace", tmp_path / "bin"
-    for context, dockerfile in re.findall(r'"(services/[^"|]+)\|([^"]+)"', script):
+    contexts = (ROOT / ".github/local-build-contexts.txt").read_text(encoding="utf-8")
+    (workspace / ".github").mkdir(parents=True)
+    (workspace / ".github/local-build-contexts.txt").write_text(contexts, encoding="utf-8")
+    for context, dockerfile in (spec.split("|") for spec in contexts.splitlines()):
         (workspace / context).mkdir(parents=True, exist_ok=True)
         (workspace / context / dockerfile).parent.mkdir(parents=True, exist_ok=True)
         # BSD realpath, unlike GNU, fails on a missing final component.

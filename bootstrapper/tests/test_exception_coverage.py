@@ -1,15 +1,25 @@
-"""The exception-coverage report attributes suppressed findings to rows (#1289)."""
+"""The weekly container-security workflow.
+
+Its exception-coverage report attributes suppressed findings to rows (#1289), and
+its local-image job reports every image that has findings (#1177).
+"""
 from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
 import json
+import os
+import re
+import subprocess
 
 import pytest
+import yaml
 
 from scripts import exception_coverage as coverage
 
 ROOT = Path(__file__).resolve().parents[2]
+WEEKLY_WORKFLOW = ROOT / ".github/workflows/container-security.yml"
+LOCAL_BUILD_CONTEXTS = ROOT / ".github/local-build-contexts.txt"
 
 
 def _rows() -> tuple[coverage.Row, ...]:
@@ -276,3 +286,76 @@ def test_time_prefixed_suppressed_lines_reach_the_summary(tmp_path, capsys) -> N
     assert coverage.main(["--summarize", str(log), "--ignorefile", str(rows_file)]) == 0
 
     assert "LOCATIONS\t0\tCVE-9\tdemo [linux/amd64]\tpkg:npm/x@1 @ img" in capsys.readouterr().out.splitlines()
+
+
+def test_local_build_contexts_file_holds_one_unique_spec_per_line() -> None:
+    text = LOCAL_BUILD_CONTEXTS.read_text(encoding="utf-8")
+    specs = text.splitlines()
+
+    # `mapfile` turns a blank or comment line into a build spec.
+    assert text.endswith("\n")
+    assert specs
+    assert [spec for spec in specs if not re.fullmatch(r"services/[^|\s]+\|[^|\s]+", spec)] == []
+    assert len(set(specs)) == len(specs)
+
+
+_NEEDS_BASH_4 = pytest.mark.skipif(
+    subprocess.run(["bash", "-c", "type mapfile"], capture_output=True).returncode != 0,
+    reason="the workflow needs bash 4 or later",
+)
+
+
+def _run_scheduled_build_step(tmp_path: Path, trivy_status: int) -> tuple[int, str, list[str]]:
+    """Run the weekly build-and-scan step with stubbed docker and trivy.
+
+    Trivy returns ``trivy_status`` for the first image only.
+    """
+    step = next(
+        step
+        for step in yaml.safe_load(WEEKLY_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["local-images"]["steps"]
+        if step.get("name") == "Build and scan every CI-supported local runtime image"
+    )
+    stubs, builds = tmp_path / "bin", tmp_path / "builds"
+    stubs.mkdir()
+    (stubs / "docker").write_text(
+        '#!/bin/sh\n[ "$1 $2" = "buildx build" ] && echo "$*" >> "$BUILDS"\nexit 0\n'
+    )
+    (stubs / "trivy").write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *"--exit-code 3"*"runtime-0-amd64"*) exit "$TRIVY_STATUS" ;; esac\n'
+    )
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-c", step["run"]],
+        cwd=ROOT, capture_output=True, text=True, timeout=120,
+        env={
+            "PATH": f"{stubs}:{os.environ['PATH']}", "BUILDS": str(builds),
+            "TRIVY_STATUS": str(trivy_status), "COVERAGE": "false",
+            "GITHUB_SHA": "sha", "GITHUB_WORKSPACE": str(ROOT),
+        },
+    )
+    return result.returncode, result.stdout, builds.read_text().splitlines()
+
+
+@_NEEDS_BASH_4
+def test_weekly_scan_builds_every_image_after_one_has_findings(tmp_path: Path) -> None:
+    status, output, builds = _run_scheduled_build_step(tmp_path, trivy_status=3)
+
+    specs = LOCAL_BUILD_CONTEXTS.read_text(encoding="utf-8").splitlines()
+    # Every context builds on both platforms, except the amd64-only asset-baker.
+    assert len(builds) == 2 * len(specs) - 1
+    built = {re.search(r" -f (\S+) ", build).group(1) for build in builds}
+    assert len(built) == len(specs)
+    assert [path for path in built if not (ROOT / path).is_file()] == []
+    assert status == 1
+    first = specs[0].split("|")[0]
+    assert f"### Local-image findings in 1 image(s)\n- {first} (amd64)\n" in output
+
+
+@_NEEDS_BASH_4
+def test_weekly_scan_stops_when_trivy_itself_fails(tmp_path: Path) -> None:
+    status, output, builds = _run_scheduled_build_step(tmp_path, trivy_status=1)
+
+    assert (status, len(builds)) == (1, 1)
+    assert "title=Trivy failed" in output
