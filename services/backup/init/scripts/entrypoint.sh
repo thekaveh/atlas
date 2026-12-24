@@ -38,12 +38,12 @@ run_bounded() {
     timeout -s TERM -k 10 "$TIMEOUT_SECONDS" "$@"
 }
 
-MC_RELEASE=RELEASE.2026-09-16T00-00-00Z
+MC_RELEASE=RELEASE.2026-12-16T00-00-00Z
 # SHA-256 of /usr/bin/mc in the digest-pinned pgsty/mc image that
 # init/Dockerfile copies to /usr/local/bin/mc (#1288), for the two
 # architectures supported by the postgres Alpine backup image.
-MC_SHA256_AMD64=1e745aaf4684ccda198288466d122ebc5a63609247d27497a196a68511b886b8
-MC_SHA256_ARM64=d89a6daf059921eb5a1728663c0fa6bd545293631528aee9e810443da99548fa
+MC_SHA256_AMD64=fbc2fcfc310f2e8c73079c541173b3f33db23ff0a0d30ee5d41d68b0bef09695
+MC_SHA256_ARM64=f3857ba579ea46e311636242b0977b422922a526bc82892d73f0b0498b9e7e8b
 
 select_mc_architecture() {
     case "$(uname -m)" in
