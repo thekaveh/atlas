@@ -252,6 +252,23 @@ def test_hermes_tts_uses_the_engine_voice_open_webui_uses():
     assert env["TTS_INTERNAL_MODEL"] == "${OPEN_WEB_UI_TTS_MODEL:-tts-1-hd}"
 
 
+# Records each LiteLLM request, serves the catalog and fails the named paths.
+_FAKE_LITELLM_CURL = (
+    "import json, os, sys\n"
+    "args = sys.argv[1:]\n"
+    "record = {'argv': args, 'stdin': sys.stdin.read(), 'raw_key': os.environ['LITELLM_MASTER_KEY']}\n"
+    "if '--data-binary' in args:\n"
+    "    with open(args[args.index('--data-binary') + 1][1:]) as source:\n"
+    "        record['body'] = json.load(source)\n"
+    "with open(os.environ['INIT_RECEIPT'], 'a') as output:\n"
+    "    output.write(json.dumps(record) + '\\n')\n"
+    "if 'body' in record:\n"
+    "    path = args[-1].split(':4000', 1)[1]\n"
+    "    sys.exit(22 if path in os.environ.get('FAKE_FAIL_PATHS', '').split(',') else 0)\n"
+    "print(os.environ['INIT_CATALOG'])\n"
+)
+
+
 def _hermes_init_tools(tmp_path, serializer_status):
     tools = {name: shutil.which(name) for name in ("bash", "jq", "envsubst")}
     if not all(tools.values()):
@@ -261,20 +278,7 @@ def _hermes_init_tools(tmp_path, serializer_status):
     for name in ("bash", "envsubst"):
         (fake_bin / name).symlink_to(tools[name])
     programs = {
-        "curl": (
-            "import json, os, sys\n"
-            "args = sys.argv[1:]\n"
-            "record = {'argv': args, 'stdin': sys.stdin.read(), 'raw_key': os.environ['LITELLM_MASTER_KEY']}\n"
-            "if '--data-binary' in args:\n"
-            "    with open(args[args.index('--data-binary') + 1][1:]) as source:\n"
-            "        record['body'] = json.load(source)\n"
-            "with open(os.environ['INIT_RECEIPT'], 'a') as output:\n"
-            "    output.write(json.dumps(record) + '\\n')\n"
-            "if 'body' in record:\n"
-            "    path = args[-1].split(':4000', 1)[1]\n"
-            "    sys.exit(22 if path in os.environ.get('FAKE_FAIL_PATHS', '').split(',') else 0)\n"
-            "print(os.environ['INIT_CATALOG'])\n"
-        ),
+        "curl": _FAKE_LITELLM_CURL,
         "jq": (
             "import os, sys\n"
             f"if sys.argv[1:2] == ['-cn'] and {serializer_status}: sys.exit({serializer_status})\n"
@@ -713,3 +717,139 @@ def test_hermes_litellm_key_is_generated_once_with_the_sk_prefix(tmp_path):
     assert key.startswith("sk-atlas-hermes-") and len(key) > 40
     assert generator.generate_missing_keys()["HERMES_LITELLM_API_KEY"]
     assert generator.get_current_env_value("HERMES_LITELLM_API_KEY") == key
+
+
+# ── #1377: OpenClaw holds a scoped LiteLLM key, not the master key ──
+
+_OPENCLAW_MASTER, _OPENCLAW_SCOPED = "sk-synthetic-master-key", "sk-atlas-openclaw-synthetic"
+
+
+def _openclaw_volume(tmp_path):
+    volume = tmp_path / "openclaw"
+    volume.mkdir(exist_ok=True)
+    return volume
+
+
+def _run_openclaw_register(tmp_path, **overrides):
+    """Run register-litellm-key.sh with a fake curl and a temporary config volume."""
+    jq = shutil.which("jq")
+    if not jq:
+        pytest.skip("OpenClaw key registration requires jq")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir(exist_ok=True)
+    curl = fake_bin / "curl"
+    curl.write_text(f"#!{sys.executable}\n" + _FAKE_LITELLM_CURL, encoding="utf-8")
+    curl.chmod(0o755)
+    (fake_bin / "jq").unlink(missing_ok=True)
+    (fake_bin / "jq").symlink_to(jq)
+    receipt = tmp_path / "requests.jsonl"
+    receipt.unlink(missing_ok=True)
+    result = subprocess.run(
+        ["/bin/sh", str(ROOT / "services/openclaw/init/scripts/register-litellm-key.sh")],
+        env={
+            "PATH": f"{fake_bin}:{os.defpath}", "INIT_RECEIPT": str(receipt),
+            "LITELLM_BASE_URL": "http://litellm:4000", "LITELLM_MASTER_KEY": _OPENCLAW_MASTER,
+            "OPENCLAW_LITELLM_API_KEY": _OPENCLAW_SCOPED,
+            "OPENCLAW_CONFIG_DIR": str(_openclaw_volume(tmp_path)),
+            "INIT_CATALOG": json.dumps({"data": [{"id": "ollama/b"}, {"id": "gpt-5"}, {"id": "ollama/b"}]}),
+            **overrides,
+        },
+        cwd=tmp_path, capture_output=True, text=True, timeout=15,
+    )
+    assert _OPENCLAW_MASTER not in result.stdout + result.stderr
+    assert _OPENCLAW_SCOPED not in result.stdout + result.stderr
+    requests = [json.loads(line) for line in receipt.read_text().splitlines()] if receipt.exists() else []
+    return result, requests
+
+
+def test_openclaw_gateway_gets_the_scoped_key_and_only_init_keeps_the_master_key():
+    compose = _yaml("services/openclaw/compose.yml")["services"]
+    gateway_env = compose["openclaw-gateway"]["environment"]
+    assert gateway_env["LITELLM_API_KEY"] == "${OPENCLAW_LITELLM_API_KEY:-}"
+    assert "LITELLM_MASTER_KEY" not in json.dumps(gateway_env)
+    init = compose["openclaw-init"]
+    assert init["environment"] == {
+        "LITELLM_BASE_URL": "http://litellm:4000", "LITELLM_MASTER_KEY": "${LITELLM_MASTER_KEY}",
+        "OPENCLAW_LITELLM_API_KEY": "${OPENCLAW_LITELLM_API_KEY:-}",
+    }
+    assert init["depends_on"] == {"litellm": {"condition": "service_healthy"}}
+    assert "./init/scripts:/scripts:ro" in init["volumes"]
+
+
+def test_openclaw_register_refreshes_the_key_without_secrets_in_argv(tmp_path):
+    result, requests = _run_openclaw_register(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert [_litellm_path(r) for r in requests] == ["/v1/models", "/key/update"]
+    assert requests[1]["body"] == {"key": _OPENCLAW_SCOPED, "models": ["gpt-5", "ollama/b"]}
+    assert {r["stdin"] for r in requests} == {f"Authorization: Bearer {_OPENCLAW_MASTER}\n"}
+    argv = json.dumps([r["argv"] for r in requests])
+    assert _OPENCLAW_MASTER not in argv and _OPENCLAW_SCOPED not in argv
+
+
+def test_openclaw_register_creates_the_key_when_the_update_is_refused(tmp_path):
+    result, requests = _run_openclaw_register(tmp_path, FAKE_FAIL_PATHS="/key/update,/key/delete")
+    assert result.returncode == 0, result.stderr
+    assert [_litellm_path(r) for r in requests] == ["/v1/models", "/key/update", "/key/delete", "/key/generate"]
+    assert requests[2]["body"] == {"key_aliases": ["atlas-openclaw"]}
+    assert requests[3]["body"] == {"key": _OPENCLAW_SCOPED, "key_alias": "atlas-openclaw",
+                                   "models": ["gpt-5", "ollama/b"]}
+
+
+@pytest.mark.parametrize("overrides,paths,message", [
+    ({"FAKE_FAIL_PATHS": "/key/update,/key/generate"},
+     ["/v1/models", "/key/update", "/key/delete", "/key/generate"], "could not register"),
+    ({"INIT_CATALOG": '{"data": []}'}, ["/v1/models"], "refusing an unscoped key"),
+    ({"INIT_CATALOG": "not json"}, ["/v1/models"], ""),
+    ({"LITELLM_MASTER_KEY": ""}, [], "LITELLM_MASTER_KEY is empty"),
+    ({"OPENCLAW_LITELLM_API_KEY": ""}, [], "OPENCLAW_LITELLM_API_KEY is empty"),
+], ids=["refused", "no-models", "bad-catalog", "no-master-key", "no-scoped-key"])
+def test_openclaw_register_stops_rather_than_falling_back(tmp_path, overrides, paths, message):
+    config = _openclaw_volume(tmp_path) / "openclaw.json"
+    config.write_text(json.dumps({"apiKey": _OPENCLAW_MASTER}), encoding="utf-8")
+    result, requests = _run_openclaw_register(tmp_path, **overrides)
+    assert result.returncode != 0
+    assert [_litellm_path(r) for r in requests] == paths
+    assert message in result.stdout + result.stderr
+    assert json.loads(config.read_text()) == {"apiKey": _OPENCLAW_MASTER}
+
+
+def test_openclaw_register_takes_the_master_key_out_of_an_existing_config(tmp_path):
+    """README §7 told operators to save $LITELLM_API_KEY, then the master key."""
+    volume = _openclaw_volume(tmp_path)
+    provider = {"baseUrl": "http://litellm:4000/v1", "apiKey": _OPENCLAW_MASTER}
+    (volume / "openclaw.json").write_text(json.dumps({"models": {"providers": {"openai": provider}}, "n": 1}))
+    store = volume / "agents" / "main" / "openclaw-agent.sqlite"
+    store.parent.mkdir(parents=True)
+    store.write_bytes(b"SQLite format 3\0" + _OPENCLAW_MASTER.encode() + b"\0")
+    (volume / "workspace").mkdir()
+    (volume / "workspace" / "notes.txt").write_text(_OPENCLAW_MASTER)
+    result, _requests = _run_openclaw_register(tmp_path)
+    assert result.returncode == 0, result.stderr
+    provider["apiKey"] = _OPENCLAW_SCOPED
+    assert json.loads((volume / "openclaw.json").read_text()) == {"models": {"providers": {"openai": provider}}, "n": 1}
+    # OpenClaw's own credential store is named, never edited; the workspace is not searched.
+    warnings = [line for line in result.stdout.splitlines() if "WARNING" in line]
+    assert len(warnings) == 1 and str(store) in warnings[0]
+    assert _OPENCLAW_MASTER.encode() in store.read_bytes()
+
+
+def test_openclaw_register_leaves_a_json5_or_clean_config_untouched(tmp_path):
+    config = _openclaw_volume(tmp_path) / "openclaw.json"
+    for text, warned in ((f'{{ // note\n "apiKey": "{_OPENCLAW_MASTER}",\n}}\n', True), ('{"a":1}', False)):
+        config.write_text(text, encoding="utf-8")
+        result, _requests = _run_openclaw_register(tmp_path)
+        assert (result.returncode, str(config) in result.stdout) == (0, warned)
+        assert config.read_text(encoding="utf-8") == text
+
+
+def test_openclaw_litellm_key_is_generated_once_with_the_sk_prefix(tmp_path):
+    from utils.key_generator import KeyGenerator
+    # An .env from before the upgrade has no such line at all.
+    (tmp_path / ".env").write_text("LITELLM_MASTER_KEY=sk-kept\n")
+    generator = KeyGenerator(str(tmp_path))
+    assert generator.generate_missing_keys()["OPENCLAW_LITELLM_API_KEY"]
+    key = generator.get_current_env_value("OPENCLAW_LITELLM_API_KEY")
+    assert key.startswith("sk-atlas-openclaw-") and len(key) > 40
+    assert generator.generate_missing_keys()["OPENCLAW_LITELLM_API_KEY"]
+    assert generator.get_current_env_value("OPENCLAW_LITELLM_API_KEY") == key
+    assert generator.get_current_env_value("LITELLM_MASTER_KEY") == "sk-kept"

@@ -32,7 +32,7 @@ capabilities:
   - name: "Per-service gateway credentials and budgets"
     status: partial
     verification: documented
-    note: "TrueForge, Hermes and Weaviate each use a dedicated virtual key, and their init stops when it cannot register one. Other stock consumers use the master key by default. Manifests can declare `litellm_key` (#682 stage 1) for one generated key per consumer; LiteLLM provisions it in stage 2 (#2321). Atlas provisions no per-service spend caps or team budgets."
+    note: "TrueForge, Hermes, OpenClaw and Weaviate each use a dedicated virtual key. Their init stops when it cannot register one. Other stock consumers use the master key by default. Manifests can declare `litellm_key` (#682 stage 1) for one generated key per consumer; LiteLLM provisions it in stage 2 (#2321). Atlas provisions no per-service spend caps or team budgets."
 
 containers:
   - litellm

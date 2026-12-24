@@ -757,6 +757,7 @@
 | OPENCLAW_GATEWAY_PORT | openclaw | 63076 | Host port for the OpenClaw gateway API and dashboard (container port 18789). |
 | OPENCLAW_BRIDGE_PORT | openclaw | 63077 | Host port for the OpenClaw bridge (container port 18790). |
 | OPENCLAW_GATEWAY_TOKEN | openclaw |  | Auto-generated bearer token for the OpenClaw gateway API and dashboard; kept once set. The gateway binds to the LAN interface and refuses to do so without a token. Left empty, it would mint an unreadable per-start token. |
+| OPENCLAW_LITELLM_API_KEY | openclaw |  | LiteLLM virtual key for OpenClaw; auto-generated. openclaw-init registers it at every start, limited to the models LiteLLM lists at that time. The gateway receives this key instead of LITELLM_MASTER_KEY. |
 | OPENCLAW_LOCALHOST_PORT | openclaw | 63065 | Host port for the localhost source variant (its own slot, separate from OPENCLAW_GATEWAY_PORT). URL is derived at compose-render time as http://host.docker.internal:63065. |
 | OPENCLAW_INIT_SOURCE | openclaw | container | Init-container selector listed in the SOURCE values reference. OPENCLAW_INIT_SCALE follows OPENCLAW_SOURCE, so openclaw-init runs only for container. |
 | OPENCLAW_ANTHROPIC_API_KEY | openclaw |  | Optional per-OpenClaw Anthropic override. |

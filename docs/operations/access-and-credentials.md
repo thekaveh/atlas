@@ -70,6 +70,8 @@ Hermes's agent holds `HERMES_LITELLM_API_KEY`, a LiteLLM virtual key limited to 
 Raw Compose defaults the effective flag to `false`. This checks configuration, not ongoing gateway health.
 For OAuth provider and provisioned-client requirements, see the [Hermes guide](../../services/hermes/README.md#4-configuration).
 
+OpenClaw's gateway holds `OPENCLAW_LITELLM_API_KEY`, a LiteLLM virtual key, not the master key. It reaches the models LiteLLM listed at the last start.
+
 All entry points are `http://<alias>:${KONG_HTTP_PORT}` (default `63000`); see [Ports and Routes](ports-and-routes.md) for the routing details.
 
 ## 3. First login

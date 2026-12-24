@@ -82,7 +82,7 @@ def test_runtime_init_images_bake_their_tools_in_build_contexts() -> None:
             "python3",
         },
         "ollama": {"curl"},
-        "openclaw": {"jq"},
+        "openclaw": {"curl", "jq"},
     }
     locations = {
         "backup": ("backup", "init"),
