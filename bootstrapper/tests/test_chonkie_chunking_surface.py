@@ -19,7 +19,8 @@ def test_chonkie_dependency_is_limited_to_backend_and_jupyterhub_surfaces() -> N
     jupyter_requirements = _read("services/jupyterhub/build/requirements.txt")
     workflow = _read(".github/workflows/services-lint.yml")
 
-    assert "chonkie>=1.7.0,<2" in backend_requirements
+    # The default semantic model needs the model2vec extra (#2432).
+    assert "chonkie[model2vec]>=1.7.0,<2" in backend_requirements
     assert "chonkie>=1.7.0,<2" in jupyter_requirements
     assert "requirements-test-locked.txt" in workflow
 
