@@ -875,7 +875,7 @@ def test_tui_starts_managed_hosts_after_setup_and_rolls_back_failures():
     assert setup < managed < compose_up
     assert "asyncio.shield(managed_host_start_task)" in source[managed:compose_up]
     assert source.count("starter.rollback_managed_host_processes", managed) == 1
-    assert source.index("starter.commit_managed_host_processes", managed) > compose_up
+    assert source.index("run_post_up", managed) > compose_up
 
 
 def test_uncancellable_cleanup_wait_survives_repeated_cancellation():
@@ -914,24 +914,18 @@ def _method_source(path: Path, method_name: str) -> str:
     return ast.get_source_segment(source, node) or ""
 
 
-def test_linear_post_up_steps_are_ordered_before_commit():
+def test_linear_post_up_steps_run_before_the_started_line():
     import inspect
 
     linear = inspect.getsource(start_module.AtlasStarter.start_docker_services)
-    assert linear.index("verify_one_shot_init_containers") < linear.index(
-        "_reactivate_n8n_if_needed"
-    ) < linear.index("commit_managed_host_processes")
+    assert linear.index("run_post_up") < linear.index("_show_started_status")
 
 
-def test_tui_post_up_steps_are_ordered_before_commit():
-    """The TUI owns its own compose path and must enforce the same gates."""
+def test_tui_post_up_steps_run_after_compose_up():
+    """The TUI owns its own compose path and must run the same gates."""
 
     path = (
         Path(start_module.__file__).parent / "ui" / "textual" / "screens" / "wizard_screen.py"
     )
     pipeline = _method_source(path, "_run_pipeline_and_stream")
-    helper = _method_source(path, "_reactivate_n8n_after_up")
-    assert pipeline.index("verify_one_shot_init_containers") < pipeline.index(
-        "_reactivate_n8n_after_up"
-    ) < pipeline.index("commit_managed_host_processes")
-    assert "_reactivate_n8n_if_needed" in helper
+    assert pipeline.index('self._run_compose(["up"') < pipeline.index("run_post_up(")

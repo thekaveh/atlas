@@ -79,6 +79,7 @@ from ..widgets import (
 from ..widgets.command_summary import SECRET_MASK
 from core import launch_plan
 from core.launch_plan import LaunchInputs, LaunchStage
+from core.post_up import VERIFY_INIT, run_post_up
 from core.launch_outcome import (
     CANCEL,
     COLD_STOP,
@@ -3712,20 +3713,6 @@ class WizardScreen(Screen):
         except Exception:  # noqa: BLE001
             pass
 
-    async def _reactivate_n8n_after_up(
-        self, starter, compose_executor: _ThreadedComposeExecutor
-    ) -> bool:
-        """Fail the TUI launch if the required webhook restart fails."""
-        if await compose_executor.run_in_thread(starter._reactivate_n8n_if_needed):
-            return True
-        self._write_status(
-            "❌ n8n webhook reactivation failed — managed hosts will be rolled back",
-            style="bold red",
-            source="pipeline",
-        )
-        self._mark_launch_failed()
-        return False
-
     async def _warn_submodule_pin_drift(self, starter) -> None:
         """Warn in the log pane when Atlas, vendored as a submodule, has
         drifted from its recorded pin. Read-only; never blocks the launch."""
@@ -4013,33 +4000,34 @@ class WizardScreen(Screen):
                 self._mark_launch_failed()
                 return
             self._starter.docker_manager.mark_source_built(targets)
-            # Through the executor, so Ctrl+C sets its cancel event and the
-            # up-to-900 s init wait returns within a poll step (#1357).
-            ok = await compose_executor.run_in_thread(
-                lambda: starter.verify_one_shot_init_containers(
+            # The steps the --no-tui path also runs (#1043). Through the
+            # executor, so Ctrl+C sets its cancel event and the up-to-900 s
+            # init wait returns within a poll step (#1357).
+            post_up = await compose_executor.run_in_thread(
+                lambda: run_post_up(
+                    starter,
                     lambda msg, level="info": self._safe_log(
                         msg, source="pipeline", level=level,
                     ),
+                    should_stop=compose_executor.cancel_requested,
                 )
             )
-            if not ok:
-                self._write_status(
-                    "❌ Required init container failed — see launch log",
-                    style="bold red",
-                    source="pipeline",
-                )
-                await self._capture_failure_compose_logs()
+            if not post_up.ok:
+                if post_up.failed_step == VERIFY_INIT:
+                    self._write_status(
+                        "❌ Required init container failed — see launch log",
+                        style="bold red",
+                        source="pipeline",
+                    )
+                    await self._capture_failure_compose_logs()
+                else:
+                    self._write_status(
+                        "❌ n8n webhook reactivation failed — managed hosts will be rolled back",
+                        style="bold red",
+                        source="pipeline",
+                    )
                 self._mark_launch_failed()
                 return
-            # Same position the linear path uses (start.py: verify ->
-            # reactivate -> commit). The TUI runs its own `up -d` and never
-            # calls `start_docker_services`, so this step was unreachable on
-            # the DEFAULT path: a consumer-declared active n8n workflow with
-            # no N8N_API_KEY left its production webhook 404 under
-            # `./start.sh` while working under `./start.sh --no-tui`.
-            if not await self._reactivate_n8n_after_up(starter, compose_executor):
-                return
-            starter.commit_managed_host_processes()
             managed_hosts_pending = False
             self._write_started_status(skipped_builds)
             self._launch_detach_ready = True
