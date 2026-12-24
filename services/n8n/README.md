@@ -134,11 +134,13 @@ Secure every webhook before activation. The legacy bundled POST `/research` fixt
 
 Through Kong (`n8n.localhost`, the `WEBHOOK_URL` that callers use), a webhook can hold its response open for up to 300 s. The research and ComfyUI fixtures need this. `langmem-consolidation` runs only while the memory service reports `enabled` and `status: healthy`.
 
-**Consumer workflow seeding.** A downstream consumer can declare `n8n_workflows` in `atlas.consumer.yml` (see §10 of the [Consumer Manifest Reference](../../docs/reference/consumer-manifest.md)). After n8n is healthy, an `n8n-seed` container validates, namespaces (`atlas-consumer-<id>`), imports and activates each workflow. Seeding is idempotent and best-effort per workflow, so one bad workflow cannot stop startup.
+**Consumer workflow seeding.** A downstream consumer can declare `n8n_workflows` in `atlas.consumer.yml` (see §10 of the [Consumer Manifest Reference](../../docs/reference/consumer-manifest.md)). After n8n is healthy, an `n8n-seed` container validates, namespaces (`atlas-consumer-<id>`), imports and activates each workflow. Seeding is idempotent and best-effort per workflow, so a failed import alone does not stop startup.
+
+After the import and the n8n restart, Atlas runs `n8n-seed --probe` when a webhook declares `probe: true`. It checks that the declared workflow owns the route and that a call returns the expected status. A failed probe fails the start, and the message names the workflow, route and status.
 
 With `N8N_API_KEY` set, workflows removed from the manifest are deactivated and deleted. This includes removing the last one; the seed then runs with an empty plan on every start. The full spec is in §10 of the [Consumer Manifest Reference](../../docs/reference/consumer-manifest.md). The code is `bootstrapper/core/consumer_manifest.py` and `services/n8n/init/scripts/seed-workflows.js`.
 
-Cleanup requires a complete, valid workflow inventory. A malformed page, repeated cursor or exceeded page limit skips cleanup and logs a warning. Import results are retained, and readiness probes still run. Each orphan is processed once per run.
+Cleanup requires a complete, valid workflow inventory. A malformed page, repeated cursor or exceeded page limit skips cleanup and logs a warning. Import results are retained, and webhook probes still run. Each orphan is processed once per run.
 
 ## 5. Calling LightRAG from n8n
 
@@ -158,7 +160,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
 | Queue-mode workflow execution | supported | tested | Atlas serializes database migrations, stores workflows in Postgres, and offloads manual and triggered executions through Redis to a dedicated worker. |
-| Bounded consumer workflow seeding | partial | tested | The bootstrapper validates, namespaces, imports, activates, and reconciles declared consumer workflows with time and size bounds, but continues best-effort when one workflow fails. |
+| Bounded consumer workflow seeding | partial | tested | The bootstrapper validates, namespaces, imports, activates, and reconciles declared consumer workflows with time and size bounds, and continues when one import fails. A failed probe of a webhook that declares probe: true fails the start. |
 | Bundled AI workflow examples | partial | tested | Atlas ships structurally validated research, memory, and image examples, while operators must import staged examples and bind real credentials before production webhook activation. |
 | Workflow credential propagation | partial | tested | Both web and worker expose a scoped Backend token plus the stack-wide LiteLLM master key and provider service credentials to workflow expressions. Trusted authors must avoid returning them in outputs or webhooks. |
 | Editor and webhook access control | partial | tested | n8n supplies its own login, while direct and CORS-only Kong routes add no Atlas auth; staged privileged examples require operator-bound Header Auth. The legacy bundled /research fixture declares no authentication and must be secured before activation. |

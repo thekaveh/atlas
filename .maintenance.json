@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1796,
+      "tracked_files": 1797,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -37,7 +37,8 @@
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
 "refresh_notes_2026_12_23_issue_2287": "Issue #2287 on top of #1376 (fix/2287-rag-job-eviction): tracked_files 1793 -> 1794 attributes exactly one addition: services/backend/app/app/tests/test_rag_record_eviction_live.py (the RAG job record and reaper tests, kept out of test_redis_state_live.py so that file stays under 600 logical lines). No code ceiling or counting rule changed.",
-"refresh_notes_2026_12_23_issue_1380": "Issue #1380 from base c1925b03 (fix/1380-2254-n8n-owner-and-probes): tracked_files 1793 -> 1795 attributes exactly two additions: services/n8n/init/scripts/hash-owner-password.js (the n8n owner password hash) and bootstrapper/tests/test_n8n_owner_seed.py (its tests). No code ceiling or counting rule changed.",
+"refresh_notes_2026_12_23_issue_2254": "Issue #2254 on top of #1380 (chore/2345-n8n-workflow-zod4): tracked_files 1796 -> 1797 attributes exactly one addition: bootstrapper/core/n8n_webhooks.py (the consumer webhook probe and two n8n predicates that moved out of start.py, which stays under its line cap). No code ceiling or counting rule changed.",
+"refresh_notes_2026_12_23_issue_1380": "Issue #1380 on top of #2287 (chore/2345-n8n-workflow-zod4): tracked_files 1794 -> 1796 attributes exactly two additions: services/n8n/init/scripts/hash-owner-password.js (the n8n owner password hash) and bootstrapper/tests/test_n8n_owner_seed.py (its tests). No code ceiling or counting rule changed.",
 "refresh_notes_2026_12_23_issue_1377": "Issue #1377 from base 1b43736e (chore/2345-n8n-workflow-zod4): tracked_files 1791 -> 1792 attributes exactly one addition: services/openclaw/init/scripts/register-litellm-key.sh (registers OpenClaw's LiteLLM virtual key and takes the master key out of its config volume). No code ceiling or counting rule changed.",
 "refresh_notes_2026_12_23_issue_2280": "Issue #2280 from base 85cd9186 (chore/2345-n8n-workflow-zod4): tracked_files 1790 -> 1791 attributes exactly one addition: bootstrapper/tests/test_trueforge_mint_fails_closed.py (the failed-mint cases, kept out of test_trueforge_init_bounds.py so that file stays under 600 logical lines). No code ceiling or counting rule changed.",
 "refresh_notes_2026_12_23_issue_2274": "Issue #2274 on top of #1377 (chore/2345-n8n-workflow-zod4): tracked_files 1792 -> 1793 attributes exactly one addition: bootstrapper/tests/test_comfyui_model_download_resume.py (the resume tests that run the real GNU wget, kept apart so that test_comfyui_model_downloader.py stays under 600 logical lines). No code ceiling or counting rule changed.",

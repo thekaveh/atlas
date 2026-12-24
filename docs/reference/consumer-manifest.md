@@ -374,7 +374,7 @@ n8n_workflows:
         - path: /webhook/adaptive-rag
           method: GET
           expect_status: 200
-          probe: true                         # call this webhook after import; default false
+          probe: true                         # check this webhook at every start; default false
 ```
 
 On `./start.sh`, the bootstrapper normalizes each workflow JSON. It sets the activation policy and strips the runtime-state fields `staticData` and `pinData`. It writes the gitignored `volumes/n8n/consumer-workflows/` and a `plan.json`, and adds an overlay that runs an Atlas-owned `n8n-seed` container. After n8n is healthy, the seed imports each workflow with `n8n import:workflow`.
@@ -383,11 +383,17 @@ On `./start.sh`, the bootstrapper normalizes each workflow JSON. It sets the act
 - **Removal.** A removed manifest or workflow drops only its own generated JSON on the next start. With `N8N_API_KEY` set, the seed also deactivates and deletes an undeclared `atlas-consumer-*` workflow, so no live webhook is orphaned. After the last workflow is removed, every start runs the seed with an empty plan. This continues until you declare a workflow again or delete `volumes/n8n/consumer-workflows/`.
 - **Credentials** may only be referenced by an `{id, name}` mapping. A raw secret or a credential payload with extra keys is rejected. Generated files contain normalized workflow JSON; seed logs omit workflow bodies.
 - **Validation.** Malformed JSON, an invalid `active` or `version`, a checksum mismatch and duplicate webhook routes are rejected at load.
-- **Probes.** After import, the seed calls only the webhooks that set `probe: true`. It logs a warning when the status is not `expect_status` (default `200`). Other webhooks are used only to detect duplicate routes. Set `probe: true` on a `POST` webhook only when a call is safe, because it can trigger side effects.
+- **Probes.** After the import and the n8n restart, Atlas checks each webhook that sets `probe: true`. The declared workflow must own the route, and a call must return `expect_status` (default `200`). **A failed probe fails the start.** The containers keep running, and the error names the workflow, route and status. Atlas never calls a webhook without `probe: true`.
+- **What fails a probe:**
+  - Another workflow has a webhook node with the same path and method. An inactive or archived copy counts too.
+  - The declared workflow is inactive, or its import or activation failed.
+  - The answer takes longer than `N8N_SEED_HTTP_TIMEOUT_MS`, or is larger than `N8N_SEED_MAX_RESPONSE_BYTES`. Raise the limit for a slow workflow.
+- **Probe side effects.** Set `probe: true` on a `POST` webhook only when a call is safe, because every start runs the workflow. Paths are compared as exact strings, so do not probe a route with a `:param` segment.
+- **Renaming a probed workflow.** If you change the `id` and keep the path, the old workflow still has the route, so the next start fails. With `N8N_API_KEY` set, the start after that removes the old workflow and passes. Without a key, delete the old workflow in n8n.
 - **API key warning.** `./start.sh doctor` warns when an active workflow declares webhooks and `N8N_API_KEY` is not set.
 - **Disabled n8n.** With `N8N_SOURCE=disabled`, the start skips the seed with a warning, and `./start.sh doctor` warns too. A pending empty-plan reconcile resumes once n8n is enabled.
 - **Seed bounds.** Each seed HTTP request times out after `N8N_SEED_HTTP_TIMEOUT_MS` (default `10000`). Each n8n CLI command times out after `N8N_SEED_COMMAND_TIMEOUT_MS` (default `120000`). The seed drops an HTTP response larger than `N8N_SEED_MAX_RESPONSE_BYTES` (default `1048576`).
-- **No API key.** n8n Community Edition cannot activate a workflow over its API without a key. Atlas then restarts the n8n container once after seeding, to register the webhook. A failed import or activation is logged per workflow, and the seed container always exits 0.
+- **No API key.** n8n Community Edition cannot activate a workflow over its API without a key. Atlas then restarts the n8n container once after seeding, to register the webhook. A failed import is logged with the workflow file and n8n's error. The seed container always exits 0, so only a failed probe stops the start.
 
 ---
 

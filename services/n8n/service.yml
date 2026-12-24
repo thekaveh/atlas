@@ -12,7 +12,7 @@ capabilities:
   - name: "Bounded consumer workflow seeding"
     status: partial
     verification: tested
-    note: "The bootstrapper validates, namespaces, imports, activates, and reconciles declared consumer workflows with time and size bounds, but continues best-effort when one workflow fails."
+    note: "The bootstrapper validates, namespaces, imports, activates, and reconciles declared consumer workflows with time and size bounds, and continues when one import fails. A failed probe of a webhook that declares probe: true fails the start."
   - name: "Bundled AI workflow examples"
     status: partial
     verification: tested
