@@ -1008,11 +1008,9 @@ def test_npm_audit_exceptions_share_the_review_deadline_contract(monkeypatch) ->
     ]
 
 
-def test_npm_audit_reviews_only_the_capped_n8n_zod_advisory() -> None:
-    """The only reviewed npm exception is the capped n8n Zod advisory."""
-    assert audit_runtime_locks.NPM_PROJECT_EXCEPTIONS == {
-        "services/n8n/init/config": (frozenset({"GHSA-mrhx-c7xc-m3w5"}), date(2027, 2, 9)),
-    }
+def test_npm_audit_has_no_reviewed_exception() -> None:
+    """The n8n Zod exception retired with n8n-workflow 2.50.13; a new one needs review."""
+    assert audit_runtime_locks.NPM_PROJECT_EXCEPTIONS == {}
 
 
 def test_pip_audit_retries_only_an_empty_report(tmp_path: Path, monkeypatch) -> None:
