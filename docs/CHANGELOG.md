@@ -212,6 +212,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Security — the Parakeet and Docling GPU images drop the distrusted emSign ECC G3 root (#2111).** Both GPU base images trust it in the system store. Each Dockerfile now disables it and fails the build if it stays enabled.
 - **Ingress — MLflow, Label Studio, Langfuse and n8n accept a public address (#1371).** Five new settings, empty by default: `MLFLOW_EXTRA_ALLOWED_HOSTS`, `MLFLOW_EXTRA_CORS_ORIGINS`, `LABEL_STUDIO_PUBLIC_URL`, `LANGFUSE_PUBLIC_URL` and `N8N_PUBLIC_URL`. Behind a tunnel or LAN hostname, these apps refused writes or logins, or redirected to a `*.localhost` address. The n8n editor's live connection still fails there (#2303).
 - **Consumers — `gateway_routes` puts a consumer's own web service behind Kong (#2164).** Each entry in `atlas.consumer.yml` serves `<name>.localhost` from an upstream that the consumer runs. The route always requires the dashboard login.
+- **Inference — use a model server that you already run on the host (#1211, #2298).** `LOCAL_LLM_ATTACH_SOURCE=localhost` registers an OpenAI-compatible server, such as LM Studio or `llama-server`, with LiteLLM. You set its port and model id. Atlas never installs, starts or stops it. `./start.sh doctor` reports whether it answers, refuses the key or lacks the model. Off by default.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

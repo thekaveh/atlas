@@ -64,7 +64,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2111 attributes the GPU image CA test module (see refresh_notes_2026_12_24_issue_2111).
     # #1371 attributes the public-address test module (see refresh_notes_2026_12_24_issue_1371).
     # #2164 attributes the gateway_routes parser and its tests (see refresh_notes_2026_12_24_issue_2164).
-    "tracked_files": 1806,
+    # #1211 attributes the local-llm-attach family, its doctor check and tests (see refresh_notes_2026_12_24_issue_1211).
+    "tracked_files": 1814,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

@@ -50,6 +50,7 @@ These services can run on your host machine instead of in containers:
 | **Apache Tika** | `TIKA_SOURCE` | `tika-localhost` | Use a host Tika server for long-tail fallback extraction |
 | **Blender MCP** | `BLENDER_MCP_SOURCE` | `localhost`, `managed-localhost` | Use a host-installed Blender MCP add-on and server, with no Kong route. `managed-localhost` runs an Atlas-provisioned headless Blender and MCP bridge; see the [Blender MCP README](../../services/blender-mcp/README.md). |
 | **vLLM Metal** | `VLLM_METAL_SOURCE` | `managed-localhost` | Run a managed Apple-silicon OpenAI-compatible model server as an optional LiteLLM upstream; it has no Kong route. |
+| **Local LLM (attach)** | `LOCAL_LLM_ATTACH_SOURCE` | `localhost` | Register an OpenAI-compatible server that you already run on the host, such as LM Studio or `llama-server`, with LiteLLM. |
 
 Every option in this table is dev-only: `--profile prod` does not offer it (§9).
 
@@ -99,13 +100,15 @@ The wizard accepts `BASE_PORT` and its inline numbers as typed, or refuses them.
 | `ollama-container-cpu` (default) | Ollama in a CPU container. No host setup. |
 | `ollama-container-gpu` | Ollama in a GPU container. Needs an NVIDIA GPU and the NVIDIA Container Toolkit. |
 | `ollama-localhost` | An Ollama on the host, port `OLLAMA_LOCALHOST_PORT` (default `11434`). Run `ollama serve` on the host; Atlas pulls the declared tags at start. |
-| `none` | No Ollama upstream. Enable `VLLM_METAL_SOURCE=managed-localhost`, at least one `CLOUD_*_SOURCE`, or both. |
+| `none` | No Ollama upstream. Enable at least one of `VLLM_METAL_SOURCE=managed-localhost`, `LOCAL_LLM_ATTACH_SOURCE=localhost` and the `CLOUD_*_SOURCE` toggles. |
 
-The bootstrapper refuses to start only when `LLM_PROVIDER_SOURCE=none`, vLLM Metal is disabled and every cloud source is disabled. The legacy values `LLM_PROVIDER_SOURCE=api` and `LLM_PROVIDER_SOURCE=disabled` have been removed; use `none` to mean "no Ollama upstream."
+The bootstrapper refuses to start only when `LLM_PROVIDER_SOURCE=none`, vLLM Metal and the attached host server are disabled, and every cloud source is disabled. The legacy values `LLM_PROVIDER_SOURCE=api` and `LLM_PROVIDER_SOURCE=disabled` have been removed; use `none` to mean "no Ollama upstream."
 
 #### 4.1.2. `VLLM_METAL_SOURCE` — managed Apple-silicon upstream
 
 `VLLM_METAL_SOURCE=managed-localhost` installs and supervises a native vLLM Metal process on a supported Apple-silicon host. It then registers its `VLLM_METAL_MODEL` alias with LiteLLM. It is independent of `LLM_PROVIDER_SOURCE`: a vLLM-Metal-only configuration with `LLM_PROVIDER_SOURCE=none` and every cloud source disabled is valid. The default is `disabled`. See [vLLM Metal](../../services/vllm-metal/README.md) for platform, model, port and lifecycle requirements.
+
+`LOCAL_LLM_ATTACH_SOURCE=localhost` registers a server that you run yourself, on the port in `LOCAL_LLM_ATTACH_LOCALHOST_PORT`. Atlas never starts or stops it. It is also a valid only upstream. See [Local LLM (attach)](../../services/local-llm-attach/README.md).
 
 #### 4.1.3. `CLOUD_OPENAI_SOURCE` / `CLOUD_ANTHROPIC_SOURCE` / `CLOUD_OPENROUTER_SOURCE` (multi-toggle)
 
@@ -188,6 +191,7 @@ Each row lists the options from the service's `service.yml` `sources:` block; **
 | `TRUEFORGE_SOURCE` | `container`, **`disabled`** | Agent runtime with MCP tools, approvals and schedules, at `trueforge.localhost`. Uses a LiteLLM virtual key. `MCP_SERVERS_SOURCE=container` is optional. | [TrueForge](../../services/trueforge/README.md) |
 | `TTS_PROVIDER_SOURCE` | **`speaches-container-cpu`**, `speaches-container-gpu`, `chatterbox-container-gpu`, `chatterbox-localhost`†, `disabled` | Text-to-speech engine. | [TTS Provider](../../services/tts-provider/README.md) |
 | `VERBA_SOURCE` | `container`, **`disabled`** | Archived Weaviate RAG demo UI at `verba.localhost`. Needs `WEAVIATE_SOURCE` `container` or `localhost`. | [Verba](../../services/verba/README.md) |
+| `LOCAL_LLM_ATTACH_SOURCE` | `localhost`†, **`disabled`** | Your own OpenAI-compatible host server for LiteLLM. See §4.1.2. | [Local LLM (attach)](../../services/local-llm-attach/README.md) |
 | `VLLM_METAL_SOURCE` | `managed-localhost`†, **`disabled`** | Managed Apple-silicon LLM server for LiteLLM. See §4.1.2. | [vLLM Metal](../../services/vllm-metal/README.md) |
 | `WEAVIATE_SOURCE` | **`container`**, `localhost`†, `disabled` | Vector database. See §4.3.2. | [Weaviate](../../services/weaviate/README.md) |
 | `ZEPPELIN_SOURCE` | `container`, **`disabled`** | Spark-first notebook with a loopback-only direct UI at `http://127.0.0.1:${ZEPPELIN_PORT}`. Requires `SPARK_SOURCE=container` and `MINIO_SOURCE=container`; with Spark disabled, the start stops with an error. | [Zeppelin](../../services/zeppelin/README.md) |

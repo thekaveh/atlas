@@ -582,6 +582,12 @@
 | FETCH_FULL_PAGE | local-deep-researcher |  | Set by ./start.sh from LOCAL_DEEP_RESEARCHER_FULL_PAGE_MODE; do not edit. true for builtin or crawl4ai, false for disabled. |
 | LOCAL_DEEP_RESEARCHER_SCALE | local-deep-researcher |  | Set by ./start.sh from LOCAL_DEEP_RESEARCHER_SOURCE; do not edit. 0 when disabled, else 1. |
 | LOCAL_DEEP_RESEARCHER_IMAGE | local-deep-researcher | python:3.11.15-slim | Container image for `local-deep-researcher`. |
+| LOCAL_LLM_ATTACH_SOURCE | local-llm-attach | disabled | Options: localhost (register an OpenAI-compatible server that already runs on the host), disabled. |
+| LOCAL_LLM_ATTACH_LOCALHOST_PORT | local-llm-attach | 1234 | Host port of the attached server. LM Studio uses 1234 and llama-server uses 8080. Not a BASE_PORT slot (the _LOCALHOST_PORT suffix keeps it out). |
+| LOCAL_LLM_ATTACH_MODEL | local-llm-attach |  | Model id that the attached server lists at /v1/models. LiteLLM registers it under the same name. Blank registers nothing. |
+| LOCAL_LLM_ATTACH_API_KEY | local-llm-attach |  | API key of the attached server, when it requires one. Blank sends a placeholder. |
+| LOCAL_LLM_ATTACH_ENDPOINT | local-llm-attach |  | In-network URL of the attached server (http://host.docker.internal:${LOCAL_LLM_ATTACH_LOCALHOST_PORT}), read by litellm-init. Blank when disabled. |
+| LOCAL_LLM_ATTACH_SCALE | local-llm-attach |  | Always 0: the attached server never runs as a container. |
 | LOKI_SOURCE | loki | disabled | Deployment source for Loki, the local log store: container or disabled. |
 | LOKI_SCALE | loki |  | Set by ./start.sh from LOKI_SOURCE; do not edit. 1 runs loki, 0 does not. |
 | LOKI_ENDPOINT | loki |  | Internal Loki API endpoint consumed by Grafana. |

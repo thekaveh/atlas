@@ -1100,6 +1100,17 @@ def test_defaults_the_repair_must_not_move(tmp_path, capsys):
     assert env["LITELLM_EMBEDDING_MODEL"] == "text-embedding-3-large"
 
 
+def test_the_attached_host_servers_model_is_a_valid_default(tmp_path):
+    starter = _reconcile_starter(
+        tmp_path,
+        "LLM_PROVIDER_SOURCE=none\nLOCAL_LLM_ATTACH_SOURCE=localhost\n"
+        "LOCAL_LLM_ATTACH_MODEL=openai/gpt-oss-20b\nLITELLM_DEFAULT_MODEL=openai/gpt-oss-20b\n",
+    )
+
+    assert starter.reconcile_default_models() is True
+    assert starter.config_parser.parse_env_file()["LITELLM_DEFAULT_MODEL"] == "openai/gpt-oss-20b"
+
+
 def test_a_stale_default_with_no_replacement_is_reported(tmp_path, capsys):
     starter = _reconcile_starter(
         tmp_path, "LLM_PROVIDER_SOURCE=none\nCLOUD_OPENAI_SOURCE=disabled\nLITELLM_DEFAULT_MODEL=gpt-5\n",

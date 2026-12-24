@@ -1133,3 +1133,13 @@ Live on scratch containers with the environment that Atlas's Compose files rende
 | Label Studio | 1.23.0 | Login form post with the public `Origin`. | `CSRF_TRUSTED_ORIGINS` is split on commas. | Unset: 403, CSRF. Set: 302 to `/`. Another origin still gets 403. |
 | Langfuse web | 3.115.0 | Credentials sign-in. | `NEXTAUTH_URL` is one URL. | Unset: 302 to `http://langfuse.localhost:63000`. Set: 302 to `https://langfuse.example.com`, with a session cookie. |
 | n8n | 2.48.7 | Startup log and `WEBHOOK_URL`. | `N8N_EDITOR_BASE_URL` and `WEBHOOK_URL`. | Set: "Editor is now accessible via: https://n8n.example.com". The editor WebSocket was not tested (#2303). |
+
+## 62. 2026-12-24 Attached host LLM server (#1211, #2298)
+
+Live on macOS arm64: `llama-server` build 12359 on the host, bound to 127.0.0.1 with an API key and a 260K-parameter test model, and LiteLLM v1.84.0 in a container. LM Studio and Linux were not tested; #2299 records qualified versions.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| LiteLLM row | `openai/<model>`, `api_key: os.environ/LOCAL_LLM_ATTACH_API_KEY` | Rendered by `local_llm_attach_model_entry()`. | `GET /v1/models` and one chat completion through LiteLLM. | The model is listed and the completion returned text. The key does not occur in the config file. |
+| Loopback server from a container | Docker Desktop, `host.docker.internal` | `llama-server` listened on 127.0.0.1 only. | The container reaches it. | It does. Linux needs a listener beyond loopback (documented, not tested). |
+| Doctor check | `GET /v1/models` | Four runs against the same server. | Pass, wrong key, unknown model, stopped server. | `pass`, `fail` (HTTP 401), `warn`, `fail`. No message contains the key. |

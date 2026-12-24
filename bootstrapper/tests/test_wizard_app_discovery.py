@@ -162,6 +162,8 @@ EXPECTED_DISCOVERED = frozenset({
     # in source_mapping with managed-localhost / disabled. Registered with
     # LiteLLM as an OpenAI-compatible upstream.
     "vLLM (Metal)",
+    # Attach-only host LLM server (#1211). Virtual manifest, no managed process.
+    "Local LLM (attach)",
 })
 
 

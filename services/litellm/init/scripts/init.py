@@ -637,6 +637,36 @@ def vllm_metal_model_entry() -> dict[str, Any] | None:
     }
 
 
+def local_llm_attach_model_entry() -> dict[str, Any] | None:
+    """Return a model_list entry for the user's own host LLM server (#1211).
+
+    Returns None unless LOCAL_LLM_ATTACH_SOURCE == ``localhost`` and both the
+    endpoint and the model are set. The alias is the server's own model id, so
+    ``/v1/models`` names what is served. A key stays out of config.yaml: the
+    proxy resolves the ``os.environ/`` reference at request time.
+    """
+    if os.environ.get("LOCAL_LLM_ATTACH_SOURCE", "disabled").strip().lower() != "localhost":
+        return None
+    endpoint = os.environ.get("LOCAL_LLM_ATTACH_ENDPOINT", "").strip().rstrip("/")
+    model = os.environ.get("LOCAL_LLM_ATTACH_MODEL", "").strip()
+    if not endpoint or not model:
+        return None
+    has_key = bool(os.environ.get("LOCAL_LLM_ATTACH_API_KEY", "").strip())
+    return {
+        "model_name": model,
+        "litellm_params": {
+            "model": f"openai/{model}",
+            "api_base": f"{endpoint}/v1",
+            # LiteLLM's openai adapter rejects an empty key.
+            "api_key": "os.environ/LOCAL_LLM_ATTACH_API_KEY" if has_key else "sk-noauth",
+        },
+        "model_info": {
+            "mode": "chat",
+            "description": "Model served by the user's own OpenAI-compatible host server.",
+        },
+    }
+
+
 def fal_model_entry() -> dict[str, Any] | None:
     """Return a model_list entry for fal.ai text→image (#515).
 
@@ -821,6 +851,14 @@ def render_config(active_rows: list[Any]) -> dict[str, Any]:
         print(
             f"  ↳ appended vllm-metal entry ({vllm_metal_entry['model_name']}) → "
             f"{vllm_metal_entry['litellm_params']['api_base']}",
+            flush=True,
+        )
+    attach_entry = local_llm_attach_model_entry()
+    if attach_entry is not None:
+        model_list.append(attach_entry)
+        print(
+            f"  ↳ appended local-llm-attach entry ({attach_entry['model_name']}) → "
+            f"{attach_entry['litellm_params']['api_base']}",
             flush=True,
         )
     fal_entry = fal_model_entry()

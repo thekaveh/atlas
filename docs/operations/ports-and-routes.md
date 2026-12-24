@@ -114,6 +114,7 @@ HTTP.
 | HTTP + Kong | LightRAG, OpenClaw, Ollama, TEI reranker, Weaviate | `LIGHTRAG_LOCALHOST_PORT`, `OPENCLAW_LOCALHOST_PORT`, `OLLAMA_LOCALHOST_PORT`, `TEI_RERANKER_LOCALHOST_PORT`, `WEAVIATE_LOCALHOST_PORT` | HTTP via `host.docker.internal` | `lightrag.localhost`, `openclaw.localhost`, `ollama.localhost`, `rerank.localhost`, `weaviate.localhost` |
 | HTTP + Kong | STT/TTS localhost engines | `PARAKEET_LOCALHOST_PORT`, `WHISPER_CPP_LOCALHOST_PORT`, `CHATTERBOX_LOCALHOST_PORT` | HTTP via `host.docker.internal` | `stt.localhost`, `tts.localhost` |
 | HTTP + Kong | Neo4j Browser/API | `NEO4J_LOCALHOST_HTTP_PORT` | HTTP via `host.docker.internal` | `graph.localhost` |
+| Direct HTTP localhost | Attached LLM server | `LOCAL_LLM_ATTACH_LOCALHOST_PORT` | LiteLLM reaches the OpenAI-compatible API via `host.docker.internal` | No Kong route |
 | Direct HTTP managed host | vLLM Metal | `VLLM_METAL_LOCALHOST_PORT` | LiteLLM reaches the OpenAI-compatible API via `host.docker.internal` | No Kong route |
 | TCP, no Kong | Blender MCP | `BLENDER_MCP_LOCALHOST_PORT` | `tcp://host:port` MCP bridge endpoint | No Kong route |
 | TCP, no Kong | Neo4j Bolt | `NEO4J_LOCALHOST_BOLT_PORT` | Bolt clients reach the host database directly | No Kong route |

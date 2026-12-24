@@ -112,6 +112,7 @@ class SourceOverrideManager:
             'tei_reranker_source': 'TEI_RERANKER_SOURCE',
             'lightrag_source': 'LIGHTRAG_SOURCE',
             'vllm_metal_source': 'VLLM_METAL_SOURCE',
+            'local_llm_attach_source': 'LOCAL_LLM_ATTACH_SOURCE',
         }
     
     def collect_overrides(self, **kwargs) -> Dict[str, str]:

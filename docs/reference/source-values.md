@@ -33,6 +33,7 @@
 | LITELLM_SOURCE | litellm | container | container |
 | LLM_GRAPH_BUILDER_SOURCE | llm-graph-builder | disabled | container, disabled |
 | LOCAL_DEEP_RESEARCHER_SOURCE | local-deep-researcher | container | container, disabled |
+| LOCAL_LLM_ATTACH_SOURCE | local-llm-attach | disabled | localhost, disabled |
 | LOKI_SOURCE | loki | disabled | container, disabled |
 | MCP_SERVERS_SOURCE | mcp-servers | disabled | container, disabled |
 | MINIO_SOURCE | minio | container | container, disabled |
