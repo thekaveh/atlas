@@ -54,7 +54,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1407 attributes the direct-port CORS test module (see refresh_notes_2026_12_23_issue_1407).
     # #2280 attributes the TrueForge failed-mint test module (see refresh_notes_2026_12_23_issue_2280).
     # #1377 attributes OpenClaw's LiteLLM key script (see refresh_notes_2026_12_23_issue_1377).
-    "tracked_files": 1793,
+    # #2287 attributes the live RAG record eviction and reaper tests (see refresh_notes_2026_12_23_issue_2287).
+    "tracked_files": 1794,
     # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
     "v0.1.0_tracked_files": 667,
 }

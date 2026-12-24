@@ -185,31 +185,39 @@ With AOF enabled, Redis loads the AOF files at startup instead of the standalone
 
 - `REDIS_MAXMEMORY` defaults to `0` (no cap). Redis then grows until Docker's memory limit kills it, which loses in-flight queue state.
 - Atlas sets no container memory limit, so there is no container budget to take a share of. Set a cap below the memory you give the host or container yourself, for example `REDIS_MAXMEMORY=512mb`. Read the key table below first.
-- `REDIS_MAXMEMORY_POLICY` defaults to `volatile-lru`, which evicts only keys with a TTL. These include LiteLLM's response cache and ordinary Backend media records. The RAG execution and memory-consolidation leases no longer carry a TTL (#1040; table below).
+- `REDIS_MAXMEMORY_POLICY` defaults to `volatile-lru`, which evicts only keys with a TTL. These include LiteLLM's response cache and ordinary Backend media records. The RAG execution and memory-consolidation leases (#1040) and the records of unfinished RAG jobs (#2287) carry no TTL.
 - Media retention defaults to seven days, but a memory cap can evict TTL-bearing records earlier, including operations without budget tracking.
 - Budget-tracked in-flight records, unresolved `submission_unknown` records and pending ledger intents remain persistent until settlement. See [Backend media retention](../backend/README.md#36-hosted-media-gateway).
 - Keys without a TTL survive `volatile-lru`.
-- If no TTL key is left, writes fail with an OOM error.
+- If no TTL key is left, writes fail with an OOM error. The Backend then answers a new RAG ingestion with HTTP 503. Raise the cap to recover.
 
-**Keys on db 0 and their eviction exposure.** Under `volatile-lru` with a cap, every key with a TTL is an eviction candidate, whatever its role. Several coordination keys carry a TTL.
+**Keys on db 0 and their eviction exposure.** Under `volatile-lru` with a cap, every key with a TTL is an eviction candidate, whatever its role. Two RAG bookkeeping keys still carry one.
 
 | Key prefix | Writer | TTL | If evicted |
 |---|---|---|---|
 | `atlas:media:operations:<id>` | Backend media gateway | Retention TTL (seven days by default) once settled; none while a budget-tracked operation is in flight or its submission is unknown | A settled operation's status and result are lost early |
 | `atlas:media:pending-ledger-intents*` | Backend media gateway | None | Not an eviction candidate |
-| `atlas:rag:ingestions:<id>`, `atlas:rag:idempotency:<key>` | Backend RAG ingestion | `RAG_INGESTION_TTL_SECONDS` (seven days by default) | Status is lost early; a repeat with the same idempotency key is no longer recognized |
+| `atlas:rag:ingestions:<id>`, `atlas:rag:idempotency:<key>` | Backend RAG ingestion | None while the job is unfinished; `RAG_INGESTION_TTL_SECONDS` (seven days by default) once it ends | An unfinished job is not an eviction candidate (#2287). A finished job's status is lost early, and a repeat with the same idempotency key is no longer recognized |
 | `atlas:rag:execution:<id>` | RAG ingestion worker | None; the expiry is stored in the value and a reaper deletes stale leases | Not an eviction candidate (#1040) |
-| `atlas:rag:delivery-starts:<id>`, `atlas:rag:publication:<id>` | RAG ingestion worker | A TTL | Delivery and publication bookkeeping is lost |
+| `atlas:rag:delivery-starts:<id>` | RAG ingestion worker | The Celery visibility timeout | The count of killed workers restarts, so a job that kills its worker can run more often |
+| `atlas:rag:publication:<target>` | RAG ingestion worker | `RAG_INGESTION_TTL_SECONDS` | After the job, an unchanged corpus is ingested again. During a vector write, the job loses its claim and the collection stays blocked until [operator recovery](../backend/README.md#rag-collection-recovery) |
 | `atlas:celery:memory-execution:<task>` | Celery memory consolidation | None; the lease and the `done:` marker store their expiry in the value and a reaper deletes stale keys | Not an eviction candidate (#1040) |
 | `litellm.cache:*` | LiteLLM response cache | Cache TTL | Recomputed on the next request |
 
-Do not set `REDIS_MAXMEMORY` on a stack that runs RAG ingestion until job records (#2287) stop carrying a TTL. The leases are TTL-free (#1040). A Redis logical database does not scope `maxmemory-policy`.
+A cap can still evict finished RAG and media records, ordinary media records in flight, the two RAG bookkeeping keys and the LiteLLM cache. Leave the cap enough room that Redis does not evict during a RAG vector write. A Redis logical database does not scope `maxmemory-policy`.
+
+**Unfinished RAG jobs.** A job normally ends as completed, failed or cancelled, and its record then expires. If its worker or queue message is lost for good, a reaper removes it:
+
+- A new ingestion request starts the reaper, at most once a minute per Backend process. It checks 20 jobs, oldest first, and the next run continues from there.
+- A job is abandoned when it has had no update for `RAG_INGESTION_TTL_SECONDS` and no worker holds its lease. Its record and idempotency key then expire after one hour.
+- Without new requests nothing is reaped, but no new records appear either.
+- To run an abandoned job again sooner, cancel it and submit it again.
 
 Stack-relevant knobs (the first two are `.env` settings; the rest need a Compose change):
 
 | Knob | Default | Recommended for stack |
 |---|---|---|
-| `maxmemory` | unbounded | A cap below the container's memory (Atlas sets no limit); only without RAG ingestion or memory consolidation (table above) |
+| `maxmemory` | unbounded | A cap below the container's memory (Atlas sets no limit), with room for the keys that carry no TTL (table above) |
 | `maxmemory-policy` | `volatile-lru` | Keep for the mixed stock workload; use a dedicated cache instance before selecting `allkeys-lru`. |
 | `appendfsync` | `everysec` | leave as-is; `always` is overkill, `no` loses queue state on crash |
 | `save` (RDB) | Enabled: 3600 seconds / 1 change; 300 seconds / 100 changes; 60 seconds / 10000 changes | Account for background snapshot CPU and disk use. |

@@ -6,14 +6,14 @@ evict a live lease. A bounded reaper deletes expired keys. A value written
 without the suffix (by code from before this change) keeps its Redis TTL and
 still blocks a second owner until that TTL expires.
 
-``LEASE_LUA``, ``maybe_reap`` and ``_lease_body`` are also used by #2287.
+``maybe_reap`` also paces the reaper for RAG job records (#2287).
 """
 
 from __future__ import annotations
 
 import re
 import time
-from typing import Any
+from typing import Any, Callable
 
 LEASE_LUA = """
 local function now_ms() local t = redis.call('TIME'); return t[1] * 1000 + math.floor(t[2] / 1000) end
@@ -72,7 +72,9 @@ def reap_expired_leases(client: Any, prefix: str, count: int = 200) -> int:
     return int(client.eval(_REAP_LUA, len(keys), *keys))
 
 
-def maybe_reap(client: Any, prefix: str) -> None:
+def maybe_reap(
+    client: Any, prefix: str, reap: Callable[[Any, str], int] = reap_expired_leases
+) -> None:
     """Run one reaper page at most once per interval per process. Best effort."""
     try:
         state = _reap_state.setdefault(prefix, {"cursor": 0, "next_at": 0.0})
@@ -80,6 +82,6 @@ def maybe_reap(client: Any, prefix: str) -> None:
         if now < state["next_at"]:
             return
         state["next_at"] = now + _REAP_INTERVAL_SECONDS
-        reap_expired_leases(client, prefix)
+        reap(client, prefix)
     except Exception:  # noqa: BLE001 - a failed reap must never fail a claim
         return

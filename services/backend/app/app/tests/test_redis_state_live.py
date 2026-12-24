@@ -7,6 +7,7 @@ import json
 import os
 import time
 import uuid
+from contextlib import contextmanager
 
 import pytest
 from redis.exceptions import ResponseError
@@ -845,28 +846,44 @@ def test_reaper_deletes_only_expired_leases() -> None:
     assert redis.exists(legacy) == 1
 
 
+@contextmanager
+def _memory_cap(redis, maxmemory: int):
+    """Cap the disposable Redis under ``volatile-lru``, then restore it."""
+    old = {name: redis.config_get(name)[name] for name in ("maxmemory", "maxmemory-policy")}
+    try:
+        redis.config_set("maxmemory-policy", "volatile-lru")
+        redis.config_set("maxmemory", maxmemory)
+        yield
+    finally:
+        for name, value in old.items():
+            redis.config_set(name, value)
+
+
+@contextmanager
+def _volatile_lru_pressure(redis):
+    """Churn cache keys through a small cap until Redis has evicted some."""
+    churn = f"atlas:test-pressure:{uuid.uuid4().hex}:"
+    redis.config_resetstat()
+    used = int(redis.info("memory")["used_memory"])
+    try:
+        with _memory_cap(redis, used + 2 * 1024 * 1024):
+            for index in range(200_000):
+                redis.set(f"{churn}{index}", "x" * 1024, ex=600)
+                if index % 500 == 0 and int(redis.info("stats")["evicted_keys"]) > 2000:
+                    break
+            assert int(redis.info("stats")["evicted_keys"]) > 0
+            yield
+    finally:
+        for key in redis.scan_iter(match=f"{churn}*", count=1000):
+            redis.delete(key)
+
+
 def test_live_rag_lease_survives_volatile_lru_pressure() -> None:
     store = RedisIngestionStore(_REDIS_URL)
     redis = store._redis
     record_id = f"lease-{uuid.uuid4().hex}"
     store.save(_rag_record(record_id))
     assert store.claim_execution(record_id, ExecutionClaim(owner="a", lease_seconds=600))
-    old_maxmemory = redis.config_get("maxmemory")["maxmemory"]
-    old_policy = redis.config_get("maxmemory-policy")["maxmemory-policy"]
-    churn = f"atlas:test-pressure:{uuid.uuid4().hex}:"
-    try:
-        used = int(redis.info("memory")["used_memory"])
-        redis.config_set("maxmemory-policy", "volatile-lru")
-        redis.config_set("maxmemory", used + 2 * 1024 * 1024)
-        for index in range(200_000):
-            redis.set(f"{churn}{index}", "x" * 1024, ex=600)
-            if index % 500 == 0 and int(redis.info("stats")["evicted_keys"]) > 0:
-                break
-        assert int(redis.info("stats")["evicted_keys"]) > 0
+    with _volatile_lru_pressure(redis):
         assert redis.exists(_lease_key(record_id)) == 1
         assert not store.claim_execution(record_id, ExecutionClaim(owner="b", lease_seconds=60))
-    finally:
-        redis.config_set("maxmemory", old_maxmemory)
-        redis.config_set("maxmemory-policy", old_policy)
-        for key in redis.scan_iter(match=f"{churn}*", count=1000):
-            redis.delete(key)
