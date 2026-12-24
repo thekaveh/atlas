@@ -69,7 +69,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2291 attributes the launch event sink and its tests (see refresh_notes_2026_12_24_issue_2291).
     # #1035 attributes the bind-exposure check and its tests (see refresh_notes_2026_12_24_issue_1035).
     # #2285 attributes the prod-profile runbook (see refresh_notes_2026_12_24_issue_2285).
-    "tracked_files": 1821,
+    # #2286 attributes the port authentication data and its test (see refresh_notes_2026_12_24_issue_2286).
+    "tracked_files": 1823,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

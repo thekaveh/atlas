@@ -7,14 +7,19 @@ imports no view code: the launch plan and ``doctor`` both use it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from functools import lru_cache
 import ipaddress
 import os
-from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 ACK_VALUE = "admin-ports-exposed"
 DEFAULT_BIND = "127.0.0.1:"
 _KEYS = ("HOST_BIND_IP", "INGRESS_BIND_IP", "ADMIN_BIND_ACK")
+_PORT_AUTH_FILE = Path(__file__).resolve().parents[1] / "services" / "port_auth.yml"
 
 
 def is_loopback_prefix(prefix: str) -> bool:
@@ -73,3 +78,22 @@ def doctor_check_bind_exposure(starter: Any) -> dict:
 
 
 doctor_check_bind_exposure.doctor_id = "bind-exposure"  # type: ignore[attr-defined]
+
+
+@lru_cache(maxsize=1)
+def _port_auth() -> dict[str, dict[str, str]]:
+    return yaml.safe_load(_PORT_AUTH_FILE.read_text(encoding="utf-8"))
+
+
+def port_auth_label(port_var: str) -> str:
+    """What a direct caller of a published port needs: ``login``, ``api-key``,
+    ``none`` or ``unknown`` (#2286)."""
+    return _port_auth().get(port_var, {}).get("auth", "unknown")
+
+
+def summary_auth_label(port_var: str | None, port_label: str, source: str) -> str:
+    """The summary's AUTH cell. ``-`` when Atlas publishes no port for the row: a
+    disabled service, a reserved port, or a service that runs on the host."""
+    if not port_var or port_label == "-" or "localhost" in source:
+        return "-"
+    return port_auth_label(port_var)

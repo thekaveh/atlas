@@ -225,7 +225,7 @@ It also deletes `XTTS_ENDPOINT` from `.env`; `TTS_ENDPOINT` replaces it.
 | tts-provider | Virtual text-to-speech engine selection | supported | tested | Atlas resolves Speaches CPU or NVIDIA, Chatterbox NVIDIA, or operator-run Chatterbox behind one TTS endpoint without running an aggregator container. |
 | tts-provider | Shared Speaches engine deduplication | supported | tested | When STT and TTS both select Speaches, Atlas runs one container and resolves mixed CPU/GPU selections to the GPU profile. |
 | tts-provider | Chatterbox voice cloning | partial | documented | GPU and localhost selections expose upstream voice-cloning calls, but model download, live inference, voice persistence, and host lifecycle are not certified by Atlas automation. |
-| tts-provider | Authenticated TTS provider ingress | not-supported | documented | Speaches and Chatterbox host ports and the CORS-only tts.localhost alias have no Atlas authentication. Use loopback or firewall controls, remove direct publishes, or add an authentication proxy. |
+| tts-provider | Authenticated TTS provider ingress | partial | documented | Speaches requires SPEACHES_API_KEY on every route except /health. Chatterbox and its tts.localhost route have no Atlas authentication. For Chatterbox, use loopback or firewall controls, or add an authentication proxy. |
 
 ## 10. Troubleshooting
 

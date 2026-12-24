@@ -442,7 +442,7 @@ from utils.atomic_write import (
 from utils.banner import BannerDisplay
 from utils.hosts_manager import HostsManager
 from utils.key_generator import KeyGenerator
-from core.bind_exposure import doctor_check_bind_exposure
+from core.bind_exposure import doctor_check_bind_exposure, summary_auth_label
 from core.env_snapshot import EnvSnapshot
 from core.linear_startup import LinearStartupOptions, json_cli_guard, run_linear_startup
 from core.launch_outcome import (
@@ -4708,7 +4708,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
             padding=(0, 1),
             expand=True,
         )
-        table.add_column("PORT", style="color(248)", justify="left", ratio=1, no_wrap=True)
+        table.add_column("PORT", style="color(248)", justify="left", width=6, no_wrap=True)
         table.add_column("SERVICE", style="color(252)", justify="left", ratio=3, no_wrap=True)
         # Category marker — between SERVICE and SOURCE, mirroring the
         # TUI box layout so both surfaces speak the same visual language.
@@ -4716,6 +4716,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         table.add_column("SOURCE", justify="left", ratio=3, no_wrap=True)
         table.add_column("ALIAS", justify="left", ratio=4, no_wrap=True)
         table.add_column("STATUS", justify="left", ratio=2, no_wrap=True)
+        table.add_column("AUTH", justify="left", width=7, no_wrap=True)
 
         # Service definitions come from state_builder.all_services() — single
         # source of truth shared with the TUI info-box (no more inline list
@@ -4781,6 +4782,7 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
                 Text(source, style=source_style),
                 alias_text,
                 Text(status_text, style=status_style),
+                Text(summary_auth_label(port_var, port_val, source)),
             )
             collision_rows.append((name, port_val))
 
@@ -5193,9 +5195,6 @@ def _n8n_needs_reactivation_restart(env: "dict[str, str]", consumer) -> bool:
         _n8n_workflow_effective_active(wf)
         for wf in getattr(consumer, "n8n_workflows", ())
     )
-
-
-
 
 
 

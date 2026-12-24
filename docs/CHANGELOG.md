@@ -219,6 +219,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Bootstrapper — the missing-embedding-model warning names the real effect (#2446).** With memory on and no embedding model, the Backend restarts without end. The warning and the READMEs now give the two ways out. The fix is open in #2446.
 - **Security — share Kong and Open WebUI without publishing the administrative ports (#1035).** `INGRESS_BIND_IP` sets the interface for Kong HTTP, Kong HTTPS and Open WebUI. Empty uses `HOST_BIND_IP`, so an existing `.env` keeps its bindings. **If your `HOST_BIND_IP` is not loopback, `./start.sh` now stops until you set `ADMIN_BIND_ACK=admin-ports-exposed`.** Doctor has a new `bind-exposure` row. Kong also serves routes with no login; the globals README names the limits.
 - **Docs — a runbook for the `prod` profile (#2285).** [Production profile](operations/production-profile.md) states what `prod` changes, and what you must add for TLS, sign-up, email and administrative access.
+- **Bootstrapper — the pre-launch summary shows the login of each published port (#2286).** The `--no-tui` table has an `AUTH` column: `login`, `api-key`, `none` or `unknown`. The data is in `bootstrapper/services/port_auth.yml`. The access table is corrected too: Speaches needs its key.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
