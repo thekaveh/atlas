@@ -1060,3 +1060,11 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 |---|---|---|---|---|
 | Open WebUI images API (`/api/v1/images/config`, `/api/v1/images/image/config` and their `/update` routes) | `dyrnq/open-webui:v0.6.32` | `routers/images.py`, `config.py` and `utils/images/comfyui.py` read in the image, 2026-12-24. | No environment variable sets the node map. One model setting serves all engines. A write saves the whole form, with the ComfyUI address and the toggle, and saved values override the environment. | Live with a mock ComfyUI that rejects unknown checkpoints: "Generate image" returned 400 before the seed and a PNG after it. A second run and an OpenAI engine were left unchanged. No real ComfyUI ran. |
 | Empty negative prompt | ComfyUI `696672905` | `execution.py` read at the pinned commit. | Open WebUI sends `null` when the chat gives no negative prompt. | ComfyUI converts it to the text `None`, so the workflow runs. |
+
+## 55. 2026-12-24 Hermes and its scoped LiteLLM key (#2190)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Model name that Hermes sends | `nousresearch/hermes-agent:v2026.6.19`, provider `custom` | Read and run in the image, 2026-12-24. | Hermes strips `ollama/` before it calls LiteLLM. | With only `ollama/<name>` in the key, a chat failed: `key not allowed to access model`. With both names it returned 200. |
+| Scoped key (`HERMES_LITELLM_API_KEY`) | `ghcr.io/berriai/litellm:v1.84.0` with Postgres | Live with `hermes-init`, two starts, and a mock model. | The first start registers the key, and the second refreshes it. | A chat returns 200, and a model outside the scope returns 401. `/key/generate`, `/key/update`, `/key/delete` and `/user/new` return 401, and `/model/new` returns 403. No probe key was created. |
+| Dashboard default | Same Hermes image | Same run. | `HERMES_DASHBOARD=false`. | Nothing listens on port 9119. The master key is neither in the agent's environment nor in `/opt/data`. |
