@@ -15,8 +15,12 @@ FROM ${BASE_IMAGE}
 #
 # Manifest authentication uses OpenSSL. Resolve it during the image build so
 # backup and restore execution never depend on a mutable package repository.
+#
+# gosu only serves the Postgres server entrypoint, which this image never runs,
+# and it is built with Go 1.24.6, which several open advisories affect.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache 'openssl>=3.5.9-r1'
+    && apk add --no-cache 'openssl>=3.5.9-r1' \
+    && rm -f /usr/local/bin/gosu
 
 # Baked, not downloaded: the statically linked client is taken from the
 # digest-pinned image above, and the entrypoint verifies its checksum and

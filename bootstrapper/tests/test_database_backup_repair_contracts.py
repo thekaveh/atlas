@@ -538,7 +538,9 @@ def test_backup_readme_matches_the_built_image_and_baked_openssl_contract() -> N
     # baked after the updates, so runtime never resolves it from a repository and
     # an Alpine package rotation cannot break the build (#2282).
     assert "RUN apk upgrade --no-cache" in dockerfile
-    assert "apk add --no-cache 'openssl>=3.5.9-r1'" in dockerfile
+    assert (
+        "apk add --no-cache 'openssl>=3.5.9-r1' \\\n    && rm -f /usr/local/bin/gosu\n"
+    ) in dockerfile
     expected_claims = (
         "`${PROJECT_NAME}-backup:local`",
         f"`{pinned_base}`",
