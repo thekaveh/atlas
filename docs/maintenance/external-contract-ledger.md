@@ -1075,7 +1075,7 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 |---|---|---|---|---|
 | `spark-submit` conf in standalone cluster mode (`services/airflow/dags/lakehouse_spark_submit_smoke.py`) | `apache/spark:4.1.2`, PySpark 4.1.2 in Airflow 3.4.1 | Live on a scratch stack from Atlas's compose files, 2026-12-24, linux/arm64. | Every conf entry appears on the `spark-submit` command line and as a `-D` option of the driver JVM. | Before: one process on the scheduler and one on the worker held both secret values. After: none, in four successful runs. |
 | Worker environment in the driver and executors | Same images | Same runs. | The driver JVM inherits `AWS_*` and has the worker's `HADOOP_CONF_DIR` on its classpath. | S3A, the event log and `S3FileIO` worked without a key in the conf. The job wrote one Iceberg row per run. |
-| Submit environment | Same images | Variable names read from the driver process. | Spark copies the environment of `spark-submit` into the driver. | The driver process also holds the Airflow scheduler's variables. They are not on a command line. Unchanged by #2307. |
+| Submit environment | Same images | Variable names read from the driver process. | Spark copies the environment of `spark-submit` into the driver. | The driver process also holds the Airflow scheduler's variables. They are not on a command line. Limited by #2441 (§58). |
 | MinIO keys | `spark` and `iceberg` consumers in `init-minio.sh` | Policies read, 2026-12-24. | Both keys can read, write and delete in the lakehouse, jars, checkpoints and landing buckets. The Spark key also covers `spark-history`. | The catalog in this job uses the Spark key. |
 
 ## 57. 2026-12-24 Iceberg smoke cleanup (#1450)
@@ -1088,3 +1088,15 @@ Live on a scratch stack from Atlas's compose files, linux/arm64, with the Atlas 
 | `expire_snapshots` | Iceberg 1.11.0 runtime | Notebook run: 6 snapshots before, 1 after. | `older_than` accepts a `TIMESTAMP` literal in the future. `retain_last => 1` keeps the newest snapshot. | Each surface fails if no snapshot expires. |
 | `mc rm --recursive --force` | `pgsty/mc:RELEASE.2026-09-16` (digest `cfc83108…`) | Run against Silo `RELEASE.2026-11-12`. | An absent prefix exits 0. An absent bucket exits 1. An empty bucket name exits 1 and deletes nothing. | The script does not hide a failed delete. |
 | Hadoop S3A recursive delete | `hadoop-aws` 3.4.2 | Object listing after the Zeppelin note. | S3A writes an empty marker for the parent folder. | One 0-byte `atlas-smoke-advanced-json/` object per bucket stays after a note run in the UI. The script or the expiry rule removes it. |
+
+## 58. 2026-12-24 Environment of a Spark cluster-mode driver (#2441)
+
+Live on a scratch stack from Atlas's compose files, linux/arm64. Only variable names were read.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Driver environment (`services/airflow/dags/atlas_spark_utils.py`) | `apache/spark:4.1.2`, PySpark 4.1.2 in Airflow 3.4.1 | Names read from the driver JVM on the worker, before and after. | Spark adds the environment of `spark-submit` to the worker's own. | Before: 96 names, 11 of them `AIRFLOW__*`. After: 28 names, no `AIRFLOW__*`. The three left with KEY or SECRET in the name belong to the worker. |
+| Database URL in a task | Airflow 3.4.1, `block_orm_access` in the Task SDK | Value compared by hash. | Airflow replaces the URL with `airflow-db-not-allowed:///` in a task. | The real database URL never reached the driver. The Fernet key, the JWT secret and the API secret key did. |
+| Process isolation on a worker | Same Spark image | A second cluster-mode job read `/proc/<pid>/environ` of the first. | All drivers on a worker run as the same user. | It could read every name of the first driver. After the change it finds no Airflow variable, but still the worker's `AWS_*` pair. |
+| `SparkSubmitHook.submit(application, **kwargs)` | `apache-airflow-providers-apache-spark==5.6.0` | Source read in the image. | `kwargs` go to `Popen`. `env_vars` replaces `env` in client mode and is refused in cluster mode. | `scripts/smoke_airflow_spark_hook.py` checks all three against the real provider. |
+| `on_kill` | Same provider | A running driver, task marked failed over the REST API. | The kill goes to `:6066`; no process needs the full environment. | The driver was `KILLED` and `spark-submit` was gone after 5 seconds, before and after. |

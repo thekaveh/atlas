@@ -161,6 +161,7 @@ def test_one_shot_init_checks_enabled_post_start_init_services(monkeypatch):
             "COMFYUI_INIT_SCALE": "1",
             "REDPANDA_INIT_SCALE": "1",
             "ZEPPELIN_INIT_SCALE": "1",
+            "TRUEFORGE_INIT_SCALE": "1",
         },
     )
     monkeypatch.setattr(
@@ -189,11 +190,32 @@ def test_one_shot_init_checks_enabled_post_start_init_services(monkeypatch):
                 "comfyui-init",
                 "redpanda-init",
                 "zeppelin-init",
+                "trueforge-init",
                 "n8n-seed",
             ],
             {"timeout_seconds": 900.0, "poll_interval_seconds": 5.0},
         )
     ]
+
+
+def test_every_startup_job_has_a_waiter_or_is_verified():
+    """`compose up` reports a failed job only to a service that waits for it (#2440)."""
+    import yaml
+
+    from core.readiness_targets import _COMPOSE_FINITE_SERVICES
+    from start import _POST_START_INIT_SCALES
+
+    fixture = Path(__file__).parent / "fixtures" / "rendered_config_baseline.yml"
+    services = yaml.safe_load(fixture.read_text(encoding="utf-8"))["services"]
+    awaited = {
+        name
+        for service in services.values()
+        for name, need in (service.get("depends_on") or {}).items()
+        if need["condition"] == "service_completed_successfully"
+    }
+    # `backup` runs on demand, never at start.
+    jobs = (_COMPOSE_FINITE_SERVICES & services.keys()) - {"backup"}
+    assert jobs - awaited - set(_POST_START_INIT_SCALES) == set()
 
 
 def test_one_shot_skips_n8n_seed_when_n8n_is_disabled(monkeypatch):

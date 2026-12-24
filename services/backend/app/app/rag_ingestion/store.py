@@ -1057,12 +1057,14 @@ end
 if not declared then return 0 end
 """
 
+    # The proof key gets its TTL when the write ends. With a TTL during the
+    # write, volatile-lru could evict it, and the job could not finish (#2442).
     _PUBLICATION_SCRIPT = _DECLARED_PUBLICATION_SCRIPT + """
 local token = ARGV[2]
 if ARGV[4] == '0' then
     if redis.call('GET', KEYS[4]) ~= token .. ':clean' then return 0 end
     redis.call('SET', KEYS[4], token .. ':dirty')
-    redis.call('SET', KEYS[3], token, 'EX', ARGV[5])
+    redis.call('SET', KEYS[3], token)
 else
     if redis.call('GET', KEYS[4]) ~= token .. ':dirty'
        or redis.call('GET', KEYS[3]) ~= token then return 0 end
@@ -1077,6 +1079,7 @@ return 1
     _SETTLE_PUBLICATION_SCRIPT = _DECLARED_PUBLICATION_SCRIPT + """
 if redis.call('GET', KEYS[3]) ~= ARGV[2] .. ':dirty' then return 0 end
 redis.call('SET', KEYS[3], ARGV[2] .. ':clean')
+redis.call('EXPIRE', KEYS[4], ARGV[4])
 return 1
 """
 
@@ -1361,10 +1364,11 @@ return 1
         self, ingestion_id: str, claim: PublicationClaim, target: str
     ) -> bool:
         return bool(self._redis.eval(
-            self._SETTLE_PUBLICATION_SCRIPT, 3,
+            self._SETTLE_PUBLICATION_SCRIPT, 4,
             _KEY_PREFIX + ingestion_id, _LEASE_PREFIX + ingestion_id,
-            _PUBLICATION_GUARD_PREFIX + target,
+            _PUBLICATION_GUARD_PREFIX + target, _PUBLICATION_PREFIX + target,
             claim.execution_owner, _publication_token(ingestion_id, claim), target,
+            self._ttl_seconds,
         ))
 
     def release_publications(

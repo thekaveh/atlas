@@ -17,6 +17,7 @@ This module provides:
 - ``confirm_driver_status_via_rest()`` — pure-Python REST confirmation (urllib).
 - ``_extract_driver_id_from_log()`` — regex extraction of the standalone
   submission ID (``driver-YYYYMMDDHHMMSS-NNNN``) from spark-submit log lines.
+- ``spark_submit_env()`` — the only variables that spark-submit gets (#2441).
 - ``submit_and_confirm_via_rest()`` — orchestrates submit + REST confirmation
   by (1) disabling the :7077 poll, (2) wrapping ``_process_spark_submit_log``
   to capture the log, (3) extracting the driver ID from the captured log via
@@ -25,6 +26,7 @@ This module provides:
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.request
 
@@ -32,6 +34,23 @@ import urllib.request
 # The Spark standalone master prints the submission ID in the format
 # "driver-YYYYMMDDHHMMSS-NNNN" (e.g., "driver-20260730220946-0000").
 _DRIVER_ID_RE = re.compile(r"(driver-\d+-\d+)")
+
+# What spark-submit gets from the Airflow container. In standalone cluster mode
+# Spark copies all of it into the driver on the worker, where every other job on
+# that worker can read it (#2441). This is a list of what may pass, so that a new
+# Airflow secret stays out by default. Without LANG or LC_ALL, Java garbles
+# non-ASCII job arguments.
+_SUBMIT_ENV_NAMES = frozenset({"PATH", "JAVA_HOME", "LANG", "LC_ALL"})
+_SUBMIT_ENV_PREFIXES = ("SPARK_", "HADOOP_")
+
+
+def spark_submit_env() -> dict[str, str]:
+    """Return the part of this process's environment that spark-submit may see."""
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name in _SUBMIT_ENV_NAMES or name.startswith(_SUBMIT_ENV_PREFIXES)
+    }
 
 
 def _extract_driver_id_from_log(lines: list[str]) -> str | None:
@@ -119,7 +138,9 @@ def submit_and_confirm_via_rest(
 
     1. Wraps ``hook._process_spark_submit_log`` to capture the spark-submit log.
     2. Sets ``_should_track_driver_status = False`` (the :7077 poll never runs).
-    3. Calls ``hook.submit(application)`` (returns ``None`` in the shipped version).
+    3. Calls ``hook.submit(application, env=...)`` (returns ``None`` in the shipped
+       version). The provider passes ``env`` to ``Popen``, and replaces it only for
+       ``env_vars`` in client mode. It refuses ``env_vars`` in cluster mode.
     4. Extracts the driver ID from the captured log via regex (``driver-\\d+-\\d+``)
        — NOT from ``hook._driver_id``, which the shipped provider only sets on the
        tracking path (#880). Falls back to ``hook._driver_id`` if the regex misses.
@@ -141,7 +162,7 @@ def submit_and_confirm_via_rest(
 
     # --- 3. Submit ---
     try:
-        hook.submit(application)
+        hook.submit(application, env=spark_submit_env())
     finally:
         if original_log_processor:
             hook._process_spark_submit_log = original_log_processor

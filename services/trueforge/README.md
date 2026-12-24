@@ -124,7 +124,7 @@ Set `PROJECT_NAME` in your shell to the value in `.env` (default `atlas`) before
 - **`trueforge-init: FAILED at litellm key generate`**: LiteLLM did not issue a key. This usually means its database is down or still starting.
     - TrueForge keeps the provider it had, and init does not update the `atlas-tools` connector. A new install has no models until init succeeds.
     - An Atlas version before #2280 could store the LiteLLM master key in the provider. That key also stays until a mint succeeds.
-    - `./start.sh --detach` reports the failed init and exits nonzero. A plain `./start.sh` does not check this container.
+    - `./start.sh` shows the last log lines of the failed init and stops with an error. `./start.sh --detach` reports it and exits nonzero.
     - Check `docker logs ${PROJECT_NAME}-litellm`, then run `./start.sh` again.
 - **Agent creation rejected with a skills/sandbox error**: expected: Atlas configures neither (§4.3). Remove the skills/sandbox blocks from the agent spec.
 - **Schedules never fire**: the controller is a separate container. Check `docker logs ${PROJECT_NAME}-trueforge-controller`. It runs `node_modules/@truefoundry/trueforge/dist/controller-main.js`, the path the pinned image keeps it at; `Cannot find module` there means the image layout changed. Check that `TRUEFORGE_API_KEY` is the same for server and controller; it is, unless `.env` was edited by hand.
