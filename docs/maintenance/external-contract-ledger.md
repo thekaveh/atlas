@@ -1053,3 +1053,10 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 |---|---|---|---|---|
 | Chonkie default semantic model (`services/backend/app/app/requirements.txt`) | `chonkie[model2vec]` 1.7.0, model2vec 0.13.0, model2vec-rs 0.6.1 (both new, MIT) | PyPI, 2026-12-24. | `SemanticChunker` loads `minishlab/potion-base-32M` through `model2vec`, which plain `chonkie` does not install. | In the built Backend image (linux/arm64), `POST /api/chunk` with `strategy: "semantic"` returns 200. With the two packages removed it returns 502. The packages add 12 MB. The first call downloads a 125 MB model. |
 | uv in the Local Deep Researcher image | 0.13.4 (was 0.11.33) | GHSA-hq85-5cpj-mr62: older releases trust the distrusted emSign ECC Root CA - G3 (#1905). 0.13.4 is the first fixed release. | The entrypoint builds its virtual environment with `uv pip sync --require-hashes`. | The first start installs the 115 locked packages and serves `/docs`, and a restart works. LiteLLM was a stub, and no research ran. Trivy 0.74.0 reports no fixable HIGH or CRITICAL finding in the image. |
+
+## 54. 2026-12-24 Open WebUI image settings (#1372)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Open WebUI images API (`/api/v1/images/config`, `/api/v1/images/image/config` and their `/update` routes) | `dyrnq/open-webui:v0.6.32` | `routers/images.py`, `config.py` and `utils/images/comfyui.py` read in the image, 2026-12-24. | No environment variable sets the node map. One model setting serves all engines. A write saves the whole form, with the ComfyUI address and the toggle, and saved values override the environment. | Live with a mock ComfyUI that rejects unknown checkpoints: "Generate image" returned 400 before the seed and a PNG after it. A second run and an OpenAI engine were left unchanged. No real ComfyUI ran. |
+| Empty negative prompt | ComfyUI `696672905` | `execution.py` read at the pinned commit. | Open WebUI sends `null` when the chat gives no negative prompt. | ComfyUI converts it to the text `None`, so the workflow runs. |

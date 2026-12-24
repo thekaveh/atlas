@@ -3360,6 +3360,7 @@ services:
       ADMIN_PASSWORD: admin
       DATABASE_URL: postgresql://atlas_open_webui:atlas-db-password@supabase-db:5432/postgres
       FUNCTIONS_DIR: /functions
+      OPEN_WEB_UI_ENABLE_IMAGE_GENERATION: 'true'
       TOOLS_DIR: /tools
       WEBUI_SECRET_KEY: secret
       WEBUI_URL: http://open-web-ui:8080
@@ -3375,6 +3376,11 @@ services:
     - type: bind
       source: '{REPO_ROOT}/services/open-webui/extras/functions'
       target: /functions
+      read_only: true
+      bind: {}
+    - type: bind
+      source: '{REPO_ROOT}/services/open-webui/extras/workflows'
+      target: /workflows
       read_only: true
       bind: {}
   openclaw-gateway:

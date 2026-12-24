@@ -747,7 +747,7 @@
 | OPEN_WEB_UI_WEBSOCKET_SUPPORT | open-webui | true | Open WebUI ENABLE_WEBSOCKET_SUPPORT. The websocket manager uses Redis. |
 | OPEN_WEB_UI_REDIS_DB | open-webui | 2 | Redis database index for Open WebUI's websocket manager. LightRAG shares db 2 by default. |
 | OPEN_WEB_UI_MODEL_CACHE_TTL | open-webui | 300 | Seconds Open WebUI caches the model list (MODELS_CACHE_TTL). |
-| OPEN_WEB_UI_ENABLE_IMAGE_GENERATION | open-webui | true | Set by bootstrapper: true unless COMFYUI_SOURCE=disabled, so Open WebUI hides its ComfyUI image toggle when there is no ComfyUI. Open WebUI keeps the value saved in its database once an admin edits the Images settings. |
+| OPEN_WEB_UI_ENABLE_IMAGE_GENERATION | open-webui | true | Set by bootstrapper: true only when COMFYUI_SOURCE is not disabled and COMFYUI_USER_MODELS lists v1-5-pruned-emaonly, the checkpoint of the workflow that open-webui-init saves. Open WebUI keeps the value in its database once image settings are saved. |
 | OPEN_WEB_UI_TTS_ENGINE | open-webui |  | Set by ./start.sh: openai when TTS_PROVIDER_SOURCE is not disabled, else empty. Passed as AUDIO_TTS_ENGINE. |
 | OPEN_WEB_UI_STT_ENGINE | open-webui |  | Set by ./start.sh: openai when STT_PROVIDER_SOURCE is not disabled, else empty. Passed as AUDIO_STT_ENGINE. |
 | OPEN_WEB_UI_TTS_MODEL | open-webui |  | Set by ./start.sh from TTS_PROVIDER_SOURCE; do not edit. SPEACHES_TTS_MODEL (Kokoro if blank) for Speaches, chatterbox-tts-1 for Chatterbox, else empty. Passed to Open WebUI as AUDIO_TTS_MODEL and to hermes-init. Open WebUI admin, Audio overrides it for Open WebUI only. |

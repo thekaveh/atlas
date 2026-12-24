@@ -2001,9 +2001,15 @@ class ServiceConfig:
         webui_source = sources.get('OPEN_WEB_UI_SOURCE', 'container')
         env_vars['OPEN_WEB_UI_SCALE'] = '0' if webui_source == 'disabled' else '1'
         env_vars['OPEN_WEB_UI_INIT_SCALE'] = '0' if webui_source == 'disabled' else '1'
-        # No image toggle pointing at a ComfyUI host that does not exist.
+        # Show the image toggle only when it can work: ComfyUI is on, and the
+        # checkpoint of the workflow that open-webui-init seeds is selected.
+        user_models = {
+            name.strip()
+            for name in self.config_parser.parse_env_file().get('COMFYUI_USER_MODELS', '').split(',')
+        }
         env_vars['OPEN_WEB_UI_ENABLE_IMAGE_GENERATION'] = str(
-            sources.get('COMFYUI_SOURCE', 'container-cpu') != 'disabled').lower()
+            sources.get('COMFYUI_SOURCE', 'container-cpu') != 'disabled'
+            and 'v1-5-pruned-emaonly' in user_models).lower()
 
         # Open WebUI adaptive TTS/STT (set engine and API base URL when provider is enabled)
         # Read endpoints from already-generated env vars (STT/TTS configs run before adaptive).
