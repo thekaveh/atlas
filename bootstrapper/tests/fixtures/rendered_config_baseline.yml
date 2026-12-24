@@ -5,7 +5,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - dag-processor
@@ -77,7 +77,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - bash
     - /scripts/init-airflow.sh
@@ -134,7 +134,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - scheduler
@@ -210,7 +210,7 @@ services:
       context: '{REPO_ROOT}/services/airflow/build'
       dockerfile: Dockerfile
       args:
-        BASE_IMAGE: apache/airflow:3.3.2
+        BASE_IMAGE: apache/airflow:3.4.1@sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7
     command:
     - airflow
     - api-server
@@ -2641,6 +2641,7 @@ services:
     deploy:
       replicas: 1
     environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost,http://127.0.0.1,http://localhost:*,http://127.0.0.1:*,http://*.localhost:*,https://localhost,https://127.0.0.1,https://localhost:*,https://127.0.0.1:*,https://*.localhost:*
       MINIO_BROWSER_REDIRECT_URL: ''
       MINIO_PROMETHEUS_AUTH_TYPE: public
       MINIO_REGION: us-east-1
@@ -2917,6 +2918,9 @@ services:
       N8N_ENCRYPTION_KEY: your-random-encryption-key
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: 'true'
       N8N_HOST: n8n.localhost
+      N8N_INSTANCE_OWNER_EMAIL: admin@atlas.localhost
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: 'true'
+      N8N_INSTANCE_OWNER_PASSWORD_HASH_FILE: /home/node/.n8n/atlas-owner-password.hash
       N8N_METRICS: 'true'
       N8N_METRICS_INCLUDE_DEFAULT_METRICS: 'true'
       N8N_METRICS_INCLUDE_EXECUTION_DATA_METRICS: 'true'
@@ -2981,6 +2985,8 @@ services:
     - /scripts/init-n8n.sh
     environment:
       N8N_INIT_NODES: n8n-nodes-comfyui@0.0.9,@ksc1234/n8n-nodes-comfyui-image-to-image@1.0.2
+      N8N_OWNER_MANAGED: 'true'
+      N8N_OWNER_PASSWORD: ''
     image: n8nio/n8n:2.48.7
     networks:
       backend-network: null
@@ -3450,12 +3456,20 @@ services:
       args:
         BASE_IMAGE: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     container_name: atlas-openclaw-init
+    depends_on:
+      litellm:
+        condition: service_healthy
+        required: true
     deploy:
       replicas: 0
     entrypoint:
     - sh
     - -c
-    - "set -e\nCONFIG=/home/node/.openclaw/openclaw.json\n# Write via tmp + mv on EVERY write: `> \"$$CONFIG\"` truncates\n# the target before jq runs, so a missing/failed jq used to\n# leave a 0-byte config the gateway chokes on (and re-runs\n# could not self-heal \u2014 jq errors on the empty file).\ncommand -v jq >/dev/null 2>&1 || { echo \"openclaw-init: jq is required\" >&2; exit 1; }\n# OpenClaw reads its config as JSON5 (comments, trailing commas); jq\n# cannot. Failing on such a file kept the gateway from starting\n# although OpenClaw would run on it, so leave it unpatched instead.\nif [ -s \"$$CONFIG\" ] && ! jq empty \"$$CONFIG\" >/dev/null 2>&1; then\n  echo \"openclaw-init: $$CONFIG is not strict JSON (JSON5?); leaving it unpatched\"\n  chown -R 1000:1000 /home/node/.openclaw\n  exit 0\nfi\nif [ ! -s \"$$CONFIG\" ]; then\n  echo '{}' > \"$$CONFIG.tmp\" || exit 1\n  mv \"$$CONFIG.tmp\" \"$$CONFIG\"\nfi\n# Allow the Host-header origin fallback for the non-loopback bind\n# only when the operator set neither an explicit value nor a\n# gateway.controlUi.allowedOrigins list, so a hardening survives.\n# Not `//=`: jq's alternative operator treats an explicit false as unset.\njq 'if (((.gateway.controlUi.allowedOrigins // []) | length) > 0) or ((.gateway.controlUi // {}) | has(\"dangerouslyAllowHostHeaderOriginFallback\")) then . else .gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback = true end' \"$$CONFIG\" > \"$$CONFIG.tmp\" || exit 1\nmv \"$$CONFIG.tmp\" \"$$CONFIG\"\n# The bundled litellm provider reads LITELLM_API_KEY but defaults its\n# base URL to http://localhost:4000 (ECONNREFUSED in this container).\n# Point it at the gateway only when unset, keeping operator values.\n# `|| exit 1`, not `&& mv`: set -e ignores a failure on the left of\n# &&, so invalid JSON exited 0 and the gateway started on it.\njq '.models.providers.litellm.baseUrl //= \"http://litellm:4000\" | .models.providers.litellm.models //= []' \"$$CONFIG\" > \"$$CONFIG.tmp\" || exit 1\nmv \"$$CONFIG.tmp\" \"$$CONFIG\"\nchown -R 1000:1000 /home/node/.openclaw\n"
+    - "set -e\n# openclaw.json can hold an API key: keep each rewrite private.\numask 077\nCONFIG=/home/node/.openclaw/openclaw.json\n# Write via tmp + mv on EVERY write: `> \"$$CONFIG\"` truncates\n# the target before jq runs, so a missing/failed jq used to\n# leave a 0-byte config the gateway chokes on (and re-runs\n# could not self-heal \u2014 jq errors on the empty file).\ncommand -v jq >/dev/null 2>&1 || { echo \"openclaw-init: jq is required\" >&2; exit 1; }\nsh /scripts/register-litellm-key.sh || exit 1\n# OpenClaw reads its config as JSON5 (comments, trailing commas); jq\n# cannot. Failing on such a file kept the gateway from starting\n# although OpenClaw would run on it, so leave it unpatched instead.\nif [ -s \"$$CONFIG\" ] && ! jq empty \"$$CONFIG\" >/dev/null 2>&1; then\n  echo \"openclaw-init: $$CONFIG is not strict JSON (JSON5?); leaving it unpatched\"\n  chown -R 1000:1000 /home/node/.openclaw\n  exit 0\nfi\nif [ ! -s \"$$CONFIG\" ]; then\n  echo '{}' > \"$$CONFIG.tmp\" || exit 1\n  mv \"$$CONFIG.tmp\" \"$$CONFIG\"\nfi\n# Allow the Host-header origin fallback for the non-loopback bind\n# only when the operator set neither an explicit value nor a\n# gateway.controlUi.allowedOrigins list, so a hardening survives.\n# Not `//=`: jq's alternative operator treats an explicit false as unset.\njq 'if (((.gateway.controlUi.allowedOrigins // []) | length) > 0) or ((.gateway.controlUi // {}) | has(\"dangerouslyAllowHostHeaderOriginFallback\")) then . else .gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback = true end' \"$$CONFIG\" > \"$$CONFIG.tmp\" || exit 1\nmv \"$$CONFIG.tmp\" \"$$CONFIG\"\n# The bundled litellm provider reads LITELLM_API_KEY but defaults its\n# base URL to http://localhost:4000 (ECONNREFUSED in this container).\n# Point it at the gateway only when unset, keeping operator values.\n# `|| exit 1`, not `&& mv`: set -e ignores a failure on the left of\n# &&, so invalid JSON exited 0 and the gateway started on it.\njq '.models.providers.litellm.baseUrl //= \"http://litellm:4000\" | .models.providers.litellm.models //= []' \"$$CONFIG\" > \"$$CONFIG.tmp\" || exit 1\nmv \"$$CONFIG.tmp\" \"$$CONFIG\"\nchown -R 1000:1000 /home/node/.openclaw\n"
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ''
+      OPENCLAW_LITELLM_API_KEY: ''
     image: atlas-openclaw-init:local
     networks:
       backend-network: null
@@ -3469,6 +3483,11 @@ services:
       source: openclaw-workspace
       target: /home/node/.openclaw/workspace
       volume: {}
+    - type: bind
+      source: '{REPO_ROOT}/services/openclaw/init/scripts'
+      target: /scripts
+      read_only: true
+      bind: {}
   otel-collector:
     command:
     - --config=/etc/otelcol/config.yaml
@@ -3551,6 +3570,7 @@ services:
     - --storage.tsdb.retention.time=7d
     - --web.console.libraries=/usr/share/prometheus/console_libraries
     - --web.console.templates=/usr/share/prometheus/consoles
+    - --web.cors.origin=https?://([a-z0-9-]+\.)*localhost(:[0-9]+)?|https?://127\.0\.0\.1(:[0-9]+)?
     container_name: atlas-prometheus
     deploy:
       replicas: 0

@@ -343,7 +343,7 @@ RAG_INGESTION_TTL_SECONDS=604800
 
 - A blank Chonkie model reference uses `minishlab/potion-base-32M`.
 - The LightRAG pipeline-status timeout must be above 0 and at most 3,600 s.
-- RAG ingestion state is kept in Redis for 60 to 31,536,000 s (one year).
+- A finished RAG ingestion record is kept in Redis for 60 to 31,536,000 s (one year). An unfinished one has no expiry until it counts as [abandoned](../redis/README.md#9-tuning).
 - An invalid timeout falls back to 30 s, and an invalid TTL to seven days. A malformed value cannot remove the deadline, keep records forever, or crash module import.
 
 `POST /api/chunk` splits text with Chonkie's `recursive` (default), `token`, or `semantic` strategy. It returns stable offsets and chunk indexes. Only token chunking honors `overlap`, because the current Chonkie APIs expose no overlap control for the other strategies. `/docs` serves the full schema.
@@ -478,6 +478,7 @@ A disabled optional service degrades only its feature:
 - **Progress:** each phase reports status, counts and actionable errors. Each run removes prior-generation Weaviate objects that are no longer in the source corpus. Failed sources are excluded from stale-object deletion; their earlier vectors can still be lost during class replacement.
 - **Graph targets:** LightRAG uploads only add documents. A changed or deleted file keeps its earlier LightRAG document until you delete it through the LightRAG document API.
 - **Rebuild reporting:** saved rebuild history survives later write failures and retries. Creation acknowledgement failure or lease loss before the checkpoint can leave vector availability unverified. Exclusion from cleanup does not prove that vectors exist. Restore missing vectors through a successful new ingestion after any blocked collection is recovered below. Follow the [consumer recovery requirements](../../docs/reference/consumer-manifest.md#11-rag_ingestion_profiles) for deduplication and profile regeneration.
+- **Retention:** `RAG_INGESTION_TTL_SECONDS` starts when the job ends, so a Redis memory cap cannot evict the record of an unfinished job. A job whose worker is lost for good is removed after the same period without an update, plus one hour. A later ingestion request triggers that removal. Until then a resubmit can return the dead job; cancel it to start a new one.
 - **Bounds:** `RAG_INGESTION_MAX_FILE_BYTES`, `RAG_INGESTION_MAX_CORPUS_BYTES` and `RAG_INGESTION_MAX_FILES`.
 - **Listing:** `GET /api/rag/ingestions` returns at most 100 jobs by default (maximum 200). Pass `cursor` from `X-Atlas-Next-Cursor` and read `X-Atlas-Page-Limit` to page.
 - **Leases:** an owner-fenced execution lease (`RAG_INGESTION_EXECUTION_LEASE_SECONDS`) protects each phase. Every Celery delivery uses a fresh owner. After an ambiguous Redis response, only an exact compare-and-set against the prior owner can transfer the claim.

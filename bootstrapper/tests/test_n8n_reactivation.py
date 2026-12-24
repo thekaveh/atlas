@@ -56,7 +56,7 @@ def test_needs_reactivation_restart_predicate(tmp_path):
 def test_reactivate_n8n_restarts_only_when_needed(tmp_path):
     import start
 
-    active = NS(active="true", source_path=tmp_path / "x")
+    active = NS(active="true", source_path=tmp_path / "x", webhooks=())
 
     class _CP:
         def __init__(self, env, wfs):
@@ -101,13 +101,80 @@ def test_reactivate_n8n_restarts_only_when_needed(tmp_path):
     # key present -> no restart
     s = make({"N8N_SOURCE": "container", "N8N_API_KEY": "k"}, [active])
     assert s._reactivate_n8n_if_needed() is True
-    assert s.docker_manager.calls == []
+    assert ["restart", "n8n"] not in s.docker_manager.calls
+
+
+_PROBE_RUN = ["run", "--rm", "--no-deps", "n8n-seed", "--probe"]
+
+
+def _probe_starter(tmp_path, env, *, probe=True, run_result=0):
+    """A starter with one active workflow; ``events`` records its steps in order."""
+    import start
+
+    workflow = NS(
+        active="true", source_path=tmp_path / "x", webhooks=(NS(probe=False), NS(probe=probe))
+    )
+    events: list = []
+
+    def compose(args):
+        events.append(args)
+        return run_result if args[0] == "run" else 0
+
+    starter = start.AtlasStarter.__new__(start.AtlasStarter)
+    starter.config_parser = NS(
+        load_consumer_config=lambda: NS(n8n_workflows=(workflow,)),
+        parse_env_file=lambda: env,
+    )
+    starter.docker_manager = NS(execute_compose_command=compose)
+    starter._n8n_restart_converged = lambda: events.append("converged") or True
+    starter.banner = NS(
+        show_status_message=lambda message, level: events.append(level)
+        if level == "error" else None
+    )
+    return starter, events
+
+
+def test_probe_runs_after_the_restart_converged(tmp_path):
+    starter, events = _probe_starter(tmp_path, {"N8N_SOURCE": "container"})
+
+    assert starter._reactivate_n8n_if_needed() is True
+    assert events == [["restart", "n8n"], "converged", _PROBE_RUN]
+
+
+def test_probe_runs_without_a_restart_when_an_api_key_is_set(tmp_path):
+    starter, events = _probe_starter(
+        tmp_path, {"N8N_SOURCE": "container", "N8N_API_KEY": "k"}
+    )
+
+    assert starter._reactivate_n8n_if_needed() is True
+    assert events == [_PROBE_RUN]
+
+
+def test_failed_probe_fails_the_start(tmp_path):
+    starter, events = _probe_starter(
+        tmp_path, {"N8N_SOURCE": "container", "N8N_API_KEY": "k"}, run_result=1
+    )
+
+    assert starter._reactivate_n8n_if_needed() is False
+    assert events == [_PROBE_RUN, "error"]
+
+
+@pytest.mark.parametrize(
+    ("source", "probe"), [("container", False), ("disabled", True)]
+)
+def test_probe_is_skipped_when_nothing_asks_for_it(tmp_path, source, probe):
+    starter, events = _probe_starter(
+        tmp_path, {"N8N_SOURCE": source, "N8N_API_KEY": "k"}, probe=probe
+    )
+
+    assert starter._reactivate_n8n_if_needed() is True
+    assert events == []
 
 
 def test_reactivate_n8n_reports_restart_failure(tmp_path):
     import start
 
-    active = NS(active="true", source_path=tmp_path / "x")
+    active = NS(active="true", source_path=tmp_path / "x", webhooks=())
     starter = start.AtlasStarter.__new__(start.AtlasStarter)
     starter.config_parser = NS(
         load_consumer_config=lambda: NS(n8n_workflows=(active,)),
@@ -159,7 +226,7 @@ def test_reactivate_n8n_fails_closed_when_configuration_cannot_be_read(
 def test_reactivate_n8n_waits_for_healthy_container(tmp_path, poll_result, expected):
     import start
 
-    active = NS(active="true", source_path=tmp_path / "x")
+    active = NS(active="true", source_path=tmp_path / "x", webhooks=())
     starter = start.AtlasStarter.__new__(start.AtlasStarter)
     starter.config_parser = NS(
         load_consumer_config=lambda: NS(n8n_workflows=(active,)),

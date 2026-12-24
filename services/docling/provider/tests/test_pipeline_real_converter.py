@@ -106,3 +106,23 @@ def test_ordinary_tiff_converts_on_the_pinned_pillow(tmp_path, compression):
     pages = list(result.document.pages.values())
     assert len(pages) == 1
     assert (round(pages[0].size.width), round(pages[0].size.height)) == (400, 200)
+
+
+def test_zip_expansion_is_bounded_by_max_file_size(tmp_path):
+    """Docling 2.144 expands ZIP input; the processors pass the upload limit."""
+    import zipfile
+
+    from docling.datamodel.base_models import ConversionStatus
+    from docling.exceptions import ConversionError
+
+    settings = pipeline.resolve_pipeline_settings(use_ocr="never", table_mode="fast", device="cpu")
+    converter = pipeline.build_converter(settings)
+    small, bomb = tmp_path / "small.zip", tmp_path / "bomb.zip"
+    with zipfile.ZipFile(small, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("note.md", "# Atlas")
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("note.md", "a" * (2 << 20))
+
+    assert converter.convert(small, max_file_size=1 << 20).status == ConversionStatus.SUCCESS
+    with pytest.raises(ConversionError, match="exceeds the max_file_size limit"):
+        converter.convert(bomb, max_file_size=1 << 20)

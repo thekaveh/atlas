@@ -111,6 +111,14 @@ curl -s "http://localhost:${LITELLM_PORT}/v1/rerank" \
 # → {"results": [{"index": 0, "relevance_score": ...}, ...]}
 ```
 
+An opt-in live test sends such a request through LiteLLM and checks the ranking. It needs a running stack with `TEI_RERANKER_SOURCE` enabled. It is skipped unless both `ATLAS_*` variables are set. Run it in the same shell, which already holds the port and the key:
+
+```bash
+ATLAS_LITELLM_LIVE_ENDPOINT=http://localhost:${LITELLM_PORT} \
+ATLAS_LITELLM_LIVE_API_KEY="${LITELLM_MASTER_KEY}" \
+uv run --project bootstrapper pytest bootstrapper/tests/test_tei_rerank_litellm_registration.py -m live -q
+```
+
 - **Provider prefix.** `/rerank` is the Cohere-shaped API (`{query, documents}`), not an OpenAI modality. LiteLLM registers TEI through the **`huggingface/`** rerank provider, which translates the request into TEI's `{query, texts}`. The `infinity`, `jina` and `cohere` prefixes send `{query, documents}`, which TEI rejects, so `huggingface/` is pinned.
 - **Backend adapter vs LiteLLM.** The backend `/lightrag/rerank` adapter serves LightRAG's client shape. LiteLLM `/v1/rerank` is the standard path for other consumers. No TEI API key is needed: TEI is unauthenticated in-network, and init writes the endpoint into `config.yaml`.
 

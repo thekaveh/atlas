@@ -166,8 +166,8 @@ def test_the_response_cache_serves_embeddings_and_chat_only_on_opt_in():
 
 
 def test_the_redis_docs_name_the_evictable_coordination_leases():
-    """volatile-lru evicts any TTL key, and two leases carry one: an evicted
-    lease lets a second worker claim a running job. The manifest called what
+    """volatile-lru evicts any TTL key. An evicted lease let a second worker
+    claim a running job, so the leases carry no TTL. The manifest called what
     a cap sheds "recomputable data" (#1040)."""
     backend = REPO_ROOT / "services" / "backend" / "app" / "app"
     rag_store = (backend / "rag_ingestion" / "store.py").read_text(encoding="utf-8")
@@ -185,6 +185,23 @@ def test_the_redis_docs_name_the_evictable_coordination_leases():
     text = {e["name"]: e["description"] for e in manifest["env"]}
     assert "recomputable" not in text["REDIS_MAXMEMORY"]
     assert "leases" in text["REDIS_MAXMEMORY"] and "leases" in text["REDIS_MAXMEMORY_POLICY"]
+
+
+def test_the_redis_docs_say_which_rag_keys_a_memory_cap_can_evict():
+    """An unfinished RAG job record carries no TTL, so the warning against a
+    cap is gone. The key that proves a collection write still carries one, and
+    losing it mid-write blocks the collection (#2287)."""
+    store = (REPO_ROOT / "services/backend/app/app/rag_ingestion/store.py").read_text(encoding="utf-8")
+    assert "put_record(KEYS[1], blob, record" in store
+    readme = (REPO_ROOT / "services" / "redis" / "README.md").read_text(encoding="utf-8")
+    assert "Do not set `REDIS_MAXMEMORY`" not in readme
+    rows = {line.split("|")[1].strip(): line for line in readme.splitlines() if line.startswith("| `atlas:rag:")}
+    assert "None while the job is unfinished" in rows["`atlas:rag:ingestions:<id>`, `atlas:rag:idempotency:<key>`"]
+    assert "operator recovery" in rows["`atlas:rag:publication:<target>`"]
+    manifest = yaml.safe_load((REPO_ROOT / "services" / "redis" / "service.yml").read_text())
+    text = {e["name"]: e["description"] for e in manifest["env"]}
+    assert "finished RAG jobs" in text["REDIS_MAXMEMORY"]
+    assert "finished RAG jobs" in text["REDIS_MAXMEMORY_POLICY"]
 
 
 def _redis_password_script() -> str:

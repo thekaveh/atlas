@@ -8,7 +8,7 @@ capabilities:
   - name: "LiteLLM-backed messaging agent gateway"
     status: partial
     verification: tested
-    note: "Atlas injects the LiteLLM key, and openclaw-init points the bundled litellm provider at http://litellm:4000 when its baseUrl is unset. Messaging channels and approvals require onboarding and are not exercised against live platforms."
+    note: "Atlas injects a LiteLLM virtual key for the models listed at the last start. Init points the bundled litellm provider at http://litellm:4000 when its baseUrl is unset. Messaging channels and approvals require onboarding and are not exercised against live platforms."
   - name: "Container and operator-host sources"
     status: partial
     verification: tested
@@ -72,6 +72,10 @@ env:
     default: ""
     secret: true
     description: "Auto-generated bearer token for the OpenClaw gateway API and dashboard; kept once set. The gateway binds to the LAN interface and refuses to do so without a token. Left empty, it would mint an unreadable per-start token."
+  - name: OPENCLAW_LITELLM_API_KEY
+    default: ""
+    secret: true
+    description: "LiteLLM virtual key for OpenClaw; auto-generated. openclaw-init registers it at every start, limited to the models LiteLLM lists at that time. The gateway receives this key instead of LITELLM_MASTER_KEY."
   - name: OPENCLAW_LOCALHOST_PORT
     default: "63065"
     description: "Host port for the localhost source variant (its own slot, separate from OPENCLAW_GATEWAY_PORT). URL is derived at compose-render time as http://host.docker.internal:63065."

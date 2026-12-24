@@ -538,11 +538,15 @@ def test_backup_readme_matches_the_built_image_and_baked_openssl_contract() -> N
     # baked after the updates, so runtime never resolves it from a repository and
     # an Alpine package rotation cannot break the build (#2282).
     assert "RUN apk upgrade --no-cache" in dockerfile
-    assert "apk add --no-cache 'openssl>=3.5.9-r1'" in dockerfile
+    assert (
+        "apk add --no-cache 'openssl>=3.5.9-r1' curl=8.23.0-r0 \\\n"
+        "    && rm -f /usr/local/bin/gosu\n"
+    ) in dockerfile
     expected_claims = (
         "`${PROJECT_NAME}-backup:local`",
         f"`{pinned_base}`",
         "`openssl>=3.5.9-r1`",
+        "`curl=8.23.0-r0`",
     )
     for expected in expected_claims:
         assert expected in readme
@@ -676,11 +680,10 @@ _FAKE_WGET = r"""#!/bin/sh
 echo "$*" >>"$WGET_LOG"
 out=/dev/null method=GET
 while [ "$#" -gt 1 ]; do
-  case "$1" in -O) out=$2; shift ;; --method=*) method=${1#--method=} ;; --post-data=*) method=POST ;; esac
+  case "$1" in -O) out=$2; shift ;; --post-data=*) method=POST ;; esac
   shift
 done
 case "$method:$1" in
-  DELETE:*) : >"$WGET_LOG.cancelled"; printf '{}' >"$out" ;;
   POST:*) printf '{"status":"STARTED"}' >"$out" ;;
   GET:*/v1/meta) printf '{"version":"%s"}' "$WEAVIATE_VERSION" >"$out" ;;
   *) if [ -e "$WGET_LOG.cancelling" ]; then printf '{"status":"CANCELED"}' >"$out"
@@ -690,13 +693,20 @@ esac
 """
 
 
+# The cancel is the one curl call: the image's BusyBox wget has no DELETE (#1376).
+_FAKE_CURL = r"""#!/bin/sh
+echo "$*" >>"$CURL_LOG"
+: >"$WGET_LOG.cancelled"
+"""
+
+
 def test_weaviate_timeout_cancels_exact_owned_backup(tmp_path):
     """A backup still FINALIZING at its deadline is cancelled by DELETE on the
     snapshot ID this run owns, and the cancel settles (#1388)."""
     (tmp_path / "bin").mkdir()
-    wget = tmp_path / "bin" / "wget"
-    wget.write_text(_FAKE_WGET)
-    wget.chmod(0o755)
+    for name, body in (("wget", _FAKE_WGET), ("curl", _FAKE_CURL)):
+        (tmp_path / "bin" / name).write_text(body)
+        (tmp_path / "bin" / name).chmod(0o755)
     version = re.search(r'^EXPECTED_WEAVIATE_VERSION="([^"]+)"', SNAPSHOTS.read_text(), re.M)[1]
     script = f"""
 . '{SNAPSHOTS}'
@@ -707,6 +717,7 @@ capture_database_snapshots '{tmp_path}' 20260101_000000 {"b" * 32}
         ["sh", "-c", script], text=True, capture_output=True, check=False, timeout=60,
         env={"PATH": f"{tmp_path / 'bin'}:{os.environ.get('PATH', '')}",
              "WGET_LOG": str(tmp_path / "wget.log"), "WEAVIATE_VERSION": version,
+             "CURL_LOG": str(tmp_path / "curl.log"),
              "BACKUP_MANIFEST_HMAC_KEY": "5" * 64, "BACKUP_DEPLOYMENT_ID": "atlas-test",
              "BACKUP_NEO4J_SOURCE": "disabled", "BACKUP_WEAVIATE_SOURCE": "container",
              "DATABASE_WEAVIATE_SNAPSHOT_ROOT": str(tmp_path / "weaviate"),
@@ -716,9 +727,8 @@ capture_database_snapshots '{tmp_path}' 20260101_000000 {"b" * 32}
     assert result.returncode == 1, result.stderr
     # The cancel polled through CANCELLING to CANCELED, so it settled.
     assert "backup timed out" in result.stderr and "did not settle" not in result.stderr
-    deletes = [c for c in (tmp_path / "wget.log").read_text().splitlines() if "--method=DELETE" in c]
-    assert deletes == [
-        "-q -O /dev/null --method=DELETE "
+    assert (tmp_path / "curl.log").read_text().splitlines() == [
+        "-fsS -X DELETE -o /dev/null "
         f"http://weaviate:8080/v1/backups/filesystem/atlas-20260101_000000-{'b' * 32}"
     ]
 

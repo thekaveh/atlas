@@ -7,8 +7,10 @@ reads it. Two implementations:
 - ``InMemoryIngestionStore`` — process-local dict; used only when the explicit
   single-process ``BACKEND_STATE_STORE_MODE=memory`` mode is selected.
 - ``RedisIngestionStore`` — JSON blobs under ``atlas:rag:ingestions:<id>`` with a
-  key→id idempotency index; the durable production default. ``redis`` is
-  imported lazily so importing this module does not construct a connection.
+  key→id idempotency index; the durable production default. Both keys carry a
+  TTL only once the job has ended, so a memory cap cannot evict a job in flight.
+  ``redis`` is imported lazily so importing this module does not construct a
+  connection.
 """
 from __future__ import annotations
 
@@ -19,9 +21,10 @@ import re
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from redis_lease import LEASE_LUA, maybe_reap
+from redis_lease import LEASE_LUA, _reap_state, maybe_reap
 from shared_state import backend_state_store_mode, redis_url
 
 from .models import (
@@ -39,6 +42,7 @@ from .models import (
 _DEFAULT_TTL_SECONDS = 7 * 24 * 3600
 _MIN_TTL_SECONDS = 60
 _MAX_TTL_SECONDS = 365 * 24 * 3600
+_STALE_RECORD_GRACE_SECONDS = 3600
 _KEY_PREFIX = "atlas:rag:ingestions:"
 _IDX_PREFIX = "atlas:rag:idempotency:"
 _INDEX_SET = "atlas:rag:ingestion-ids"
@@ -593,6 +597,71 @@ class InMemoryIngestionStore(IngestionStore):
             self._deliveries.pop(ingestion_id, None)
 
 
+# KEYS: v2 index, legacy index. ARGV: index cursor, page size, stale-before
+# timestamp, grace seconds, then the record, pointer and lease key prefixes.
+_REAP_RECORDS_SCRIPT = LEASE_LUA + """
+local page = redis.call('ZRANGEBYSCORE', KEYS[1], ARGV[1], '+inf',
+    'WITHSCORES', 'LIMIT', 0, ARGV[2])
+local reaped = 0
+for i = 1, #page, 2 do
+    local id = page[i]
+    local key = ARGV[5] .. id
+    local ttl = redis.call('TTL', key)
+    if ttl == -2 then
+        redis.call('SREM', KEYS[2], id)
+        redis.call('ZREM', KEYS[1], id)
+    elseif ttl == -1 and not lease_get(ARGV[7] .. id) then
+        -- An unreadable record counts as stale: an error here would repeat on
+        -- this page for ever and stop the cleanup of every later record.
+        local ok, record = pcall(cjson.decode, redis.call('GET', key))
+        if not ok or type(record) ~= 'table' then record = {} end
+        local updated = record.updated_at
+        if type(updated) ~= 'string' or updated < ARGV[3] then
+            redis.call('EXPIRE', key, ARGV[4])
+            local pointer = ARGV[6] .. tostring(record.idempotency_key)
+            if redis.call('GET', pointer) == id then
+                redis.call('EXPIRE', pointer, ARGV[4])
+            end
+            reaped = reaped + 1
+        end
+    end
+end
+local cursor = '0'
+if #page == 2 * tonumber(ARGV[2]) then cursor = '(' .. page[#page] end
+return {cursor, reaped}
+"""
+
+
+def reap_stale_records(client: Any, count: int = 20) -> int:
+    """Expire the records of jobs that will never end (#2287).
+
+    An unfinished record has no TTL. If its worker died for good, or its queue
+    message was lost, nothing else would ever remove it. One call reads one
+    index page, oldest first, and the next call continues from there. A record
+    with no update for the retention period and no live execution lease gets a
+    one-hour TTL, and so does its pointer. Any later save makes both permanent
+    again. Index members whose record is gone are dropped, so the index stays
+    as short as the set of live records.
+    """
+    state = _reap_state.setdefault(_KEY_PREFIX, {"cursor": 0, "next_at": 0.0})
+    stale_before = datetime.now(timezone.utc) - timedelta(seconds=_ttl_seconds())
+    cursor, reaped = client.eval(
+        _REAP_RECORDS_SCRIPT,
+        2,
+        _INDEX_ZSET,
+        _INDEX_SET,
+        state["cursor"],
+        count,
+        stale_before.isoformat(),
+        _STALE_RECORD_GRACE_SECONDS,
+        _KEY_PREFIX,
+        _IDX_PREFIX,
+        _LEASE_PREFIX,
+    )
+    state["cursor"] = cursor
+    return int(reaped)
+
+
 class RedisIngestionStore(IngestionStore):
     # One call can block this long (socket_timeout below); the heartbeat stops
     # retrying a renewal early enough that its last call ends before expiry.
@@ -609,7 +678,21 @@ class RedisIngestionStore(IngestionStore):
         )
         self._ttl_seconds = _ttl_seconds()
 
-    _SCORE_RESERVATION_SCRIPT = """
+    # volatile-lru evicts only keys with a TTL, so a job record, and the
+    # idempotency pointer that names it, get one only when the job ends (#2287).
+    # reap_stale_records() bounds the records of jobs that never end.
+    _PUT_RECORD_SCRIPT = """
+local function put_record(key, blob, record, seconds)
+    if record.status == 'completed' or record.status == 'failed'
+       or record.status == 'cancelled' then
+        redis.call('SET', key, blob, 'EX', seconds)
+    else
+        redis.call('SET', key, blob)
+    end
+end
+"""
+
+    _SCORE_RESERVATION_SCRIPT = _PUT_RECORD_SCRIPT + """
 local DISPATCH_FIELDS = {"dispatch_state", "dispatch_job_id", "dispatch_owner", "dispatch_claimed_at"}
 
 local function is_dedup_candidate(record)
@@ -655,6 +738,7 @@ end
 """
 
     _CREATE_SCRIPT = _SCORE_RESERVATION_SCRIPT + """
+local incoming = cjson.decode(ARGV[2])
 local current_id = redis.call('GET', KEYS[1])
 if current_id then
     local current_blob = redis.call('GET', ARGV[1] .. current_id)
@@ -663,7 +747,6 @@ if current_id then
         local reusable = is_dedup_candidate(current)
         if current.status == 'completed' then
             local targets = current.publication_targets
-            local incoming = cjson.decode(ARGV[2])
             local requested = incoming.publication_targets
             reusable = reusable and targets ~= nil and targets ~= cjson.null
                 and requested ~= nil and requested ~= cjson.null
@@ -683,10 +766,10 @@ end
 local score, score_error = reserve_score(KEYS[3], KEYS[4], KEYS[5], ARGV[4])
 if score_error then return redis.error_reply(score_error) end
 if current_id then redis.call('DEL', KEYS[1]) end
-redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+put_record(KEYS[2], ARGV[2], incoming, ARGV[3])
 redis.call('SADD', KEYS[3], ARGV[4])
 if score then redis.call('ZADD', KEYS[4], 'NX', score, ARGV[4]) end
-redis.call('SET', KEYS[1], ARGV[4], 'EX', ARGV[3])
+put_record(KEYS[1], ARGV[4], incoming, ARGV[3])
 return {1, ARGV[2]}
 """
 
@@ -713,13 +796,13 @@ end
 local blob = cjson.encode(incoming)
 local score, score_error = reserve_score(KEYS[3], KEYS[4], KEYS[5], incoming.id)
 if score_error then return redis.error_reply(score_error) end
-redis.call('SET', KEYS[1], blob, 'EX', ARGV[2])
+put_record(KEYS[1], blob, incoming, ARGV[2])
 redis.call('SADD', KEYS[3], incoming.id)
 if score then redis.call('ZADD', KEYS[4], 'NX', score, incoming.id) end
 if is_dedup_candidate(incoming) then
     local index_owner = redis.call('GET', KEYS[2])
     if not index_owner or index_owner == incoming.id then
-        redis.call('SET', KEYS[2], incoming.id, 'EX', ARGV[2])
+        put_record(KEYS[2], incoming.id, incoming, ARGV[2])
     end
 elseif redis.call('GET', KEYS[2]) == incoming.id then
     redis.call('DEL', KEYS[2])
@@ -727,7 +810,7 @@ end
 return blob
 """
 
-    _CANCEL_SCRIPT = """
+    _CANCEL_SCRIPT = _PUT_RECORD_SCRIPT + """
 local blob = redis.call('GET', KEYS[1])
 if not blob then return false end
 local record = cjson.decode(blob)
@@ -736,13 +819,13 @@ if record.status ~= 'completed' and record.status ~= 'failed'
     record.cancel_requested = true
     record.updated_at = ARGV[1]
     blob = cjson.encode(record)
-    redis.call('SET', KEYS[1], blob, 'EX', ARGV[2])
+    put_record(KEYS[1], blob, record, ARGV[2])
 end
 return blob
 """
 
     # The Lua state literals in the dispatch scripts mirror models.DISPATCH_*/STATUS_*.
-    _DISPATCH_FAILED_SCRIPT = """
+    _DISPATCH_FAILED_SCRIPT = _PUT_RECORD_SCRIPT + """
 local blob = redis.call('GET', KEYS[1])
 if not blob then return false end
 local record = cjson.decode(blob)
@@ -755,7 +838,7 @@ if record.status == 'pending' and claim_matches then
     record.updated_at = ARGV[2]
     table.insert(record.errors, cjson.decode(ARGV[1]))
     blob = cjson.encode(record)
-    redis.call('SET', KEYS[1], blob, 'EX', ARGV[3])
+    put_record(KEYS[1], blob, record, ARGV[3])
     if redis.call('GET', KEYS[2]) == record.id then
         redis.call('DEL', KEYS[2])
     end
@@ -763,7 +846,7 @@ end
 return blob
 """
 
-    _CLAIM_DISPATCH_SCRIPT = """
+    _CLAIM_DISPATCH_SCRIPT = _PUT_RECORD_SCRIPT + """
 local blob = redis.call('GET', KEYS[1])
 if not blob then return 0 end
 local record = cjson.decode(blob)
@@ -778,11 +861,15 @@ record.dispatch_state = 'dispatching'
 record.dispatch_owner = ARGV[1]
 record.updated_at = ARGV[2]
 record.dispatch_claimed_at = ARGV[2]
-redis.call('SET', KEYS[1], cjson.encode(record), 'EX', ARGV[4])
+put_record(KEYS[1], cjson.encode(record), record, ARGV[4])
+-- A resubmit revives a job the reaper had already marked: its pointer must
+-- outlive the reaper's grace too, or a second job could start beside it.
+local pointer = ARGV[5] .. record.idempotency_key
+if redis.call('GET', pointer) == record.id then redis.call('PERSIST', pointer) end
 return 1
 """
 
-    _DISPATCHED_SCRIPT = """
+    _DISPATCHED_SCRIPT = _PUT_RECORD_SCRIPT + """
 local blob = redis.call('GET', KEYS[1])
 if not blob then return false end
 local record = cjson.decode(blob)
@@ -799,7 +886,7 @@ if record.status ~= 'failed' and record.status ~= 'cancelled'
     record.dispatch_claimed_at = cjson.null
     record.updated_at = ARGV[2]
     blob = cjson.encode(record)
-    redis.call('SET', KEYS[1], blob, 'EX', ARGV[3])
+    put_record(KEYS[1], blob, record, ARGV[3])
 end
 return blob
 """
@@ -849,13 +936,13 @@ end
 local blob = cjson.encode(incoming)
 local score, score_error = reserve_score(KEYS[3], KEYS[5], KEYS[6], incoming.id)
 if score_error then return redis.error_reply(score_error) end
-redis.call('SET', KEYS[1], blob, 'EX', ARGV[2])
+put_record(KEYS[1], blob, incoming, ARGV[2])
 redis.call('SADD', KEYS[3], incoming.id)
 if score then redis.call('ZADD', KEYS[5], 'NX', score, incoming.id) end
 if is_dedup_candidate(incoming) then
     local index_owner = redis.call('GET', KEYS[2])
     if not index_owner or index_owner == incoming.id then
-        redis.call('SET', KEYS[2], incoming.id, 'EX', ARGV[2])
+        put_record(KEYS[2], incoming.id, incoming, ARGV[2])
     end
 elseif redis.call('GET', KEYS[2]) == incoming.id then
     redis.call('DEL', KEYS[2])
@@ -1023,6 +1110,8 @@ return 1
         )
 
     def create_if_absent(self, record: IngestionRecord) -> tuple[IngestionRecord, bool]:
+        # Before the write, so a Redis that is full of abandoned records frees them.
+        maybe_reap(self._redis, _KEY_PREFIX, lambda client, _prefix: reap_stale_records(client))
         blob = json.dumps(record.to_dict())
         created, persisted = self._redis.eval(
             self._CREATE_SCRIPT,
@@ -1181,6 +1270,7 @@ return 1
                 updated_at,
                 stale_before,
                 self._ttl_seconds,
+                _IDX_PREFIX,
             )
         )
 

@@ -498,7 +498,7 @@ def test_jupyterhub_advisory_review_records_current_unreachable_paths() -> None:
     ) | spec.interim_advisories
     assert spec.interim_advisories == frozenset(
         {"PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"}
-    )
+    ) | {"CVE-2026-137940", "CVE-2026-145808"}
     assert spec.review_by == date(2027, 2, 9)
     for pin in (
         "diskcache==5.6.3",
@@ -564,6 +564,7 @@ def test_parakeet_gpu_advisory_review_retains_only_unfixed_constraints() -> None
             "PYSEC-2026-3972",
             "PYSEC-2026-4217",
             "PYSEC-2026-4221",
+            "CVE-2026-137940",
         }
     )
     assert spec.review_by == date(2027, 2, 9)
@@ -571,7 +572,7 @@ def test_parakeet_gpu_advisory_review_retains_only_unfixed_constraints() -> None
         "hydra-core==1.3.2",
         "lightning==2.4.0",
         "nemo-toolkit==3.0.0",
-        "transformers==5.16.1",
+        "transformers==5.25.0",
     ):
         assert pin in lock
         assert pin in requirements
@@ -613,13 +614,14 @@ def test_parakeet_gpu_transformers_advisories_are_fixed_not_reviewed() -> None:
         "PYSEC-2026-2288",
         "PYSEC-2026-2289",
         "PYSEC-2026-2290",
+        "CVE-2026-145808",
     }
 
     assert fixed_ids.isdisjoint(spec.reviewed_advisories)
     assert "nemo_toolkit[asr]>=3.0.0,<4.0" in requirements
-    assert "transformers>=5.10.0,<6" in requirements
+    assert "transformers>=5.25.0,<6" in requirements
     assert "nemo-toolkit==3.0.0" in lock
-    assert "transformers==5.16.1" in lock
+    assert "transformers==5.25.0" in lock
     assert "torch==2.13.0" in lock
     assert "cuda-toolkit==13.0.3.0" in lock
 
@@ -1006,11 +1008,9 @@ def test_npm_audit_exceptions_share_the_review_deadline_contract(monkeypatch) ->
     ]
 
 
-def test_npm_audit_reviews_only_the_capped_n8n_zod_advisory() -> None:
-    """The only reviewed npm exception is the capped n8n Zod advisory."""
-    assert audit_runtime_locks.NPM_PROJECT_EXCEPTIONS == {
-        "services/n8n/init/config": (frozenset({"GHSA-mrhx-c7xc-m3w5"}), date(2027, 2, 9)),
-    }
+def test_npm_audit_has_no_reviewed_exception() -> None:
+    """The n8n Zod exception retired with n8n-workflow 2.50.13; a new one needs review."""
+    assert audit_runtime_locks.NPM_PROJECT_EXCEPTIONS == {}
 
 
 def test_pip_audit_retries_only_an_empty_report(tmp_path: Path, monkeypatch) -> None:
@@ -1188,6 +1188,9 @@ def _uv_export_audit_collector(monkeypatch, export_text=None, vulnerable=frozens
         return SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr="")
 
     monkeypatch.setattr(audit_runtime_locks, "run_bounded", run)
+    # These tests cover projection, not advisory review; the real project-wide
+    # exceptions would read as stale against the synthetic reports.
+    monkeypatch.setattr(audit_runtime_locks, "UV_PROJECT_EXCEPTIONS", {})
     return captured
 
 

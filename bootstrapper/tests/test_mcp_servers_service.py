@@ -294,7 +294,7 @@ def test_mcp_database_guardrails_disclose_accepted_privileged_side_effects() -> 
         (prevention["status"], prevention["verification"]),
     ) == (
         (True, True),
-        ((True, cyphers[0]), (True, cyphers[1])),
+        ((False, cyphers[0]), (False, cyphers[1])),
         "apoc.*",
         ("partial", "tested"),
         True,
@@ -305,12 +305,41 @@ def test_mcp_database_guardrails_disclose_accepted_privileged_side_effects() -> 
     _assert_contains(prevention["note"].replace("`", ""), (
         "no dedicated write or administration tool",
         "SELECT functions",
-        "CALL db.* procedures",
-        "Neo4j admin credentials",
-        "administration or write side effects",
+        "six named read-only db.* procedures",
         "argument-free apoc.meta.* calls",
         "restricted atlas_mcp Postgres login",
     ))
+
+
+@pytest.mark.parametrize("cypher", [
+    "CALL db.checkpoint()",
+    'CALL db.createLabel("x")',
+    "MATCH (n) CALL db.checkpoint() RETURN n",
+    "CALL db.labels() YIELD label CALL db.checkpoint()",
+    "CALL `db`.`checkpoint`()",
+    "CALL db . checkpoint()",
+    "CALL db.info()",
+    "CALL db.clearQueryCaches()",
+    "CALL db.stats.clear()",
+    "MATCH (n) CALL/**/db.clearQueryCaches() RETURN n",
+    "MATCH (n) CALL { CALL db.clearQueryCaches() } RETURN n",
+])
+def test_neo4j_read_guard_rejects_procedures_outside_the_allowlist(cypher) -> None:
+    """#2312: the tool holds the Neo4j admin login, so only named procedures run."""
+    assert not _runtime_module().is_safe_neo4j_read(cypher)
+
+
+@pytest.mark.parametrize("cypher", [
+    "CALL db.labels() YIELD label RETURN label",
+    "CALL db.relationshipTypes()",
+    "CALL db.propertyKeys()",
+    "CALL db.schema.visualization()",
+    "CALL db.schema.nodeTypeProperties()",
+    "CALL db.schema.relTypeProperties()",
+    "MATCH (n) CALL { WITH n RETURN 1 AS one } RETURN n, one",
+])
+def test_neo4j_read_guard_accepts_the_allowlisted_procedures(cypher) -> None:
+    assert _runtime_module().is_safe_neo4j_read(cypher)
 
 
 def test_mcp_servers_docs_describe_consumers_guardrails_and_deferred_gateways() -> None:

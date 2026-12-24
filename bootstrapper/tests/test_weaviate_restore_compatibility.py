@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import os
 import secrets
@@ -17,12 +18,14 @@ import subprocess
 import re
 import sys
 import tarfile
+import threading
+import types
 import uuid
 
 import pytest
 import yaml
 
-from tests.test_database_backup_repair_contracts import _shell_function
+from tests.test_database_backup_repair_contracts import _module, _shell_function
 from tests.test_database_volume_backup_contracts import (
     NEO4J_VERSION,
     WEAVIATE_VERSION,
@@ -140,12 +143,11 @@ def test_previous_release_backup_restores_into_the_pinned_image(
 _STATUS_WGET = r"""#!/bin/sh
 out=/dev/null method=GET
 while [ "$#" -gt 1 ]; do
-  case "$1" in -O) out=$2; shift ;; --method=*) method=${1#--method=} ;; --post-data=*) method=POST ;; esac
+  case "$1" in -O) out=$2; shift ;; --post-data=*) method=POST ;; esac
   shift
 done
 printf '%s %s\n' "$method" "$1" >>"$WGET_LOG"
 case "$method:$1" in
-  DELETE:*) : >"$WGET_LOG.cancelled"; printf '{}' >"$out" ;;
   GET:*/v1/meta) printf '{"version":"%s"}' "$WEAVIATE_VERSION" >"$out" ;;
   POST:*)
     mkdir -p "$DATABASE_WEAVIATE_SNAPSHOT_ROOT/$FIXTURE_SNAPSHOT_ID"
@@ -162,19 +164,31 @@ case "$method:$1" in
         { printf '{"status":"SUCCESS","padding":"'; head -c 65536 /dev/zero | tr '\000' x; printf '"}'; } >"$out"
         ;;
       failed) printf '{"status":"FAILED"}' >"$out" ;;
+      unfinished) printf '{"status":"TRANSFERRING"}' >"$out" ;;
       *) printf '{"status":"SUCCESS"}' >"$out" ;;
     esac
     ;;
 esac
 """
 
+# The cancel uses curl (#1376); this logs it in the format of the wget calls.
+_CANCEL_CURL = r"""#!/bin/sh
+for last; do :; done
+printf 'DELETE %s\n' "$last" >>"$WGET_LOG"
+: >"$WGET_LOG.cancelled"
+"""
 
-def _weaviate_status_capture(tmp_path: Path, mode: str, version: str | None = None):
+
+def _weaviate_status_capture(
+    tmp_path: Path, mode: str, version: str | None = None, cancel_url: str | None = None
+):
+    """With ``cancel_url`` the real curl cancels at that server, after no wait."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    wget = bin_dir / "wget"
-    wget.write_text(_STATUS_WGET, encoding="utf-8")
-    wget.chmod(0o755)
+    fakes = {"wget": _STATUS_WGET} if cancel_url else {"wget": _STATUS_WGET, "curl": _CANCEL_CURL}
+    for name, body in fakes.items():
+        (bin_dir / name).write_text(body, encoding="utf-8")
+        (bin_dir / name).chmod(0o755)
     work = tmp_path / "work"
     work.mkdir()
     log = tmp_path / "wget.log"
@@ -192,7 +206,9 @@ def _weaviate_status_capture(tmp_path: Path, mode: str, version: str | None = No
              "BACKUP_MANIFEST_HMAC_KEY": "5" * 64, "BACKUP_DEPLOYMENT_ID": "atlas-test",
              "BACKUP_NEO4J_SOURCE": "disabled", "BACKUP_WEAVIATE_SOURCE": "container",
              "DATABASE_WEAVIATE_SNAPSHOT_ROOT": str(tmp_path / "weaviate"),
-             "BACKUP_COMMAND_TIMEOUT_SECONDS": "5", "BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS": "5"},
+             "WEAVIATE_URL": cancel_url or "http://weaviate:8080",
+             "BACKUP_COMMAND_TIMEOUT_SECONDS": "0" if cancel_url else "5",
+             "BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS": "5"},
     )
     return result, work, log.read_text().splitlines(), snapshot_id
 
@@ -236,7 +252,66 @@ def test_weaviate_capture_preserves_successful_status_response(tmp_path: Path):
                      f"GET http://weaviate:8080/v1/backups/filesystem/{snapshot_id}"]
 
 
-@pytest.mark.parametrize("method", ["POST", "GET", "DELETE"])
+@pytest.mark.parametrize(("status", "settles"), [(204, True), (422, False), (500, False)])
+def test_weaviate_cancel_over_http_never_hides_the_timeout(tmp_path: Path, status: int, settles: bool):
+    """The real curl cancels a mock Weaviate. A refused cancel only adds a
+    warning after the timeout error (#1376)."""
+    requests: list[tuple[str, str | None]] = []
+
+    class MockWeaviate(BaseHTTPRequestHandler):
+        def do_DELETE(self) -> None:
+            requests.append((self.path, self.headers.get("Authorization")))
+            if settles:
+                (tmp_path / "wget.log.cancelled").touch()
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), MockWeaviate) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        result, _work, _calls, snapshot_id = _weaviate_status_capture(
+            tmp_path, "unfinished", cancel_url=f"http://127.0.0.1:{server.server_port}"
+        )
+        server.shutdown()
+
+    # Weaviate allows anonymous access on the stack network, so no credential is sent.
+    assert requests == [(f"/v1/backups/filesystem/{snapshot_id}", None)]
+    assert result.returncode == 1
+    assert result.stderr.splitlines()[0] == "backup: Weaviate backup timed out"
+    assert ("cancellation did not settle" in result.stderr) is not settles
+
+
+def test_staged_restore_timeout_keeps_its_error_and_removes_the_container(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """The staged image has no DELETE client. Its failed cancel request replaced
+    the timeout error; removing the container is what stops the restore (#1376)."""
+    module = _module()
+    coordinator = module.DatabaseCoordinator(tmp_path, token="a" * 32, timeout=5)
+    monkeypatch.setattr(module.DatabaseCoordinator, "data_timeout", 0)
+    coordinator._start_owned = lambda *_args: "staged-weaviate"
+    coordinator._wait_exec = lambda *_args, **_kwargs: ""
+    events: list[str] = []
+
+    def run(command, **_kwargs):
+        method = "DELETE" if "--method=DELETE" in command else "POST"
+        events.append(method)
+        return subprocess.CompletedProcess(
+            command, int(method == "DELETE"), '{"status":"STARTED"}', ""
+        )
+
+    coordinator.runner = types.SimpleNamespace(
+        create_volume=lambda _role: "stage-volume", run=run, remove_container=events.append
+    )
+    with pytest.raises(module.ContractError, match="restore timed out"):
+        coordinator.validate_weaviate_stage("artifacts", "stage", "snapshot")
+    assert events == ["POST", "staged-weaviate"]
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
 def test_weaviate_request_preserves_transport_error_in_condition(tmp_path: Path, method: str):
     response = tmp_path / "response"
     harness = (

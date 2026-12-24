@@ -33,6 +33,16 @@ _SQL_FORBIDDEN = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+# The tool holds the Neo4j admin login, and a read session does not block
+# administration procedures such as db.clearQueryCaches (#2312). Every
+# `CALL <name>` in a statement must name one of these.
+_NEO4J_READ_PROCEDURES = frozenset({
+    "db.labels", "db.relationshiptypes", "db.propertykeys",
+    "db.schema.visualization", "db.schema.nodetypeproperties",
+    "db.schema.reltypeproperties",
+})
+_APOC_META_PROCEDURES = frozenset({"apoc.meta.schema", "apoc.meta.stats", "apoc.meta.data"})
+_CYPHER_CALL_NAME = re.compile(r"\bcall\s+([a-z0-9_.]+)", re.IGNORECASE)
 _CYPHER_FORBIDDEN = re.compile(
     r"\b("
     r"call\s+dbms|call\s+apoc\.periodic|create|delete|detach|drop|load\s+csv|"
@@ -178,6 +188,11 @@ def is_safe_postgres_read(sql: str) -> bool:
     return _SQL_FORBIDDEN.search(statement) is None
 
 
+def _calls_only_read_procedures(lowered: str) -> bool:
+    allowed = _NEO4J_READ_PROCEDURES | _APOC_META_PROCEDURES
+    return all(name in allowed for name in _CYPHER_CALL_NAME.findall(lowered))
+
+
 def is_safe_neo4j_read(cypher: str) -> bool:
     statement = _without_comments(cypher, dialect="cypher")
     if not statement or ";" in statement:
@@ -192,13 +207,15 @@ def is_safe_neo4j_read(cypher: str) -> bool:
         return False
     if "apoc" in lowered and not _APOC_SCHEMA_CALL.fullmatch(normalized):
         return False
+    if not _calls_only_read_procedures(lowered):
+        return False
     return _CYPHER_FORBIDDEN.search(normalized) is None
 
 
 def bounded_neo4j_cypher(cypher: str) -> str:
     statement = _without_comments(cypher, dialect="cypher")
-    # A standalone procedure call (`CALL db.*` / `CALL apoc.meta.*`, allowed by
-    # is_safe_neo4j_read for the schema tools) CANNOT be wrapped in a
+    # A standalone procedure call (the named `CALL db.*` / `CALL apoc.meta.*`
+    # reads that is_safe_neo4j_read allows) CANNOT be wrapped in a
     # `CALL { … } RETURN *` subquery: inside a subquery a procedure needs an
     # explicit YIELD, and the unit subquery yields no variables, so Neo4j rejects
     # `CALL { CALL db.schema.visualization() } RETURN *` at parse time — which

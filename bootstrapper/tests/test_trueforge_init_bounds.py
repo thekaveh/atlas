@@ -722,15 +722,14 @@ def test_overlapping_successes_preserve_both_candidates_then_converge():
 
 
 @pytest.mark.parametrize("all_keys_down", [False, True])
-def test_unavailable_inventory_defers_retirement_and_preserves_seeding(all_keys_down):
+def test_unavailable_inventory_defers_retirement_but_a_failed_mint_stops(all_keys_down):
     server = _RotationStack()
     server.inventory_unavailable = True
     server.key_api_down = all_keys_down
     try:
         result = _run_rotation(server)
-        assert result.returncode == 0
-        expected = SECRET_ENV["LITELLM_MASTER_KEY"] if all_keys_down else server.generated[-1]
-        assert server.active_key == expected
+        assert (result.returncode != 0) is all_keys_down
+        assert server.active_key == ("sk-legacy-do-not-print" if all_keys_down else server.generated[-1])
         assert "retirement deferred" in result.stdout + result.stderr
         assert not server.deleted
     finally:

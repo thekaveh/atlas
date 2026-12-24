@@ -311,6 +311,7 @@ Some bootstrapper tests need an opt-in variable:
 - `ATLAS_TEST_NATIVE_POSTGRES_BIN=<PostgreSQL bin directory>` runs the native role-ownership and restore settings-copy SQL drills. CI sets it in the lint and python-floor jobs.
 - `ATLAS_LIVE_STACK=1` runs `test_live_catalog_sync.py` against the running stack.
 - `ATLAS_VLLM_METAL_LIVE=1` runs the live vLLM Metal smoke in `test_vllm_metal_manager.py -m live` on Apple Silicon.
+- `ATLAS_LITELLM_LIVE_ENDPOINT=<url>` and `ATLAS_LITELLM_LIVE_API_KEY=<key>` run the TEI rerank check through LiteLLM in `test_tei_rerank_litellm_registration.py -m live`.
 - `ATLAS_COMFYUI_MPS_LIVE=1` runs the live ComfyUI MPS smoke in `test_comfyui_mps_manager.py -m live` on Apple Silicon.
 - `ATLAS_DOCKER_LIVE=1` runs the rebuild proof in `test_source_drift_rebuild.py`. It needs Docker and Git.
 - `ATLAS_COMFYUI_LIVE_ENDPOINT=<url>` runs the Krea 2 and Hunyuan3D live smokes against a running ComfyUI.

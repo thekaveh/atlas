@@ -2,7 +2,8 @@
 # carry a concrete risk statement, and expire; scripts.container_security rejects
 # broad, undocumented, duplicate, or stale entries before a scan can run.
 #
-# Current status (2026-12-19, #2300): 398 rows; every row expires 2027-02-12; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
+# Current status (2026-12-23, #2194): 536 rows; 529 expire 2027-02-12 and 7 expire 2027-03-08; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
+# 138 rows cover the apache/airflow:3.4.1 build base, accepted by the owner on 2026-12-23 (#2194).
 # 8 rows cover the Silo RELEASE.2026-11-12 server image, accepted by the owner on 2026-12-18 (#2300). The owner renewed the
 # rows that expired on 2026-11-30 on 2026-11-14 (#2043, #2047). The counts and dates in
 # the review notes below are historical.
@@ -6176,3 +6177,1938 @@ vulnerabilities:
       reach the stack. Fixed in Go 1.27.5 and golang.org/x/net 0.64.0, which this
       upstream build does not carry. Accepted by the owner on 2026-12-18 (#2300);
       remove when a Silo release ships Go 1.27.5 or later.
+
+  # apache/airflow:3.4.1 build base (#2194), measured on 2026-12-23 with Trivy
+  # 0.74.0 on linux/amd64 and linux/arm64: 51 advisories that the Atlas build
+  # removes, and 87 that have no fixed Debian package yet.
+  - id: CVE-2013-7445
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2019-19449
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2019-19814
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2021-3847
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2021-3864
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2024-21803
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2024-58015
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2025-69720
+    purls:
+      - "pkg:deb/debian/libncurses6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libncurses6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libncursesw6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libncursesw6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libtinfo6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libtinfo6@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/ncurses-base@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/ncurses-bin@6.5%2B20250216-2%2Bdeb13u0%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libncurses6 6.5+20250216-2+deb13u0+dhi6 and 4 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      No shipped DAG or init script runs a terminal UI. Airflow is off by
+      default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-0004
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-102554
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      guava 32.0.1-jre is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-105437
+    purls:
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      git 1:2.47.3-0+deb13u1+dhi4 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. Atlas configures no git DAG
+      bundle and never calls git in this image. Airflow is off by default
+      (AIRFLOW_SOURCE=disabled), its host port binds to loopback by default,
+      and its containers run as the unprivileged airflow user. Owner-approved
+      on 2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-106553
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-106555
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-106583
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-111760
+    purls:
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      git 1:2.47.3-0+deb13u1+dhi4 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. Atlas configures no git DAG
+      bundle and never calls git in this image. Airflow is off by default
+      (AIRFLOW_SOURCE=disabled), its host port binds to loopback by default,
+      and its containers run as the unprivileged airflow user. Owner-approved
+      on 2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-113351
+    purls:
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libexpat1 2.9.0-1~deb13u1+dhi5 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. No
+      shipped DAG or init script parses XML with this library; an operator's
+      DAG could. Airflow is off by default (AIRFLOW_SOURCE=disabled), its host
+      port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-114466
+    purls:
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/git@2.47.3-0%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      git 1:2.47.3-0+deb13u1+dhi4 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. Atlas configures no git DAG
+      bundle and never calls git in this image. Airflow is off by default
+      (AIRFLOW_SOURCE=disabled), its host port binds to loopback by default,
+      and its containers run as the unprivileged airflow user. Owner-approved
+      on 2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-115506
+    purls:
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libexpat1 2.9.0-1~deb13u1+dhi5 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. No
+      shipped DAG or init script parses XML with this library; an operator's
+      DAG could. Airflow is off by default (AIRFLOW_SOURCE=disabled), its host
+      port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-117610
+    purls:
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libexpat1 2.9.0-1~deb13u1+dhi5 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. No
+      shipped DAG or init script parses XML with this library; an operator's
+      DAG could. Airflow is off by default (AIRFLOW_SOURCE=disabled), its host
+      port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-118370
+    purls:
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libexpat1 2.9.0-1~deb13u1+dhi5 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. No
+      shipped DAG or init script parses XML with this library; an operator's
+      DAG could. Airflow is off by default (AIRFLOW_SOURCE=disabled), its host
+      port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-119373
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-119374
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-119379
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-119586
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-12064
+    purls:
+      - "pkg:deb/debian/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      curl 8.14.1-2+deb13u7+dhi2 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      Compose healthcheck calls curl on localhost only. Airflow is off by
+      default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-137717
+    purls:
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      krb5-user 1.21.3-5+deb13u2+dhi1 and 8 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. Atlas
+      configures no Kerberos realm, KDC or kadmind for Airflow. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-137992
+    purls:
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1-dev@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libexpat1@2.9.0-1~deb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libexpat1 2.9.0-1~deb13u1+dhi5 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. No
+      shipped DAG or init script parses XML with this library; an operator's
+      DAG could. Airflow is off by default (AIRFLOW_SOURCE=disabled), its host
+      port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-139082
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-139120
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-139706
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-139738
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-139795
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-142930
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-143060
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-143188
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143230
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143240
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143286
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143400
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-143470
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143471
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143483
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143506
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143579
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143633
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143661
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-143763
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-144713
+    purls:
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      krb5-user 1.21.3-5+deb13u2+dhi1 and 8 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. Atlas
+      configures no Kerberos realm, KDC or kadmind for Airflow. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-144715
+    purls:
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/krb5-user@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libgssrpc4t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5clnt-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkadm5srv-mit12@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkdb5-10t64@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2%2Bdhi1?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      krb5-user 1.21.3-5+deb13u2+dhi1 and 8 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. Atlas
+      configures no Kerberos realm, KDC or kadmind for Airflow. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-145924
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-145925
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-145930
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-145989
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146001
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146021
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146023
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146025
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146044
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146046
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146066
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146072
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146074
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146082
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146101
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146102
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146115
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146141
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146151
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146153
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146163
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146167
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146170
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146174
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146176
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146195
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146199
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146200
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146203
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146206
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146209
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146212
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146213
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146214
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146227
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146231
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146232
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146233
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146234
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146238
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-146253
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146267
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146271
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146272
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146275
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146288
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146289
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146294
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146295
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-146838
+    purls:
+      - "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6%2Bdhi0?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u6%2Bdhi0?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libc-dev-bin@2.41-12%2Bdeb13u6%2Bdhi0?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libc-dev-bin@2.41-12%2Bdeb13u6%2Bdhi0?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libc-l10n@2.41-12%2Bdeb13u6%2Bdhi0?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/libc6-dev@2.41-12%2Bdeb13u6%2Bdhi0?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libc6-dev@2.41-12%2Bdeb13u6%2Bdhi0?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6%2Bdhi0?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libc6@2.41-12%2Bdeb13u6%2Bdhi0?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/locales@2.41-12%2Bdeb13u6%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libc-bin 2.41-12+deb13u6+dhi0 and 5 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in character-set conversion, and no shipped DAG or init script
+      calls iconv. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-150135
+    purls:
+      - "pkg:deb/debian/sudo@1.9.16p2-3%2Bdeb13u5%2Bdhi0?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sudo@1.9.16p2-3%2Bdeb13u5%2Bdhi0?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      sudo 1.9.16p2-3+deb13u5+dhi0 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan (fixed in
+      1.9.16p2-3+deb13u8). services/airflow/build/Dockerfile runs apt-get
+      upgrade, and the scan of the built image on 2026-12-23 does not report
+      it. The exception only lets the base scan pass. Owner-approved on
+      2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-150246
+    purls:
+      - "pkg:deb/debian/login.defs@4.17.4-2%2Bdeb13u1%2Bdhi0?arch=all&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/passwd@4.17.4-2%2Bdeb13u1%2Bdhi0?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/passwd@4.17.4-2%2Bdeb13u1%2Bdhi0?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      login.defs and passwd 1:4.17.4-2+deb13u1+dhi0 in the Debian 13 layer of
+      the pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 1:4.17.5-0+deb13u1). services/airflow/build/Dockerfile runs
+      apt-get upgrade, and the scan of the built image on 2026-12-23 does not
+      report it. The exception only lets the base scan pass. Owner-approved on
+      2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-154739
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-154740
+    purls:
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2%2Bdhi6?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsqlite3-0 3.46.1-7+deb13u2+dhi6 and 1 related package(s) in the
+      Debian 13 layer of the pinned apache/airflow:3.4.1 base. Debian had no
+      fixed package on 2026-12-23, so the image Atlas builds carries it too.
+      Airflow's metadata database is Postgres, and no shipped DAG opens a
+      SQLite file. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-16742
+    purls:
+      - "pkg:deb/debian/libsystemd0@257.13-1~deb13u1%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsystemd0@257.13-1~deb13u1%2Bdhi2?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libudev1@257.13-1~deb13u1%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libudev1@257.13-1~deb13u1%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libsystemd0 257.13-1~deb13u1+dhi2 and 1 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in systemd-homed, and the containers do not run systemd. Airflow
+      is off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-23102
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-24882
+    purls:
+      - "pkg:deb/debian/dirmngr@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/dirmngr@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/gnupg-l10n@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/gnupg2@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/gnupg@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/gpg-agent@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/gpg-agent@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgsm@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgsm@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgv@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/gpgv@2.4.7-21%2Bdeb13u1%2Bdhi5?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      dirmngr 2.4.7-21+deb13u1+dhi5 and 8 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in tpm2daemon, and the containers have no TPM device. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-31568
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-46279
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-54369
+    purls:
+      - "pkg:deb/debian/libacl1@2.3.2-2%2Bdeb13u0%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libacl1@2.3.2-2%2Bdeb13u0%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libacl1 2.3.2-2+deb13u0+dhi2 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. The flaw needs a privileged
+      process to follow an attacker's symlink. Airflow is off by default
+      (AIRFLOW_SOURCE=disabled), its host port binds to loopback by default,
+      and its containers run as the unprivileged airflow user. Owner-approved
+      on 2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-58471
+    purls:
+      - "pkg:deb/debian/wget@1.25.0-2%2Bdeb13u0%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/wget@1.25.0-2%2Bdeb13u0%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      wget 1.25.0-2+deb13u0+dhi2 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. No shipped DAG or init script
+      calls wget. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-58472
+    purls:
+      - "pkg:deb/debian/wget@1.25.0-2%2Bdeb13u0%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/wget@1.25.0-2%2Bdeb13u0%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      wget 1.25.0-2+deb13u0+dhi2 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. No shipped DAG or init script
+      calls wget. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-59999
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-60000
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-60002
+    purls:
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=amd64&distro=debian-13.8&epoch=1"
+      - "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4%2Bdhi3?arch=arm64&distro=debian-13.8&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      openssh-client 1:10.0p1-7+deb13u4+dhi3 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No SSH server
+      runs, and no shipped DAG, script or connection uses SSH. Airflow is off
+      by default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-6653
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-68497
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      jackson-databind 2.18.8 is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-72042
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-74860
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-76642
+    purls:
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libblkid1 2.41.5-0+deb13u1+dhi3 and 5 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in mount or nsenter used with elevated rights, which the airflow
+      user lacks. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-78408
+    purls:
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libblkid1 2.41.5-0+deb13u1+dhi3 and 5 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in mount or nsenter used with elevated rights, which the airflow
+      user lacks. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-78409
+    purls:
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libblkid1 2.41.5-0+deb13u1+dhi3 and 5 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in mount or nsenter used with elevated rights, which the airflow
+      user lacks. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-78410
+    purls:
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libblkid1 2.41.5-0+deb13u1+dhi3 and 5 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in mount or nsenter used with elevated rights, which the airflow
+      user lacks. Airflow is off by default (AIRFLOW_SOURCE=disabled), its
+      host port binds to loopback by default, and its containers run as the
+      unprivileged airflow user. Owner-approved on 2026-12-23 (#2194). Remove
+      at the next Airflow base bump.
+  - id: CVE-2026-8458
+    purls:
+      - "pkg:deb/debian/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/curl@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7%2Bdhi2?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      curl 8.14.1-2+deb13u7+dhi2 and 1 related package(s) in the Debian 13
+      layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      Compose healthcheck calls curl on localhost only. Airflow is off by
+      default (AIRFLOW_SOURCE=disabled), its host port binds to loopback by
+      default, and its containers run as the unprivileged airflow user.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-86138
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-86140
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-86142
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-86143
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-86144
+    purls:
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3+dhi3 in the Debian 13 layer
+      of the pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. No shipped DAG or
+      init script parses XML with this library; an operator's DAG could.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-89407
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      jackson-core 2.18.8 is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-89425
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      jackson-core 2.18.8 is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-89675
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-90315
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-91094
+    purls:
+      - "pkg:deb/debian/dpkg@1.22.22%2Bdeb13u0%2Bdhi3?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/dpkg@1.22.22%2Bdeb13u0%2Bdhi3?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      dpkg 1.22.22+deb13u0+dhi3 in the Debian 13 layer of the pinned
+      apache/airflow:3.4.1 base. Debian had no fixed package on 2026-12-23, so
+      the image Atlas builds carries it too. The flaw needs a crafted source
+      package, and nothing unpacks one at runtime. Airflow is off by default
+      (AIRFLOW_SOURCE=disabled), its host port binds to loopback by default,
+      and its containers run as the unprivileged airflow user. Owner-approved
+      on 2026-12-23 (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-91776
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      jackson-databind 2.18.8 is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-91777
+    paths:
+      - "home/airflow/.local/lib/python3.13/site-packages/ray/jars/ray_dist.jar"
+    expired_at: 2027-02-12
+    statement: >-
+      jackson-databind 2.18.8 is inside ray/jars/ray_dist.jar in the pinned
+      apache/airflow:3.4.1 base, reported by the remote base scan.
+      services/airflow/build/Dockerfile deletes ray/jars, because Airflow
+      never starts a Ray Java worker, so the image Atlas builds and runs does
+      not contain the jar. The exception only lets the base scan pass.
+      Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow base
+      bump.
+  - id: CVE-2026-9538
+    purls:
+      - "pkg:deb/debian/libperl5.40@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/libperl5.40@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8"
+      - "pkg:deb/debian/perl-modules-5.40@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=all&distro=debian-13.8"
+      - "pkg:deb/debian/perl@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=amd64&distro=debian-13.8"
+      - "pkg:deb/debian/perl@5.40.1-6%2Bdeb13u1%2Bdhi4?arch=arm64&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      libperl5.40 5.40.1-6+deb13u1+dhi4 and 3 related package(s) in the Debian
+      13 layer of the pinned apache/airflow:3.4.1 base. Debian had no fixed
+      package on 2026-12-23, so the image Atlas builds carries it too. The
+      flaw is in Archive::Tar, and no shipped DAG or init script runs Perl.
+      Airflow is off by default (AIRFLOW_SOURCE=disabled), its host port binds
+      to loopback by default, and its containers run as the unprivileged
+      airflow user. Owner-approved on 2026-12-23 (#2194). Remove at the next
+      Airflow base bump.
+  - id: CVE-2026-98118
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base. Debian had no fixed package on
+      2026-12-23, so the image Atlas builds carries it too. The package holds
+      C headers for compiling; containers run the host's kernel. Airflow is
+      off by default (AIRFLOW_SOURCE=disabled), its host port binds to
+      loopback by default, and its containers run as the unprivileged airflow
+      user. Owner-approved on 2026-12-23 (#2194). Remove at the next Airflow
+      base bump.
+  - id: CVE-2026-98364
+    purls:
+      - "pkg:deb/debian/linux-libc-dev@6.12.121-1%2Bdeb13u0%2Bdhi0?arch=all&distro=debian-13.8"
+    expired_at: 2027-02-12
+    statement: >-
+      linux-libc-dev 6.12.121-1+deb13u0+dhi0 in the Debian 13 layer of the
+      pinned apache/airflow:3.4.1 base, reported by the remote base scan
+      (fixed in 6.12.122-1). The package holds C headers for compiling, not a
+      running kernel. services/airflow/build/Dockerfile runs apt-get upgrade,
+      and the scan of the built image on 2026-12-23 does not report it. The
+      exception only lets the base scan pass. Owner-approved on 2026-12-23
+      (#2194). Remove at the next Airflow base bump.

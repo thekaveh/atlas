@@ -23,7 +23,8 @@ services:
     # The RAG execution lease and the Celery memory-consolidation lease carry
     # no Redis TTL: the expiry lives in the value and a reaper deletes stale
     # leases, so eviction cannot hand a running job to a second worker (#1040;
-    # README §9). A logical db does not scope the policy.
+    # README §9). A RAG job record and its idempotency pointer get a TTL only
+    # when the job ends (#2287). A logical db does not scope the policy.
     # Other persistent keys also survive eviction. Under noeviction a full
     # instance instead rejects WRITES,
     # so the cache would take the whole queue down with it.
