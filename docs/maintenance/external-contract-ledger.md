@@ -1122,3 +1122,14 @@ The two bases are 3.9 GB and 10.2 GB compressed, so they were not pulled. Every 
 | Parakeet GPU base | `nvcr.io/nvidia/pytorch:26.06-py3`, Ubuntu 24.04.4 | `ca-certificates` 20240203 | Same check. | Same result. |
 | Conda bundle | Both bases | No layer has `/opt/conda/ssl/cacert.pem`; Python 3.12 is in `/usr/local`. | The Docling step runs only when the file exists. | The step does nothing on the current base. It guards a later base with conda. |
 | Copies that stay | Debian's `pip` in `/usr/lib/python3` (both bases) and the pip inside NVIDIA Nsight Systems | Vendored certifi with G3. | `pip` 26.3 and the locked `certifi` replace the copies in `/usr/local`, which come first on the path. | Left in place. Neither copy is used by the provider. |
+
+## 61. 2026-12-24 Public addresses for MLflow, Label Studio, Langfuse and n8n (#1371)
+
+Live on scratch containers with the environment that Atlas's Compose files render, linux/arm64. A tunnel was simulated with the Kong alias as `Host` and the public address as `Origin`; no real tunnel was used.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| MLflow | v3.17.2 with `atlas_server.py` | `POST /api/2.0/mlflow/experiments/create` | Extra origin and extra host, unset and set. | Unset: 403 for both. Set: 200 for both. Another origin and another host still get 403. |
+| Label Studio | 1.23.0 | Login form post with the public `Origin`. | `CSRF_TRUSTED_ORIGINS` is split on commas. | Unset: 403, CSRF. Set: 302 to `/`. Another origin still gets 403. |
+| Langfuse web | 3.115.0 | Credentials sign-in. | `NEXTAUTH_URL` is one URL. | Unset: 302 to `http://langfuse.localhost:63000`. Set: 302 to `https://langfuse.example.com`, with a session cookie. |
+| n8n | 2.48.7 | Startup log and `WEBHOOK_URL`. | `N8N_EDITOR_BASE_URL` and `WEBHOOK_URL`. | Set: "Editor is now accessible via: https://n8n.example.com". The editor WebSocket was not tested (#2303). |

@@ -53,6 +53,9 @@ env:
     default: disabled
   - name: LABEL_STUDIO_PORT
     description: "Host port for the Label Studio UI/API (in-container 8080)."
+  - name: LABEL_STUDIO_PUBLIC_URL
+    default: ""
+    description: "Public URL of Label Studio behind a tunnel or LAN hostname. One URL without a trailing slash. Empty uses the label-studio.localhost Kong alias."
   - name: LABEL_STUDIO_ENDPOINT
     auto_managed: true
     description: "In-network URL for Atlas services and notebooks."

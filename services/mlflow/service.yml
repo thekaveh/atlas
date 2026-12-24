@@ -57,6 +57,12 @@ env:
     default: disabled
   - name: MLFLOW_PORT
     description: "Host port for the MLflow UI/API (in-container 5000)."
+  - name: MLFLOW_EXTRA_ALLOWED_HOSTS
+    default: ""
+    description: "Comma-separated extra Host values (host or host:port) MLflow answers, beyond the local names. Use for a LAN address; a tunnel that sends Host mlflow.localhost does not need it."
+  - name: MLFLOW_EXTRA_CORS_ORIGINS
+    default: ""
+    description: "Comma-separated extra browser origins (scheme://host[:port], no trailing slash) whose writes MLflow accepts, beyond the local origins. Use for a tunnel or LAN hostname."
   - name: MLFLOW_ENDPOINT
     auto_managed: true
     description: "In-network URL for Atlas services and notebooks."

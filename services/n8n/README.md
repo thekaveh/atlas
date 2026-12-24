@@ -20,7 +20,7 @@ n8n (event-driven, visual: cron triggers, webhooks, manual runs) and Hermes (con
 |---|---|---|
 | Direct | `http://localhost:${N8N_PORT}` (default `63075`) | UI + REST API. |
 | Kong | `http://n8n.localhost:${KONG_HTTP_PORT}` | Recommended for browser use; needs `./start.sh --setup-hosts`. Kong route uses `preserve_host: True`. |
-| Webhook | `${WEBHOOK_URL}webhook/<path>` | n8n's externally reachable webhook entry point; `WEBHOOK_URL` defaults to the complete Kong base URL, including scheme and port. The worker gets the same `WEBHOOK_URL` and `N8N_EDITOR_BASE_URL`, because queue-mode executions build `$execution.resumeUrl`, Wait-on-webhook, Form and approval links there. |
+| Webhook | `${WEBHOOK_URL}webhook/<path>` | n8n's externally reachable webhook entry point; `WEBHOOK_URL` defaults to the complete Kong base URL, including scheme and port. `N8N_PUBLIC_URL` replaces it. The worker gets the same `WEBHOOK_URL` and `N8N_EDITOR_BASE_URL`, because queue-mode executions build `$execution.resumeUrl`, Wait-on-webhook, Form and approval links there. |
 
 Canonical port table: [Ports and Routes](../../docs/reference/ports-routes.md).
 
@@ -56,6 +56,8 @@ On a fresh stack, n8n shows its login page and `/rest/settings` reports `showSet
 Both containers run with `NODE_ENV=production` (the image default). Development mode would add any-origin credentialed CORS, drop `X-Frame-Options` and return stack traces from the REST API.
 
 Production mode also checks the editor WebSocket `Origin` against the `Forwarded` host that Kong injects (`n8n.localhost:${KONG_HTTP_PORT}`). The editor works there and on the direct port. Through a tunnel hostname (cloudflared with `httpHostHeader: n8n.localhost`) or another Kong port, the editor shows "Connection lost". Webhooks still work.
+
+Set `N8N_PUBLIC_URL` to the public address, for example `https://n8n.example.com` (no trailing slash). n8n then builds its editor, webhook, form and approval links from it. It does not fix the editor's live connection (#2303).
 
 `N8N_BLOCK_ENV_ACCESS_IN_NODE` is `"false"` on `n8n` and `n8n-worker`. Otherwise n8n 2.x rejects `$env` in expressions. Every bundled workflow authenticates to the backend with `$env.BACKEND_N8N_API_TOKEN`, and the research workflow also reads `$env.LITELLM_*`. Anyone who can edit workflows can therefore read the container environment, including database and encryption credentials. Treat n8n editor access as administrator access.
 

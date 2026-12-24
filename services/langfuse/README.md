@@ -20,6 +20,7 @@ The first-run user is controlled by `LANGFUSE_INIT_USER_EMAIL`, `LANGFUSE_INIT_U
 ```dotenv
 LANGFUSE_SOURCE=disabled              # container | disabled
 LANGFUSE_PORT=                        # topology-assigned
+LANGFUSE_PUBLIC_URL=                  # public URL behind a tunnel or LAN hostname
 LANGFUSE_ENDPOINT=                    # auto-managed
 LANGFUSE_PUBLIC_KEY=                  # auto-generated
 LANGFUSE_SECRET_KEY=                  # auto-generated
@@ -31,6 +32,8 @@ LANGFUSE_CLICKHOUSE_MEMORY_LIMIT=4g   # langfuse-clickhouse container memory lim
 LANGFUSE_DB_CONNECTION_LIMIT=5        # Postgres connections per container (web, worker)
 MINIO_BUCKET_LANGFUSE=langfuse
 ```
+
+Set `LANGFUSE_PUBLIC_URL` to sign in through a tunnel or LAN hostname, for example `https://langfuse.example.com` (no trailing slash). Langfuse redirects to this one URL after sign-in, so the `langfuse.localhost` alias then also redirects there.
 
 ClickHouse sizes its server memory from the container limit. Without `LANGFUSE_CLICKHOUSE_MEMORY_LIMIT` it sized itself from host RAM (#1356).
 
