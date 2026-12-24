@@ -51,7 +51,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1223 attributes the A2A handoff example (see refresh_notes_2026_12_15_issue_1223).
     # #1033 attributes the storage restore script and its test module (see refresh_notes_2026_12_14_issue_1033).
     # #2411 attributes the reviewed-platform drift test module (see refresh_notes_2026_12_20_issue_2411).
-    "tracked_files": 1789,
+    # #1407 attributes the direct-port CORS test module (see refresh_notes_2026_12_23_issue_1407).
+    "tracked_files": 1790,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

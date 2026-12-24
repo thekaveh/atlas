@@ -2641,6 +2641,7 @@ services:
     deploy:
       replicas: 1
     environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost,http://127.0.0.1,http://localhost:*,http://127.0.0.1:*,http://*.localhost:*,https://localhost,https://127.0.0.1,https://localhost:*,https://127.0.0.1:*,https://*.localhost:*
       MINIO_BROWSER_REDIRECT_URL: ''
       MINIO_PROMETHEUS_AUTH_TYPE: public
       MINIO_REGION: us-east-1
@@ -3551,6 +3552,7 @@ services:
     - --storage.tsdb.retention.time=7d
     - --web.console.libraries=/usr/share/prometheus/console_libraries
     - --web.console.templates=/usr/share/prometheus/consoles
+    - --web.cors.origin=https?://([a-z0-9-]+\.)*localhost(:[0-9]+)?|https?://127\.0\.0\.1(:[0-9]+)?
     container_name: atlas-prometheus
     deploy:
       replicas: 0

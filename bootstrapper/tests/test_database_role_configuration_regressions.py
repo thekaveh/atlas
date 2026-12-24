@@ -561,6 +561,54 @@ def _seed_legacy_ownership_relations(sql, schema: str, table: str) -> None:
     assert setup.returncode == 0, setup.stderr
 
 
+_READERS = ("airflow_reader", "mcp_reader", "jupyter_reader", "zeppelin_reader")
+
+
+def _reader_boot_sql() -> str:
+    """The reader grants and the credential deny list, as every boot runs them."""
+    script = ROLE_SCRIPT.read_text()
+    start = script.index("GRANT USAGE ON SCHEMA public, n8n, storage TO")
+    end = script.index("-- storage.buckets and storage.objects use row-level security", start)
+    variables = "".join(f"\\set {role} {role}\n" for role in
+                        (*_READERS, "n8n_role", "admin_role", "storage_role"))
+    return variables + script[start:end]
+
+
+def _n8n_tables_open_to(sql, reader: str) -> list[str]:
+    result = sql("SELECT c.relname FROM pg_catalog.pg_class c WHERE c.relkind = 'r' "
+                 "AND c.relnamespace = 'n8n'::regnamespace "
+                 f"AND has_table_privilege('{reader}', c.oid, 'SELECT') ORDER BY 1")
+    assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def test_native_new_n8n_tables_stay_closed_to_readers_until_the_next_boot(
+    native_ownership_postgres,
+) -> None:
+    """#2306: n8n creates credentials_entity after the boot script applied the deny list."""
+    sql = native_ownership_postgres
+    setup = sql(
+        "".join(f"CREATE ROLE {role}; " for role in (*_READERS, "n8n_role", "admin_role", "storage_role"))
+        + "CREATE SCHEMA n8n AUTHORIZATION n8n_role; CREATE SCHEMA storage; "
+        # An existing database still holds the default grant of earlier releases.
+        "ALTER DEFAULT PRIVILEGES FOR ROLE n8n_role IN SCHEMA n8n GRANT SELECT ON TABLES TO "
+        + ", ".join(_READERS)
+    )
+    assert setup.returncode == 0, setup.stderr
+
+    first_boot = sql(_reader_boot_sql())
+    assert first_boot.returncode == 0, first_boot.stderr
+    created = sql("SET ROLE n8n_role; CREATE TABLE n8n.credentials_entity(data text); "
+                  "CREATE TABLE n8n.workflow_entity(name text)")
+    assert created.returncode == 0, created.stderr
+    assert {reader: _n8n_tables_open_to(sql, reader) for reader in _READERS} == dict.fromkeys(_READERS, [])
+
+    next_boot = sql(_reader_boot_sql())
+    assert next_boot.returncode == 0, next_boot.stderr
+    assert {reader: _n8n_tables_open_to(sql, reader) for reader in _READERS} == dict.fromkeys(
+        _READERS, ["workflow_entity"])
+
+
 def _shared_ownership_block() -> str:
     """Run the whole production pass, including public Realtime selection."""
     script = ROLE_SCRIPT.read_text()

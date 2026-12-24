@@ -45,7 +45,7 @@ BACKUP_RESTORE_MAINTENANCE_MODE=confirmed \
 Runtime image: `${PROJECT_NAME}-backup:local`. Compose builds it from the digest-pinned base `postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24`, which supplies `pg_dump` and `pg_restore`.
 
 - The base's PostgreSQL major must be equal to or higher than the `supabase-db` server (17.x). Otherwise `pg_dump` aborts on the server-version mismatch.
-- The Dockerfile applies Alpine's published package updates at build time, because the pinned base lags them and the final-image scan gate reports that. It then requires `openssl>=3.5.9-r1`, which the newest published OpenSSL satisfies.
+- The Dockerfile applies Alpine's published package updates at build time, because the pinned base lags them and the final-image scan gate reports that. It then requires `openssl>=3.5.9-r1`, which the newest published OpenSSL satisfies. It also deletes `gosu`, which only the Postgres server entrypoint uses.
 - The image also contains the checksum-pinned MinIO client `mc` `RELEASE.2026-09-16T00-00-00Z` from the maintained [pgsty/mc](https://github.com/pgsty/mc) fork. §4 (**Client binaries**) describes how the entrypoint verifies it.
 - The runner never mounts the live Neo4j or Weaviate data volumes.
 

@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1789,
+      "tracked_files": 1790,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -36,6 +36,7 @@
     "regression_policy": "Do not increase any baseline count without reviewed commit-range attribution, and record a grounded symbol-level rationale for every new Radon E/F symbol; refresh the snapshot only during a reviewed maintenance pass.",
     "review_by": "2027-01-29",
     "owner": "Atlas maintainers",
+"refresh_notes_2026_12_23_issue_1407": "Issue #1407 from base 6ab51a31 (fix/2194-advisory-wave-airflow-341, on develop 4df790b6): tracked_files 1789 -> 1790 attributes exactly one addition: bootstrapper/tests/test_direct_port_cors.py (the Prometheus and MinIO direct-port origin tests). No code ceiling or counting rule changed.",
 "refresh_notes_2026_12_20_issue_2411": "Issue #2411 from base develop 5310fc39: tracked_files 1788 -> 1789 attributes exactly one addition: bootstrapper/tests/test_upstream_drift_watch_platforms.py (the reviewed-platform drift tests, split out of test_upstream_drift_watch.py so that file stays at 587 logical lines). scripts/upstream_drift_watch.py stays at 598 logical lines with no function graded C or worse. Every code-complexity ceiling, counting rule, accepted disposition, exclusion and review deadline remains unchanged.",
 "refresh_notes_2026_12_14_issue_1033": "Issue #1033 from base develop 7d26b751: tracked_files 1786 -> 1788 attributes exactly two additions: services/backup/init/scripts/restore-storage.sh (the signed-manifest restore) and bootstrapper/tests/test_supabase_storage_restore.py (its contract tests). No code ceiling or counting rule changed.",
     "refresh_notes_2026_12_15_issue_1223": "Issue #1223 from base 05d99600 (develop): tracked_files 1781 -> 1786 attributes exactly five additions: examples/a2a-handoff/adapter.py, client.py, README.md and requirements.txt (the disposable A2A handoff example, its pinned requirements and its runbook) and bootstrapper/tests/test_a2a_handoff_example.py (owner isolation, refused unauthenticated calls, cancellation and interruption tests). docs/research/evaluations/a2a-handoff.md is an existing tracked file and is only edited. No code-complexity ceiling is raised; no unrelated file is excluded, removed or compressed to offset growth.",
