@@ -89,6 +89,8 @@ markdown-it-py==4.2.0
 markupsafe==3.0.3
 mdurl==0.1.2
 minio==7.2.20
+model2vec==0.13.0
+model2vec-rs==0.6.1
 msgpack==1.2.3
 multidict==6.9.1
 multiprocess==0.70.19

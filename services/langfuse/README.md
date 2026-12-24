@@ -28,10 +28,13 @@ LANGFUSE_ENCRYPTION_KEY=              # auto-generated
 LANGFUSE_NEXTAUTH_SECRET=             # auto-generated
 LANGFUSE_CLICKHOUSE_PASSWORD=         # auto-generated
 LANGFUSE_CLICKHOUSE_MEMORY_LIMIT=4g   # langfuse-clickhouse container memory limit
+LANGFUSE_DB_CONNECTION_LIMIT=5        # Postgres connections per container (web, worker)
 MINIO_BUCKET_LANGFUSE=langfuse
 ```
 
 ClickHouse sizes its server memory from the container limit. Without `LANGFUSE_CLICKHOUSE_MEMORY_LIMIT` it sized itself from host RAM (#1356).
+
+`LANGFUSE_DB_CONNECTION_LIMIT` caps the Postgres pool of `langfuse-web` and of `langfuse-worker`, so together they use at most twice that number. Without a cap each pool grows with the host's CPU count (#2435). `supabase-db` allows 100 connections for all services. Raise the limit if the Langfuse logs show `Timed out fetching a new connection from the connection pool`.
 
 Langfuse self-hosting needs a web container, a worker container, Postgres, ClickHouse, Redis/Valkey and S3/blob storage. Atlas reuses Supabase Postgres, Redis and MinIO, and adds a Langfuse-owned ClickHouse container. This is a low-scale local Docker Compose deployment, not a high-availability production cluster.
 

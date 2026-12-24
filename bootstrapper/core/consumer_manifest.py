@@ -16,6 +16,7 @@ import yaml
 
 from services.manifests import load_yaml_strict
 from utils.atomic_write import assert_safe_env_assignment
+from utils.ollama_prices import PRICE_FIELDS, PRICES_ENV, dump_prices, parse_prices, tagged
 # Split out by #2293 (PR 8 of the #1045 plan) and re-exported here, so every
 # existing `from core.consumer_manifest import ...` keeps resolving.
 from core.consumer_schema import (  # noqa: F401 - re-exported
@@ -513,6 +514,7 @@ class ConsumerRecord:
     comfyui_sidecars: tuple[Path, ...] = ()
     comfyui_custom_node_files: tuple[Path, ...] = ()
     ollama_models: tuple[str, ...] = ()
+    ollama_priced_models: tuple[str, ...] = ()
     storage: tuple[StorageStore, ...] = ()
     litellm_models: tuple[LitellmModel, ...] = ()
     litellm_keys: tuple[LitellmKey, ...] = ()
@@ -646,7 +648,7 @@ def _list_items(value: str, separator: str) -> list[str]:
 #: operator set by hand is never cleared (#1368).
 DERIVED_ENV_KEYS = (
     "BACKEND_PLUGINS_DIR", "COMFYUI_CUSTOM_MODELS_FILE",
-    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS",
+    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS", PRICES_ENV,
 )
 DERIVED_KEYS_MARKER = "ATLAS_DERIVED_KEYS"
 
@@ -790,6 +792,49 @@ def _ordered_union(values: Iterable[str]) -> list[str]:
         out.append(value)
         seen.add(value)
     return out
+
+
+def _parse_ollama_sidecar(raw: Any, origin: str) -> tuple[str, dict[str, float]]:
+    """One ``model_sidecars.ollama`` entry as its name and its prices (#2437).
+
+    A plain name has no price. A mapping is ``{name}`` with an optional pair of
+    per-token prices."""
+    if not isinstance(raw, Mapping):
+        return str(raw).strip(), {}
+    label = "model_sidecars.ollama entry"
+    entry = _host_mapping(raw, frozenset({"name", *PRICE_FIELDS}), label=label, origin=origin)
+    name = entry.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ConsumerManifestError(f"{label} needs a name ({origin})")
+    name = name.strip()
+    if "," in name:  # OLLAMA_CUSTOM_MODELS is comma-separated
+        raise ConsumerManifestError(f"{label} {name!r} must name one model ({origin})")
+    try:
+        return name, parse_prices(entry, name)
+    except ValueError as exc:
+        raise ConsumerManifestError(f"{exc} ({origin})") from exc
+
+
+def _merge_ollama_price(
+    declared: dict[str, tuple[dict[str, float], str]], name: str, price: dict[str, float], origin: str
+) -> list[str]:
+    """Record one model's price and return the names it priced (one or none).
+
+    LiteLLM bills a model one way, so a second, different price is an error,
+    not a silent choice by manifest order."""
+    if not price:
+        return []
+    known, known_origin = declared.setdefault(tagged(name), (price, origin))
+    if known != price:
+        raise ConsumerManifestError(
+            f"Ollama model {name!r} has conflicting prices: {known_origin}, {origin}"
+        )
+    return [name]
+
+
+def _ollama_prices_value(declared: dict[str, tuple[dict[str, float], str]]) -> str:
+    """Every declared price as the ``OLLAMA_CUSTOM_MODEL_PRICES`` value."""
+    return dump_prices({tag: price for tag, (price, _origin) in declared.items()})
 
 
 def _load_manifest(path: Path) -> Mapping[str, Any]:
@@ -3210,6 +3255,7 @@ def load_consumer_config(
     comfyui_sidecars: list[Path] = []
     comfyui_custom_node_files: list[Path] = []
     ollama_models: list[str] = []
+    ollama_prices: dict[str, tuple[dict[str, float], str]] = {}
     all_storage: list[StorageStore] = []
     all_litellm: list[LitellmModel] = []
     all_litellm_keys: list[LitellmKey] = []
@@ -3320,6 +3366,7 @@ def load_consumer_config(
         model_sidecars = data.get("model_sidecars") or {}
         record_comfyui: list[Path] = []
         record_ollama: list[str] = []
+        record_priced: list[str] = []
         if model_sidecars:
             if not isinstance(model_sidecars, Mapping):
                 raise ConsumerManifestError(f"model_sidecars must be a mapping in {manifest_path}")
@@ -3335,11 +3382,12 @@ def load_consumer_config(
                     comfyui_sidecars.append(sidecar)
                 record_comfyui.append(sidecar)
             for raw_model in _as_list(model_sidecars.get("ollama")):
-                model = str(raw_model).strip()
+                model, price = _parse_ollama_sidecar(raw_model, origin)
                 if model and model not in ollama_models:
                     ollama_models.append(model)
                 if model:
                     record_ollama.append(model)
+                record_priced += _merge_ollama_price(ollama_prices, model, price, origin)
 
         custom_nodes_block = data.get("custom_nodes", {})
         record_custom_node_files: list[Path] = []
@@ -3444,6 +3492,7 @@ def load_consumer_config(
                 comfyui_sidecars=tuple(record_comfyui),
                 comfyui_custom_node_files=tuple(record_custom_node_files),
                 ollama_models=tuple(_ordered_union(record_ollama)),
+                ollama_priced_models=tuple(_ordered_union(record_priced)),
                 storage=tuple(record_storage),
                 litellm_models=tuple(record_litellm),
                 litellm_keys=record_litellm_keys,
@@ -3461,6 +3510,7 @@ def load_consumer_config(
             str(path) for path in comfyui_custom_node_files
         ),
         "OLLAMA_CUSTOM_MODELS": ",".join(_ordered_union(ollama_models)),
+        PRICES_ENV: _ollama_prices_value(ollama_prices),
     }
     _apply_derived_env(env_overrides, env_origins, derived)
 

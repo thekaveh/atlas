@@ -12,7 +12,7 @@ capabilities:
   - name: "Source-aware speech and image features"
     status: partial
     verification: tested
-    note: "Open WebUI receives the selected speech endpoints and ComfyUI settings. Model readiness, disabled providers, source-specific credentials, saved admin settings, and the unconfigured built-in ComfyUI workflow can leave individual features unavailable."
+    note: "Open WebUI receives the selected speech endpoints and ComfyUI settings. Model readiness, disabled providers, source-specific credentials, saved admin settings, and an unselected v1-5-pruned-emaonly checkpoint for built-in image generation can leave individual features unavailable."
   - name: "Backend memory and research tools"
     status: partial
     verification: tested
@@ -113,7 +113,7 @@ env:
     default: 300
   - name: OPEN_WEB_UI_ENABLE_IMAGE_GENERATION
     default: "true"
-    description: "Set by bootstrapper: true unless COMFYUI_SOURCE=disabled, so Open WebUI hides its ComfyUI image toggle when there is no ComfyUI. Open WebUI keeps the value saved in its database once an admin edits the Images settings."
+    description: "Set by bootstrapper: true only when COMFYUI_SOURCE is not disabled and COMFYUI_USER_MODELS lists v1-5-pruned-emaonly, the checkpoint of the workflow that open-webui-init saves. Open WebUI keeps the value in its database once image settings are saved."
   - name: OPEN_WEB_UI_TTS_ENGINE
     default: ""
     description: "Set by ./start.sh: openai when TTS_PROVIDER_SOURCE is not disabled, else empty. Passed as AUDIO_TTS_ENGINE."

@@ -37,9 +37,13 @@ When [Hermes Agent](../hermes/README.md) is enabled (`HERMES_SOURCE != disabled`
 
 ### 4.2. Image generation
 
-**Built-in image generation does not work out of the box.** When ComfyUI is enabled, the compose fragment sets `ENABLE_IMAGE_GENERATION` with the ComfyUI engine. The bootstrapper sets `OPEN_WEB_UI_ENABLE_IMAGE_GENERATION`, which is `false` when `COMFYUI_SOURCE=disabled`. It sets no `COMFYUI_WORKFLOW`, `COMFYUI_WORKFLOW_NODES` or `IMAGE_GENERATION_MODEL`. Open WebUI then submits its stock workflow (checkpoint `model.safetensors`, no prompt node mapping), which ComfyUI rejects.
+**"Generate image" in chat needs one checkpoint.** Select `v1-5-pruned-emaonly` in the wizard, or add it to `COMFYUI_USER_MODELS`, with ComfyUI enabled. Without it, `./start.sh` sets `OPEN_WEB_UI_ENABLE_IMAGE_GENERATION=false` and the button stays hidden.
 
-To fix it, configure a workflow under Admin Settings → Images (for example from `extras/workflows/default-text-to-image.json`). Alternatively, use the bundled ComfyUI tool, which goes through the Backend. Saved Images settings, kept in Open WebUI's database, override the env value.
+At the first start with the checkpoint, `open-webui-init` saves the image settings through Open WebUI's API: the workflow `extras/workflows/default-text-to-image.json`, its node map and the model. It writes them only while the engine is ComfyUI and no node map is saved. It keeps a model that is already set.
+
+Open WebUI then keeps these settings in its database, and they override the environment. After you change `COMFYUI_SOURCE`, set the new ComfyUI address under Admin Settings → Images. Turn image generation off there if you disable ComfyUI.
+
+The bundled ComfyUI tool is separate. It goes through the Backend and does not use these settings.
 
 ### 4.3. Bundled tools and Backend access
 
@@ -92,7 +96,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
 | Unified browser chat through LiteLLM | supported | tested | Atlas initializes an Open WebUI administrator and routes its OpenAI-compatible model traffic through the LiteLLM catalog, including Hermes when enabled. |
-| Source-aware speech and image features | partial | tested | Open WebUI receives the selected speech endpoints and ComfyUI settings. Model readiness, disabled providers, source-specific credentials, saved admin settings, and the unconfigured built-in ComfyUI workflow can leave individual features unavailable. |
+| Source-aware speech and image features | partial | tested | Open WebUI receives the selected speech endpoints and ComfyUI settings. Model readiness, disabled providers, source-specific credentials, saved admin settings, and an unselected v1-5-pruned-emaonly checkpoint for built-in image generation can leave individual features unavailable. |
 | Backend memory and research tools | partial | tested | Bundled server-side tools use scoped Backend tokens and synchronized user identities, but extraction is bounded best-effort and research depends on Local Deep Researcher availability. |
 | Safe prompt secret redaction | partial | tested | The registered filter redacts common secret patterns only after an administrator enables its default-off valve. It covers Open WebUI user messages, not stack-wide traffic. |
 | Open WebUI access control | supported | tested | Direct and CORS-only chat.localhost paths rely on Open WebUI's own account and session authentication; Kong provides routing but no additional login layer. |

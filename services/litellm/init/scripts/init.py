@@ -39,7 +39,7 @@ import sys
 import time
 import traceback
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -379,6 +379,21 @@ def _with_provider_prefix(provider: str, name: str) -> str:
     return name if name.startswith(f"{provider}/") else f"{provider}/{name}"
 
 
+def _ollama_price_lookup() -> Callable[[str], dict[str, float]]:
+    """Model name -> the prices a consumer set for that Ollama model (#2437).
+
+    The bootstrapper checks them before it writes the variable. A value broken
+    by hand costs only the price: the models still register, with a warning."""
+    raw = os.environ.get("OLLAMA_CUSTOM_MODEL_PRICES", "")
+    if not raw.strip():
+        return lambda name: {}
+    module = _load_catalog_module("ollama_prices")
+    prices = module.load_prices(
+        raw, lambda problem: print(f"  ⚠ OLLAMA_CUSTOM_MODEL_PRICES: {problem}", flush=True)
+    )
+    return lambda name: prices.get(module.tagged(name), {})
+
+
 def render_model_list(active_rows: list[Any]) -> list[dict[str, Any]]:
     """Build LiteLLM's ``model_list`` from active model rows.
 
@@ -390,6 +405,7 @@ def render_model_list(active_rows: list[Any]) -> list[dict[str, Any]]:
                        (each prefix is added only when the name lacks it)
     """
     out: list[dict[str, Any]] = []
+    ollama_price = _ollama_price_lookup()
     for row in active_rows:
         provider = row.provider
         name = row.name
@@ -455,6 +471,9 @@ def render_model_list(active_rows: list[Any]) -> list[dict[str, Any]]:
                 "model": f"{adapter}/{name}",
                 "api_base": LITELLM_OLLAMA_UPSTREAM,
             }
+            # LiteLLM looks a price up per deployment, so both aliases below
+            # carry it.
+            model_info.update(ollama_price(name))
             if legacy and kind == "chat":
                 ollama_params["think"] = False
             else:

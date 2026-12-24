@@ -1989,6 +1989,17 @@ class ServiceConfig:
         url = _expand_interpolation(url, self.config_parser.parse_env_file())
         return url.replace('host.docker.internal', self.localhost_host)
 
+    def _open_webui_image_toggle(self, sources: Dict[str, str]) -> str:
+        """Show the image toggle only when it can work (#1372).
+
+        ComfyUI must be on, and the checkpoint of the workflow that
+        open-webui-init saves must be selected.
+        """
+        selected = self.config_parser.parse_env_file().get('COMFYUI_USER_MODELS', '').split(',')
+        comfyui_on = sources.get('COMFYUI_SOURCE', 'container-cpu') != 'disabled'
+        checkpoint = 'v1-5-pruned-emaonly' in {name.strip() for name in selected}
+        return str(comfyui_on and checkpoint).lower()
+
     def _generate_adaptive_services_config(self, all_env_vars: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         """Generate configuration for adaptive services."""
         env_vars = {}
@@ -2001,9 +2012,7 @@ class ServiceConfig:
         webui_source = sources.get('OPEN_WEB_UI_SOURCE', 'container')
         env_vars['OPEN_WEB_UI_SCALE'] = '0' if webui_source == 'disabled' else '1'
         env_vars['OPEN_WEB_UI_INIT_SCALE'] = '0' if webui_source == 'disabled' else '1'
-        # No image toggle pointing at a ComfyUI host that does not exist.
-        env_vars['OPEN_WEB_UI_ENABLE_IMAGE_GENERATION'] = str(
-            sources.get('COMFYUI_SOURCE', 'container-cpu') != 'disabled').lower()
+        env_vars['OPEN_WEB_UI_ENABLE_IMAGE_GENERATION'] = self._open_webui_image_toggle(sources)
 
         # Open WebUI adaptive TTS/STT (set engine and API base URL when provider is enabled)
         # Read endpoints from already-generated env vars (STT/TTS configs run before adaptive).

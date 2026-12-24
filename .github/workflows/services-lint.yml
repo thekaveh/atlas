@@ -73,7 +73,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 
@@ -459,7 +459,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 
@@ -508,7 +508,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 

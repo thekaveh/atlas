@@ -271,7 +271,7 @@ export LITELLM_MODELS_LIST
 
 # ─── scoped LiteLLM key (#1377) ────────────────────────────────────
 # Hermes's agent holds HERMES_LITELLM_API_KEY, a LiteLLM virtual key limited
-# to the models its picker offers, instead of the master key. Registration
+# to the models of the catalog above, instead of the master key. Registration
 # follows the update-then-generate pattern of
 # services/weaviate/init/scripts/init-weaviate.sh. The key travels in a
 # request body file and the master key on curl's stdin, never in argv
@@ -307,10 +307,14 @@ register_scoped_key() {
   return 1
 }
 
-# Scope = the picker's model list plus the default model. An empty scope would
-# mean "all models" to LiteLLM, so the default model guarantees a non-empty list.
-scope_models=$(printf '%s\n%s\n' "${filtered:-}" "${HERMES_DEFAULT_MODEL}" \
-  | jq -Rsc 'split("\n") | map(select(length > 0)) | unique')
+# Scope = every catalog model except Hermes itself, plus the default model. Do
+# not use the picker's list: it drops the bare twin of `ollama/X`, and the bare
+# name is what Hermes sends, because it strips the `ollama/` prefix. A key
+# without the bare names made every local chat fail with a 401 (#2190). An
+# empty scope would mean "all models" to LiteLLM, so the default model
+# guarantees a non-empty list.
+scope_models=$(printf '%s\n%s\n%s\n' "${available_ids}" "${HERMES_DEFAULT_MODEL}" "${HERMES_DEFAULT_MODEL#ollama/}" \
+  | jq -Rsc 'split("\n") | map(select(length > 0 and . != "hermes-agent")) | unique')
 register_scoped_key "$scope_models" || exit $?
 
 # Encode YAML credential scalars without placing keys in command arguments.

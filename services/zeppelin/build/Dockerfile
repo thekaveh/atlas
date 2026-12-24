@@ -79,6 +79,30 @@ RUN set -eux; \
     echo "${SPARK_JACKSON_DATABIND_SHA512}  jackson-databind-${SPARK_JACKSON_VERSION}.jar" | sha512sum -c -; \
     chmod 0644 jackson-core-${SPARK_JACKSON_VERSION}.jar jackson-databind-${SPARK_JACKSON_VERSION}.jar
 
+# The same guava, snappy-java and jline swap as services/spark/build/Dockerfile.
+ARG SPARK_GUAVA_VERSION=33.7.2-jre
+ARG SPARK_GUAVA_SHA512=bd663dc02f2293a552d82829518435b8cfcd77b7c73eeb638aef93918ef7613ad2a869003b09d1afb4446fa74308041daa7a6aea85c1bedb17db1f5f0c2c5c0b
+ARG SPARK_SNAPPY_VERSION=1.1.10.9
+ARG SPARK_SNAPPY_SHA512=f987b2ba02f8fd6d3fb8f7d550148fd1818ce930deaccd32b5f187449fbb7a5cba7eae6d37c7709b0b8d593d2182982fa4d4a06a3e76ff2dd0115d1558286aac
+ARG SPARK_JLINE_VERSION=3.30.15
+ARG SPARK_JLINE_SHA512=4cce5906ec3747b69b763bd3f7c0a6b313aace608a36ee5ca2e782c8f1bd28baece88cb4352018462b02b53c8f36f8c0d82608e399406d7b4362cbb88db3ce40
+RUN set -eux; \
+    cd /opt/spark/jars; \
+    for old in guava-33.4.8-jre.jar snappy-java-1.1.10.8.jar jline-3.29.0-jdk8.jar; do \
+        test -f "$old"; \
+        rm -f "$old"; \
+    done; \
+    curl -fsSL --retry 5 -o guava-${SPARK_GUAVA_VERSION}.jar \
+        "https://repo.maven.apache.org/maven2/com/google/guava/guava/${SPARK_GUAVA_VERSION}/guava-${SPARK_GUAVA_VERSION}.jar"; \
+    echo "${SPARK_GUAVA_SHA512}  guava-${SPARK_GUAVA_VERSION}.jar" | sha512sum -c -; \
+    curl -fsSL --retry 5 -o snappy-java-${SPARK_SNAPPY_VERSION}.jar \
+        "https://repo.maven.apache.org/maven2/org/xerial/snappy/snappy-java/${SPARK_SNAPPY_VERSION}/snappy-java-${SPARK_SNAPPY_VERSION}.jar"; \
+    echo "${SPARK_SNAPPY_SHA512}  snappy-java-${SPARK_SNAPPY_VERSION}.jar" | sha512sum -c -; \
+    curl -fsSL --retry 5 -o jline-${SPARK_JLINE_VERSION}-jdk8.jar \
+        "https://repo.maven.apache.org/maven2/org/jline/jline/${SPARK_JLINE_VERSION}/jline-${SPARK_JLINE_VERSION}-jdk8.jar"; \
+    echo "${SPARK_JLINE_SHA512}  jline-${SPARK_JLINE_VERSION}-jdk8.jar" | sha512sum -c -; \
+    chmod 0644 guava-${SPARK_GUAVA_VERSION}.jar snappy-java-${SPARK_SNAPPY_VERSION}.jar jline-${SPARK_JLINE_VERSION}-jdk8.jar
+
 FROM ${BASE_IMAGE}
 
 USER root
