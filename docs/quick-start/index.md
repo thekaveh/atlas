@@ -42,6 +42,7 @@ There is no single login. Most dashboards open with an administrator password th
 - Open WebUI: `OPEN_WEB_UI_ADMIN_EMAIL` / `OPEN_WEB_UI_ADMIN_PASSWORD`.
 - LiteLLM: `admin` / `LITELLM_MASTER_KEY`.
 - Grafana: `admin` / `GRAFANA_ADMIN_PASSWORD`.
+- n8n: `N8N_OWNER_EMAIL` / `N8N_OWNER_PASSWORD`.
 - Supabase Studio and several other dashboards: the Kong pair `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`.
 
-n8n asks you to create its owner account. With an empty `JUPYTERHUB_TOKEN` (the default), JupyterHub generates a token and prints it in its container log. [Access and Credentials](../operations/access-and-credentials.md) lists every surface and the credential that opens it.
+With an empty `JUPYTERHUB_TOKEN` (the default), JupyterHub generates a token and prints it in its container log. [Access and Credentials](../operations/access-and-credentials.md) lists every surface and the credential that opens it.

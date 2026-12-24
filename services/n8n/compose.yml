@@ -37,6 +37,11 @@ services:
       GENERIC_TIMEZONE: ${TZ:-UTC}
       N8N_EDITOR_BASE_URL: http://n8n.localhost:${KONG_HTTP_PORT}
       WEBHOOK_URL: http://n8n.localhost:${KONG_HTTP_PORT}/
+      # n8n applies these to the owner account at every start (#1380).
+      # n8n-init writes the hash file; the plain password stays there.
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: ${N8N_OWNER_MANAGED:-true}
+      N8N_INSTANCE_OWNER_EMAIL: ${N8N_OWNER_EMAIL:-admin@atlas.localhost}
+      N8N_INSTANCE_OWNER_PASSWORD_HASH_FILE: /home/node/.n8n/atlas-owner-password.hash
       # production (the image default): development mode adds any-origin
       # credentialed CORS, drops X-Frame-Options and returns stack traces.
       NODE_ENV: production
@@ -232,6 +237,8 @@ services:
       replicas: ${N8N_INIT_SCALE:-1}
     environment:
       N8N_INIT_NODES: ${N8N_INIT_NODES:-n8n-nodes-comfyui@0.0.9,@ksc1234/n8n-nodes-comfyui-image-to-image@1.0.2}
+      N8N_OWNER_MANAGED: ${N8N_OWNER_MANAGED:-true}
+      N8N_OWNER_PASSWORD: ${N8N_OWNER_PASSWORD:-}
     volumes:
       - ./init/scripts:/scripts:ro
       - ./init/config:/config:ro

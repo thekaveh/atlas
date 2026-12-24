@@ -55,7 +55,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2280 attributes the TrueForge failed-mint test module (see refresh_notes_2026_12_23_issue_2280).
     # #1377 attributes OpenClaw's LiteLLM key script (see refresh_notes_2026_12_23_issue_1377).
     # #2287 attributes the live RAG record eviction and reaper tests (see refresh_notes_2026_12_23_issue_2287).
-    "tracked_files": 1794,
+    "tracked_files": 1796,
+    # #1380 attributes the n8n owner hash script and its test module (see refresh_notes_2026_12_23_issue_1380).
     # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
     "v0.1.0_tracked_files": 667,
 }

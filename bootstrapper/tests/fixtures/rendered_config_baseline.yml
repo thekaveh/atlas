@@ -2918,6 +2918,9 @@ services:
       N8N_ENCRYPTION_KEY: your-random-encryption-key
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: 'true'
       N8N_HOST: n8n.localhost
+      N8N_INSTANCE_OWNER_EMAIL: admin@atlas.localhost
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: 'true'
+      N8N_INSTANCE_OWNER_PASSWORD_HASH_FILE: /home/node/.n8n/atlas-owner-password.hash
       N8N_METRICS: 'true'
       N8N_METRICS_INCLUDE_DEFAULT_METRICS: 'true'
       N8N_METRICS_INCLUDE_EXECUTION_DATA_METRICS: 'true'
@@ -2982,6 +2985,8 @@ services:
     - /scripts/init-n8n.sh
     environment:
       N8N_INIT_NODES: n8n-nodes-comfyui@0.0.9,@ksc1234/n8n-nodes-comfyui-image-to-image@1.0.2
+      N8N_OWNER_MANAGED: 'true'
+      N8N_OWNER_PASSWORD: ''
     image: n8nio/n8n:2.48.7
     networks:
       backend-network: null

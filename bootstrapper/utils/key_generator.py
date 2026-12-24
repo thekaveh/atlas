@@ -815,9 +815,9 @@ class KeyGenerator:
         `volumes/api/kong-dynamic.yml` render time, so a placeholder upgrade
         propagates on the next `./start.sh`.
         """
-        if not force and not self._is_placeholder_or_empty('DASHBOARD_PASSWORD'):
-            return True
-        return self.update_env_key('DASHBOARD_PASSWORD', self.generate_password())
+        return self._generate_and_update_when_absent(
+            'DASHBOARD_PASSWORD', self.generate_password, force=force
+        )
 
     def generate_and_update_backend_kong_api_key(self, force: bool = False) -> bool:
         """Generate BACKEND_KONG_API_KEY when absent.
@@ -873,9 +873,18 @@ class KeyGenerator:
         admin user on every boot via the Open WebUI signup API, so a
         placeholder upgrade applies on the next `./start.sh`.
         """
-        if not force and not self._is_placeholder_or_empty('OPEN_WEB_UI_ADMIN_PASSWORD'):
-            return True
-        return self.update_env_key('OPEN_WEB_UI_ADMIN_PASSWORD', self.generate_password())
+        return self._generate_and_update_when_absent(
+            'OPEN_WEB_UI_ADMIN_PASSWORD', self.generate_password, force=force
+        )
+
+    def generate_and_update_n8n_owner_password(self, force: bool = False) -> bool:
+        """Generate `N8N_OWNER_PASSWORD` only when it is empty. n8n-init hashes
+        it on every boot and n8n applies the hash to the owner account, so a
+        value the operator sets takes effect on the next `./start.sh`.
+        """
+        return self._generate_and_update_when_absent(
+            'N8N_OWNER_PASSWORD', self.generate_password, force=force
+        )
 
     def generate_grafana_admin_password(self) -> str:
         """Grafana admin password — 32-char URL-safe random (24 bytes).
@@ -1407,5 +1416,6 @@ class KeyGenerator:
             self.generate_and_update_backend_open_webui_api_token(force=False)
         )
         results['OPEN_WEB_UI_ADMIN_PASSWORD'] = self.generate_and_update_webui_admin_password(force=False)
+        results['N8N_OWNER_PASSWORD'] = self.generate_and_update_n8n_owner_password(force=False)
 
         return results
