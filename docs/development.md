@@ -216,6 +216,15 @@ uv run --project bootstrapper python scripts/lint_review_ticket.py --title "fix(
 
 A review run pipes each drafted body through it before filing. On GitHub, `.github/workflows/review-ticket-lint.yml` runs it whenever a marked issue is opened or edited. A blocking result gets one comment listing the violations and the `review-quality:needs-revision` label. Fixing the body removes the label and updates the same comment.
 
+Evidence can also go stale after filing. `.github/workflows/review-ticket-recheck.yml` runs every Monday and re-resolves the evidence links of each open marked issue against `develop`. An issue with a dead link gets the `review-quality:stale-evidence` label and loses it when every link resolves again. The job changes labels only. It never edits an issue's text and posts no comment.
+
+A manual run with `backfill` set also adds `review-quality:needs-revision` to open issues that fail the blocking bar. To see the changes without making them:
+
+```bash
+gh issue list --state open --limit 1000 --json number,title,body,labels > issues.json
+uv run --project bootstrapper python -m scripts.review_ticket_recheck --input issues.json --dry-run
+```
+
 ## 6. Optional local authorization evaluation
 
 The optional recipe in `examples/promptfoo-security/` exercises the Backend's ownership primitive with four synthetic cases. It uses Promptfoo 0.126.0 without a model, running Atlas stack or viewer. Fixture response text has no authority; the report compares it with actual authorization decisions and appended events.

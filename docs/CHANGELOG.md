@@ -226,6 +226,8 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Managed hosts — the wait after SIGKILL is configurable (#2277).** `comfyui-mps stop` and `vllm-metal stop` reported a failure while a very large process was still exiting. `ATLAS_MANAGED_HOST_KILL_WAIT_SECONDS` (1 to 600, default 5) lengthens the wait, and a stop that needed SIGKILL prints its timing.
 - **Examples — a plugin that serves LightRAG query profiles as chat models (#2311).** `examples/lightrag-profile-plugin/` implements the `litellm_alias` contract of the consumer manifest. Its route has no authentication, because generated rows send a dummy key.
 - **Docs — the Unsloth evaluation cites a release for each upstream fact (#937).** All four facts were read from `v0.1.942-beta`. The image does ship for `linux/arm64`; the page said that it was planned. The recommendation stays DEFER.
+- **CI — open review tickets are re-checked every week (#1301).** `.github/workflows/review-ticket-recheck.yml` labels an open review ticket `review-quality:stale-evidence` when one of its evidence links no longer resolves, and removes the label when they all do. It changes labels only.
+- **MCP servers — a compatibility matrix and conformance probes (#1207).** `services/mcp-servers/README.md` §4.1 pins specification revision `2025-11-25` and lists what each probe found. The probes cover version negotiation, the stateless transport, tool errors and cancellation, and all pass on the current pins.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
