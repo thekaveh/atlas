@@ -1968,6 +1968,16 @@ class DatabaseCoordinator:
             if enabled
         ]
 
+    def prune_after_failed_backup(self) -> None:
+        """Bound the snapshot directories that failed runs leave behind.
+
+        The job failure stays primary: a retention problem is only a warning.
+        """
+        try:
+            self.prune_completed_database_snapshots()
+        except Exception as exc:
+            print(f"database snapshot retention warning: {exc}", file=sys.stderr)
+
     def prune_completed_database_snapshots(self) -> None:
         """Prune completed local artifacts only inside a bounded quiesced boundary."""
         retention = self._bounded_count("BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT", "3", 100)
@@ -2398,22 +2408,7 @@ def main(argv: list[str] | None = None) -> int:
         # Backup remains source-aware and never starts a disabled dependency.
         if plan.neo4j:
             coordinator.backup_neo4j(timestamp)
-        name = coordinator.runner.unique_name("backup")
-        # The post-failure registration window keeps its quiesce-based bound:
-        # it polls with interrupts deferred and the lock held, so it must not
-        # grow with the run deadline.
-        coordinator.runner.register_container(name, timeout=max(timeout, 900))
-        coordinator.runner.run([
-            *coordinator.compose_argv("run"), "--pull", "never", "--rm", "--no-deps",
-            "--name", name, "--label", f"{OWNER_LABEL}={token}",
-            "--label", f"{SCOPE_LABEL}={coordinator.runner.scope}",
-            "--label", f"{ROLE_LABEL}=backup",
-            "-e", f"BACKUP_TIMESTAMP={timestamp}",
-            "-e", f"BACKUP_NEO4J_SOURCE={'container' if plan.neo4j else 'disabled'}",
-            "-e", f"BACKUP_WEAVIATE_SOURCE={'container' if plan.weaviate else 'disabled'}",
-            "-e", "BACKUP_DATABASES=true", "backup", "/scripts/backup-all.sh",
-        ], timeout=backup_timeout)
-        coordinator.containers_disappeared_after_compose_run(name)
+        _run_backup_job(coordinator, timestamp, timeout, backup_timeout)
         coordinator.prune_completed_database_snapshots()
         print(f"backup orchestrator: complete for {timestamp}")
         return 0
@@ -2424,6 +2419,33 @@ def main(argv: list[str] | None = None) -> int:
             retained=retained,
             raise_on_failure=sys.exc_info()[0] is None,
         )
+
+
+def _run_backup_job(
+    coordinator: DatabaseCoordinator, timestamp: str, timeout: int, backup_timeout: int
+) -> None:
+    token, plan = coordinator.token, coordinator.plan
+    name = coordinator.runner.unique_name("backup")
+    # The post-failure registration window keeps its quiesce-based bound:
+    # it polls with interrupts deferred and the lock held, so it must not
+    # grow with the run deadline.
+    coordinator.runner.register_container(name, timeout=max(timeout, 900))
+    try:
+        coordinator.runner.run([
+            *coordinator.compose_argv("run"), "--pull", "never", "--rm", "--no-deps",
+            "--name", name, "--label", f"{OWNER_LABEL}={token}",
+            "--label", f"{SCOPE_LABEL}={coordinator.runner.scope}",
+            "--label", f"{ROLE_LABEL}=backup",
+            "-e", f"BACKUP_TIMESTAMP={timestamp}",
+            "-e", f"BACKUP_NEO4J_SOURCE={'container' if plan.neo4j else 'disabled'}",
+            "-e", f"BACKUP_WEAVIATE_SOURCE={'container' if plan.weaviate else 'disabled'}",
+            "-e", "BACKUP_DATABASES=true", "backup", "/scripts/backup-all.sh",
+        ], timeout=backup_timeout)
+    except Exception as exc:
+        if not isinstance(exc, SignalInterruption):
+            coordinator.prune_after_failed_backup()
+        raise
+    coordinator.containers_disappeared_after_compose_run(name)
 
 
 def _cli() -> None:

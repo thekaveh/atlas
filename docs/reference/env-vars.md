@@ -166,7 +166,7 @@
 | BACKUP_DATABASES | backup | true | Capture Neo4j and Weaviate using their consistency-safe contracts. Run through services/backup/run-consistent-backup.sh so Neo4j is quiesced first. |
 | BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS | backup | 120 | Bounded host-side stop, start, and database snapshot status deadline. |
 | BACKUP_MAX_DATABASE_ARCHIVE_BYTES | backup | 53687091200 | Maximum bytes accepted for each Neo4j or Weaviate snapshot archive during backup and restore. |
-| BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT | backup | 3 | Completed local Neo4j/Weaviate native snapshot sets retained after authenticated publication (1-100); pruning runs only while the database services are quiesced. |
+| BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT | backup | 3 | Newest published local Neo4j/Weaviate snapshot sets to keep (1-100). A directory from a failed run does not count, and stays only while it is one of the newest N directories. Pruning runs only while the database services are quiesced. |
 | BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT | backup | 1 | Validated offline rollback volumes retained per database after a successful restore cutover (1-20). |
 | BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS | backup | 7 | Days a rollback volume must exist before a later restore may prune it (0-365). 0 disables the guard. The retention count still applies. |
 | BACKUP_SCALE | backup |  | 0 (never long-running); the runner is invoked on demand via docker compose run. |

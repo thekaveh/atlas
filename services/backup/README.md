@@ -120,7 +120,7 @@ BACKUP_RESTORE_MAX_CANDIDATES=100          # newest completion markers tried by 
 BACKUP_DATABASES=true                      # require consistency-safe Neo4j and Weaviate snapshots
 BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS=120 # bounded stop/start/native status deadline (bulk copy/verify/load/dump steps get max(this, 900) s)
 BACKUP_MAX_DATABASE_ARCHIVE_BYTES=53687091200 # per-database producer/restore ceiling
-BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT=3        # completed local snapshot sets kept (1-100)
+BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT=3        # published local snapshot sets kept (1-100)
 BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT=1        # rollback volumes kept per database (1-20)
 BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS=7           # days a rollback volume is protected from pruning (0-365, 0 disables)
 ```
@@ -200,7 +200,7 @@ Backup runs reuse the local image and do not rebuild it. Rebuild an image from b
 
 **Secret exposure.** The default Compose wiring passes the HMAC key and S3 credentials as container environment variables. The OpenSSL CLI receives the HMAC `hexkey` option in its short-lived process arguments. Administrators with Docker inspection or host process-inspection access can therefore see them.
 
-The HMAC key on `openssl` argv is an accepted exception (#1381). It appears at nine call sites: three in `backup-all.sh`, two in `database-snapshots.sh`, one in `restore-databases.sh`, two in `restore-postgres.sh` and one in `restore-storage.sh`. Each call is a short-lived process. OpenSSL's `-macopt` has no stdin or file form, and a test pins the nine sites.
+The HMAC key on `openssl` argv is an accepted exception (#1381). It appears at eight call sites: three in `backup-all.sh`, one in `database-snapshots.sh`, one in `restore-databases.sh`, two in `restore-postgres.sh` and one in `restore-storage.sh`. Each call is a short-lived process. OpenSSL's `-macopt` has no stdin or file form, and a test pins the eight sites.
 
 - Restrict Docker and host access.
 - Never enable shell tracing for these scripts.
@@ -253,7 +253,11 @@ This section covers the Neo4j and Weaviate restore. The PostgreSQL restore is in
 
 **Retention.**
 
-- After authenticated backup publication, local snapshot pruning runs with the selected database services briefly quiesced. It keeps `BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT` completed native snapshot directories.
+- Local snapshot pruning runs after every backup job, with the selected database services briefly quiesced. An interrupted run skips it.
+- After a backup is fully published, `backup-all.sh` writes the signed marker `publication.complete` into the local snapshot directories of that backup. Pruning checks the marker with `BACKUP_MANIFEST_HMAC_KEY`. A directory with a valid marker is a published set.
+- Pruning keeps the newest `BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT` (N) published sets, per database. It never deletes the newest published set.
+- A failed run leaves a directory without a marker. Such a directory does not count as a set. It stays only while it is one of the newest N directories, so failed runs cannot fill the disk. At most 2N directories remain per database.
+- Sets from before this rule, and sets signed with an old key, have no valid marker. New backups replace them one by one.
 - A successful restore commits the cutover first, then keeps the newest `BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT` rollback volumes per database. A later prune failure is reported as housekeeping and never triggers a destructive rollback.
 - With the default count of 1, a second restore prunes the first restore's rollback volume only when that volume is at least `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7) days old. That volume holds the pre-incident data, which may exist nowhere else. A younger volume is kept, and a notice names it. Set the variable to 0 to turn the guard off.
 - A restore whose cutover changed live data but could not prove recovery poisons the lock. It keeps the rollback and stage volumes and prints their names. Copy or rename them before you clear the lock, because a later restore can prune older rollback volumes.
@@ -379,7 +383,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | On-demand Postgres and consistency-safe snapshot export | supported | documented | The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover these three. It also archives Supabase Storage. The archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. The restore does not cut over a live volume or check database consistency. It uploads everything to constrained on-stack MinIO or external S3. |
 | Postgres restore workflow | partial | tested | The tested PostgreSQL workflow fail-closes on missing, unauthenticated, or mismatched deployment/identity/integrity inventories. It preserves target database attributes, ACLs, and settings. It restores and validates a temporary database, then performs a recoverable maintenance-mode cutover that retains the original. Supabase Storage volume archives still have no restore workflow. |
 | Consistent Neo4j and Weaviate backup/restore | supported | tested | The host orchestrator captures Neo4j Community 5.26.31 offline and restores both databases into a disposable exact-version stage. For Weaviate 1.38.17 it uses the native online backup and an isolated exact-version restore stage. Snapshots from the previous pins (Neo4j 5.26.30, Weaviate 1.38.13) stay restorable. Live cutover is quiesced, copy-based, query-validated, and protected by retained rollback volumes. |
-| Scheduled and remote retention | partial | documented | Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot and rollback-volume retention runs only after successful publication or cutover. Operators provide scheduling and an S3 lifecycle. |
+| Scheduled and remote retention | partial | documented | Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot retention runs after every backup job and counts only published sets. Rollback-volume retention runs after a successful cutover. Operators provide scheduling and an S3 lifecycle. |
 
 ## 6. Troubleshooting
 

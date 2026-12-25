@@ -25,7 +25,7 @@ capabilities:
   - name: "Scheduled and remote retention"
     status: partial
     verification: documented
-    note: "Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot and rollback-volume retention runs only after successful publication or cutover. Operators provide scheduling and an S3 lifecycle."
+    note: "Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot retention runs after every backup job and counts only published sets. Rollback-volume retention runs after a successful cutover. Operators provide scheduling and an S3 lifecycle."
 
 containers:
   - backup
@@ -109,7 +109,7 @@ env:
     description: "Maximum bytes accepted for each Neo4j or Weaviate snapshot archive during backup and restore."
   - name: BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT
     default: 3
-    description: "Completed local Neo4j/Weaviate native snapshot sets retained after authenticated publication (1-100); pruning runs only while the database services are quiesced."
+    description: "Newest published local Neo4j/Weaviate snapshot sets to keep (1-100). A directory from a failed run does not count, and stays only while it is one of the newest N directories. Pruning runs only while the database services are quiesced."
   - name: BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT
     default: 1
     description: "Validated offline rollback volumes retained per database after a successful restore cutover (1-20)."

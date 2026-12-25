@@ -5704,10 +5704,10 @@ def test_orchestrator_step_timeout_exits_124_not_a_traceback(monkeypatch, capsys
     assert "database orchestrator:" in capsys.readouterr().err
 
 
-def _assert_neo4j_restarted_and_job_removed(calls: list[str], env: dict) -> None:
+def _assert_neo4j_restarted_and_job_removed(calls: list[str], env: dict, stops: int) -> None:
     up = "compose up -d --no-deps --wait --wait-timeout 5 neo4j-graph-db"
     stop = "compose stop --timeout 5 neo4j-graph-db"
-    assert calls.count(stop) == 1 and calls.count(up) == 1
+    assert calls.count(stop) == stops and calls.count(up) == stops
     offline = next(i for i, c in enumerate(calls) if c.endswith("/scripts/offline-backup.sh"))
     assert calls.index(stop) < offline < calls.index(up)
     assert Path(env["NEO4J_STATE"]).read_text(encoding="utf-8") == "running"
@@ -5735,7 +5735,9 @@ def test_backup_orchestrator_restarts_running_neo4j_after_failure(
     # The primary job failure is reported, not a restart-compensation failure.
     assert "command failed (9)" in result.stderr and failing_job in result.stderr, result.stderr
     assert "restart health was not proven" not in result.stderr, result.stderr
-    _assert_neo4j_restarted_and_job_removed(trace.read_text(encoding="utf-8").splitlines(), env)
+    # Retention stops Neo4j a second time once a backup job has run (#1363).
+    stops = 2 if failing_job == "backup-all.sh" else 1
+    _assert_neo4j_restarted_and_job_removed(trace.read_text(encoding="utf-8").splitlines(), env, stops)
 
 
 @pytest.mark.parametrize(("available", "ci", "skip"), [

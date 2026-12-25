@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -191,8 +193,8 @@ def test_enabled_host_backup_preserves_failure_cleanup(host_backup_cli):
     assert raised.value.code == 64
     assert "controlled backup failure" in state.capsys.readouterr().err
     assert state.running is True
-    assert state.events[-2:] == [("cleanup",), ("release",)]
-    assert ("prune",) not in state.events
+    # A failed run leaves its snapshots behind, so retention still runs (#1363).
+    assert state.events[-3:] == [("prune",), ("cleanup",), ("release",)]
 
 
 def test_host_restore_retains_its_existing_admission_with_disabled_backup_source(
@@ -562,13 +564,35 @@ def test_prepared_plan_parser_accepts_a_complete_weaviate_snapshot():
 
 
 # --- local snapshot retention prune ------------------------------------------
-# The orchestrator runs `database-snapshots.sh prune` after a successful backup.
-# It `rm -rf`s every completed set beyond the newest N, so its ordering, pattern
-# scope and refusals are pinned by running the real script on a relocated root.
+# The orchestrator runs `database-snapshots.sh prune` after every backup job.
+# It `rm -rf`s published sets beyond the newest N and failed sets beyond the
+# newest N directories, so its ordering, pattern scope and refusals are pinned
+# by running the real script on a relocated root.
+_HEX_KEY = "must be exactly 64 lowercase hex characters"
 _SNAPSHOT_SETS = tuple(f"2026010{day}_000000" for day in range(1, 6))
+_PRUNE_ENV = {
+    "BACKUP_DATABASE_SERVICES_QUIESCED": "true", "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "3",
+    "BACKUP_MANIFEST_HMAC_KEY": "c" * 64,
+}
 
 
-def _prune_fixture(tmp_path):
+def _publish_local_set(root, timestamp, key="c" * 64):
+    """Give both snapshot directories of one set the marker a published backup leaves."""
+    payload = (
+        "completion_format=1\nsnapshot_state=complete\n"
+        f"backup_timestamp={timestamp}\nbackup_id={'b' * 32}\n"
+        f"manifest_sha256={'0' * 64}\nmanifest_bytes=1\n"
+    )
+    signature = hmac.new(bytes.fromhex(key), payload.encode(), hashlib.sha256).hexdigest()
+    neo4j = root / "neo4j" / timestamp
+    (neo4j / "snapshot.metadata").write_text("snapshot_state=complete\n", encoding="utf-8")
+    for directory in (neo4j, root / "weaviate" / f"atlas-{timestamp}-{'b' * 32}"):
+        (directory / "publication.complete").write_text(
+            f"{payload}hmac_sha256={signature}\n", encoding="utf-8"
+        )
+
+
+def _prune_fixture(tmp_path, published=_SNAPSHOT_SETS):
     root = tmp_path / "database-snapshots"
     # The script dispatches on its own file name, so the copy keeps it.
     script = tmp_path / "bin" / "database-snapshots.sh"
@@ -580,6 +604,8 @@ def _prune_fixture(tmp_path):
     for name in _SNAPSHOT_SETS:
         (root / "neo4j" / name).mkdir(parents=True)
         (root / "weaviate" / f"atlas-{name}-{'b' * 32}").mkdir(parents=True)
+    for name in published:
+        _publish_local_set(root, name)
     (root / "neo4j" / "other").mkdir()
     (root / "neo4j" / "20260107_000000").write_text("a file, not a set\n", encoding="utf-8")
     (root / "weaviate" / "operator-notes").mkdir()
@@ -599,25 +625,39 @@ def _tree(root):
 
 def test_local_snapshot_prune_keeps_only_the_newest_completed_sets(tmp_path):
     script, root = _prune_fixture(tmp_path)
-    result = _run_prune(script, {
-        "BACKUP_DATABASE_SERVICES_QUIESCED": "true", "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "3",
-    })
+    result = _run_prune(script, _PRUNE_ENV)
     assert result.returncode == 0, result.stderr
+    _assert_local_sets(root, _SNAPSHOT_SETS[2:])
+
+
+def _assert_local_sets(root, expected):
     assert sorted(path.name for path in (root / "neo4j").iterdir()) == [
-        *_SNAPSHOT_SETS[2:], "20260107_000000", "other",
+        *expected, "20260107_000000", "other",
     ]
     assert sorted(path.name for path in (root / "weaviate").iterdir()) == [
-        *(f"atlas-{name}-{'b' * 32}" for name in _SNAPSHOT_SETS[2:]), "operator-notes",
+        *(f"atlas-{name}-{'b' * 32}" for name in expected), "operator-notes",
     ]
+
+
+def test_unpublished_sets_never_push_out_the_newest_published_set(tmp_path):
+    """#1363: three failed runs after the last good backup pruned that backup."""
+    script, root = _prune_fixture(tmp_path, published=_SNAPSHOT_SETS[1:2])
+    result = _run_prune(script, _PRUNE_ENV)
+    assert result.returncode == 0, result.stderr
+    # 02 is published; 03 to 05 are the newest three; only 01 goes.
+    _assert_local_sets(root, _SNAPSHOT_SETS[1:])
 
 
 @pytest.mark.parametrize("case", [
-    ({"BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "3"}, "must be quiesced"),
-    ({"BACKUP_DATABASE_SERVICES_QUIESCED": "true", "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "0"}, "invalid count"),
-    ({"BACKUP_DATABASE_SERVICES_QUIESCED": "true", "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "101"}, "at most 100"),
-    ({"BACKUP_DATABASE_SERVICES_QUIESCED": "true", "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "1",
+    ({**_PRUNE_ENV, "BACKUP_DATABASE_SERVICES_QUIESCED": ""}, "must be quiesced"),
+    ({**_PRUNE_ENV, "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "0"}, "invalid count"),
+    ({**_PRUNE_ENV, "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "101"}, "at most 100"),
+    ({**_PRUNE_ENV, "BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT": "1",
       "DATABASE_NEO4J_SNAPSHOT_ROOT": "/tmp/not-a-snapshot-root"}, "unsafe root"),
-], ids=["not-quiesced", "zero", "over-100", "foreign-root"])
+    # Without the key no marker verifies, so every set would look unpublished.
+    ({**_PRUNE_ENV, "BACKUP_MANIFEST_HMAC_KEY": ""}, _HEX_KEY),
+    ({**_PRUNE_ENV, "BACKUP_MANIFEST_HMAC_KEY": "c" * 63}, _HEX_KEY),
+], ids=["not-quiesced", "zero", "over-100", "foreign-root", "no-key", "short-key"])
 def test_local_snapshot_prune_refusals_remove_nothing(tmp_path, case):
     env, message = case
     script, root = _prune_fixture(tmp_path)
@@ -632,7 +672,6 @@ def test_local_snapshot_prune_refusals_remove_nothing(tmp_path, case):
 # restore-postgres.sh refuses a backup whose key, deployment identity or
 # inventories are invalid, so the producer must refuse it before publishing.
 BACKUP_ALL = REPO / "services/backup/init/scripts/backup-all.sh"
-_HEX_KEY = "must be exactly 64 lowercase hex characters"
 
 
 @pytest.mark.parametrize("case", [

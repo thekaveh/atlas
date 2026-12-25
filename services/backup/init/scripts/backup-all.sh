@@ -392,4 +392,7 @@ if [ "$BACKUP_DATABASES" = true ]; then
   run_bounded mc cp "$WORK/databases.complete" "s3/${BUCKET}/${TS}/databases.complete"
 fi
 run_bounded mc cp "$COMPLETE" "s3/${BUCKET}/${TS}/postgres.complete"
+if [ "$BACKUP_DATABASES" = true ]; then
+  mark_database_snapshots_published "$WORK" "$TS" "$backup_id"
+fi
 echo "backup: done -> s3/${BUCKET}/${TS}/"
