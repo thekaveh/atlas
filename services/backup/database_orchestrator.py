@@ -933,7 +933,9 @@ class CommandRunner:
         if errors:
             raise ContractError("; ".join(errors))
 
-    def prune_retained_rollbacks(self, retained: set[str], *, keep: int) -> None:
+    def prune_retained_rollbacks(
+        self, retained: set[str], *, keep: int, min_age_seconds: int = 0
+    ) -> None:
         """Delete only older rollback volumes in this repository's private scope."""
         if not 1 <= keep <= 20:
             raise ContractError("BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT must be from 1 to 20")
@@ -975,8 +977,15 @@ class CommandRunner:
                     continue
                 candidates.append((created, name))
             candidates.sort(reverse=True)
-            for _created, name in candidates[keep:]:
+            for created, name in candidates[keep:]:
                 if name in retained:
+                    continue
+                if _rollback_is_too_young(created, min_age_seconds):
+                    print(
+                        f"database restore housekeeping: keeping rollback volume {name}; "
+                        "it is younger than BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS",
+                        file=sys.stderr,
+                    )
                     continue
                 self.run(["docker", "volume", "rm", name], timeout=20)
                 if self._inspect_json("volume", name) is not None:
@@ -1036,6 +1045,23 @@ def _env_value(value: str) -> str:
 
 def _setting(values: dict[str, str], name: str, default: str) -> str:
     return os.environ.get(name) or values.get(name) or default
+
+
+def _rollback_is_too_young(created: str, min_age_seconds: int) -> bool:
+    """True when the guard is on and the volume is younger than the minimum, or its age is unknown."""
+    if not min_age_seconds:
+        return False
+    text = created.strip()
+    # fromisoformat rejects a trailing Z before Python 3.11.
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return True
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - stamp).total_seconds() < min_age_seconds
 
 
 def backup_run_timeout(values: dict[str, str]) -> int:
@@ -1199,6 +1225,12 @@ class DatabaseCoordinator:
         value = _setting(getattr(self, "env_values", {}), name, default)
         if not value.isdecimal() or value.startswith("0") or not 1 <= int(value) <= maximum:
             raise ContractError(f"{name} must be a canonical integer from 1 to {maximum}")
+        return int(value)
+
+    def _nonnegative_count(self, name: str, default: str, maximum: int) -> int:
+        value = _setting(getattr(self, "env_values", {}), name, default)
+        if not value.isdecimal() or (value != "0" and value.startswith("0")) or int(value) > maximum:
+            raise ContractError(f"{name} must be a canonical integer from 0 to {maximum}")
         return int(value)
 
     def compose_argv(self, *args: str) -> list[str]:
@@ -2059,7 +2091,10 @@ class DatabaseCoordinator:
             raise
         try:
             keep = self._bounded_count("BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT", "1", 20)
-            self.runner.prune_retained_rollbacks(retained, keep=keep)
+            min_age_days = self._nonnegative_count("BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS", "7", 365)
+            self.runner.prune_retained_rollbacks(
+                retained, keep=keep, min_age_seconds=min_age_days * 86400
+            )
         except ContractError as exc:
             print(f"database restore housekeeping warning: {exc}", file=sys.stderr)
         return retained
@@ -2250,7 +2285,7 @@ def _recovery_volumes(coordinator: "DatabaseCoordinator") -> set[str]:
     for name in sorted(kept):
         print(
             f"database recovery: retained volume {name}; copy or rename it before "
-            "clearing the lock (the next restore prunes older rollback volumes)",
+            "clearing the lock (a later restore can prune older rollback volumes)",
             file=sys.stderr,
         )
     return kept

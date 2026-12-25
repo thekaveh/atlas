@@ -168,6 +168,7 @@
 | BACKUP_MAX_DATABASE_ARCHIVE_BYTES | backup | 53687091200 | Maximum bytes accepted for each Neo4j or Weaviate snapshot archive during backup and restore. |
 | BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT | backup | 3 | Completed local Neo4j/Weaviate native snapshot sets retained after authenticated publication (1-100); pruning runs only while the database services are quiesced. |
 | BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT | backup | 1 | Validated offline rollback volumes retained per database after a successful restore cutover (1-20). |
+| BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS | backup | 7 | Days a rollback volume must exist before a later restore may prune it (0-365). 0 disables the guard. The retention count still applies. |
 | BACKUP_SCALE | backup |  | 0 (never long-running); the runner is invoked on demand via docker compose run. |
 | BACKUP_IMAGE | backup | postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24 | Digest-pinned build base for pg_dump/pg_restore; its major version must be &gt;= the supabase-db server (17.x), or pg_dump aborts. The image bakes exact OpenSSL and the pgsty mc RELEASE.2026-09-16T00-00-00Z, copied from the digest-pinned pgsty/mc image. The entrypoint verifies its checksum and version for amd64/arm64. |
 | BLENDER_MCP_SOURCE | blender-mcp | disabled | Host-installed Blender MCP bridge source. Disabled by default because Blender MCP can execute generated Python code inside Blender. |

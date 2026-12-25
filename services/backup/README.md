@@ -122,6 +122,7 @@ BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS=120 # bounded stop/start/native status d
 BACKUP_MAX_DATABASE_ARCHIVE_BYTES=53687091200 # per-database producer/restore ceiling
 BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT=3        # completed local snapshot sets kept (1-100)
 BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT=1        # rollback volumes kept per database (1-20)
+BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS=7           # days a rollback volume is protected from pruning (0-365, 0 disables)
 ```
 
 **Enabling the runner.** The host backup command requires `BACKUP_SOURCE=container` before it creates locks, stops Neo4j, or captures snapshots. An exported value takes precedence over `.env`, including an empty export. Missing or empty values default to `disabled`; every value except `container` exits 64. The one-shot container entrypoint independently requires `container` for backup and restore, before it checks tools or touches data.
@@ -254,8 +255,8 @@ This section covers the Neo4j and Weaviate restore. The PostgreSQL restore is in
 
 - After authenticated backup publication, local snapshot pruning runs with the selected database services briefly quiesced. It keeps `BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT` completed native snapshot directories.
 - A successful restore commits the cutover first, then keeps the newest `BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT` rollback volumes per database. A later prune failure is reported as housekeeping and never triggers a destructive rollback.
-- With the default of 1, a second restore prunes the first restore's rollback volume. That volume holds the pre-incident data, which may exist nowhere else. Raise the count before you restore again.
-- A restore whose cutover changed live data but could not prove recovery poisons the lock. It keeps the rollback and stage volumes and prints their names. Copy or rename them before you clear the lock, because the next restore prunes older rollback volumes.
+- With the default count of 1, a second restore prunes the first restore's rollback volume only when that volume is at least `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7) days old. That volume holds the pre-incident data, which may exist nowhere else. A younger volume is kept, and a notice names it. Set the variable to 0 to turn the guard off.
+- A restore whose cutover changed live data but could not prove recovery poisons the lock. It keeps the rollback and stage volumes and prints their names. Copy or rename them before you clear the lock, because a later restore can prune older rollback volumes.
 - Volumes are selected only through repository-scope and role labels. Retention never prunes S3 objects.
 
 ### 3.3. PostgreSQL backup and restore
