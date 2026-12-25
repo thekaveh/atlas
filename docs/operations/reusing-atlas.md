@@ -799,7 +799,7 @@ Atlas saves every `--<svc>-source` flag to `.env`. When the flag changes a saved
 
 `managed-localhost-mps` is a valid `--comfyui-source` value. Its lifecycle (preflight, install, provision, start, status, stop) and `COMFYUI_MPS_*` variables are in [ComfyUI §9](../../services/comfyui/README.md). Atlas downloads declared `COMFYUI_USER_MODELS` into `COMFYUI_MPS_MODELS_PATH` on start. The `unpullable-models` doctor lint passes when the host tree matches the declared catalog.
 
-`BLENDER_MCP_SOURCE=managed-localhost` works the same way: it provisions the pinned add-on and runs headless Blender, on loopback only. Lifecycle: `./start.sh blender-mcp …`; see [Blender MCP](../../services/blender-mcp/README.md).
+`BLENDER_MCP_SOURCE=managed-localhost` works the same way: it provisions the pinned add-on and runs headless Blender, on loopback only. `managed-localhost-official` uses the official Blender Foundation add-on instead and needs Blender 5.1 or newer. Lifecycle: `./start.sh blender-mcp …`; see [Blender MCP](../../services/blender-mcp/README.md).
 
 ### 7.4. Run multiple Atlas instances on one host
 
@@ -841,7 +841,7 @@ When the host already runs Ollama, ComfyUI or Blender, point Atlas at it instead
 
 **Warning:** the default `--llm-provider-source ollama-container-cpu` starts a containerized Ollama **next to** the host's Ollama. The two load models twice and compete for GPU and RAM. On a host that runs Ollama, use `ollama-localhost`.
 
-**Shared managed-host runtimes.** Three sources run a native host-global process, not a container: ComfyUI-MPS (`COMFYUI_SOURCE=managed-localhost-mps`), vLLM Metal (`VLLM_METAL_SOURCE=managed-localhost`) and headless Blender MCP (`BLENDER_MCP_SOURCE=managed-localhost`). They listen on fixed loopback ports and serve every Atlas consumer on the machine. They are not Compose resources, so `docker compose down` never touches them.
+**Shared managed-host runtimes.** Three sources run a native host-global process, not a container: ComfyUI-MPS (`COMFYUI_SOURCE=managed-localhost-mps`), vLLM Metal (`VLLM_METAL_SOURCE=managed-localhost`) and headless Blender MCP (`BLENDER_MCP_SOURCE=managed-localhost` or `managed-localhost-official`). They listen on fixed loopback ports and serve every Atlas consumer on the machine. They are not Compose resources, so `docker compose down` never touches them.
 
 A project-scoped stop therefore leaves them running:
 

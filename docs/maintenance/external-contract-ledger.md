@@ -1143,3 +1143,15 @@ Live on macOS arm64: `llama-server` build 12359 on the host, bound to 127.0.0.1 
 | LiteLLM row | `openai/<model>`, `api_key: os.environ/LOCAL_LLM_ATTACH_API_KEY` | Rendered by `local_llm_attach_model_entry()`. | `GET /v1/models` and one chat completion through LiteLLM. | The model is listed and the completion returned text. The key does not occur in the config file. |
 | Loopback server from a container | Docker Desktop, `host.docker.internal` | `llama-server` listened on 127.0.0.1 only. | The container reaches it. | It does. Linux needs a listener beyond loopback (documented, not tested). |
 | Doctor check | `GET /v1/models` | Four runs against the same server. | Pass, wrong key, unknown model, stopped server. | `pass`, `fail` (HTTP 401), `warn`, `fail`. No message contains the key. |
+
+## 63. 2026-12-25 Official Blender Foundation MCP add-on (#830)
+
+Live on macOS arm64 with the official Blender 5.2.6 LTS build. Its dmg matched the published SHA-256 `443a85db…48abde`. Linux and Windows were not tested.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Add-on package (`BLENDER_MCP_OFFICIAL_ADDON_URL`, `_SHA256`) | `mcp-1.0.3.zip`, SHA-256 `a7a9da81…040707` | Newest release of `lab/blender_mcp` on 2026-12-25. | `blender_version_min = "5.1.0"`, `GPL-3.0-or-later`. | The download matches the pin. Atlas does not copy the code. |
+| `blender --command extension install-file` | Blender 5.2.6 and 4.5.16 | Valid zip, broken zip and a Blender that is too old. | Exit code and written files. | The exit code is 0 in all three cases, so Atlas compares the installed files with the zip. `-e` saves the user preferences, so Atlas sets `BLENDER_USER_RESOURCES`. |
+| `blender --command blender_mcp` | Add-on 1.0.3 | With and without `--online-mode`, and with host `::1`. | Exit code and listening socket. | Without `--online-mode` it exits 1. `::1` fails, because the socket is IPv4 only. |
+| Socket protocol | `execute` request, NUL-terminated JSON | Atlas health check, and the MCP server from tag `v1.0.3`. | Scene query, `bpy` code, deferred response, screenshot. | The first two work. Background mode refuses the other two. |
+| Community add-on | Commit `6641189`, client `blender-mcp` 1.6.0 with `mcp<2` | Same Blender 5.2.6 build. | `get_scene_info` through the managed bridge. | Works. Also re-run on Blender 4.5.16. |

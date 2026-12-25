@@ -618,7 +618,7 @@ managed_host_services:
 
 ## 14. `blender_mcp`
 
-`blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
+`blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost` or `managed-localhost-official`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
 
 `./stop.sh --stop-managed-hosts` stops them all. A consumer reads the instances from `ATLAS_BLENDER_MCP_HOST_ENDPOINTS` ([Reusing Atlas §6.5](../operations/reusing-atlas.md#65-exporting-the-endpoint-contract-endpoints-export)). Omitting the block, or `instances: 1`, keeps the single bridge.
 
