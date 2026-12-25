@@ -2000,3 +2000,31 @@ def test_embedding_backfill_state_does_not_hide_another_not_valid_constraint(dis
     )
     assert result.returncode != 0
     assert _state(disposable_postgres, target) == "live"
+
+
+@pytest.mark.parametrize("script", ["restore-postgres.sh", "restore-databases.sh"])
+def test_a_child_exit_does_not_interrupt_a_restore_download(script):
+    """The restore shell is PID 1 of its container, so it adopts orphans, and
+    each one that exits sends it SIGCHLD. BusyBox ash then fails a blocked
+    `<fifo` open with EINTR: the download was lost, or the restore hung while it
+    waited for the writer (#1363)."""
+    source = (REPO / "services/backup/init/scripts" / script).read_text(encoding="utf-8")
+    function = re.search(r"^download_bounded\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
+    start = function.index("backup_s3_stream_command ")
+    end = function.index("&", start)
+    # The writer opens the pipe late, and an orphan exits while the reader waits.
+    late_writer = "{ sleep 0.3; " + function[start:end].strip() + "; } "
+    harness = f"""
+WORK=/tmp; work=/tmp; TIMEOUT_SECONDS=5
+mkfifo() {{ ( sleep 0.1 & ); command mkfifo "$1"; }}
+backup_s3_stream_command() {{ printf payload; }}
+run_bounded() {{ timeout -s TERM -k 1 5 "$@"; }}
+stop_download() {{ kill "$DOWNLOAD_PID"; return 0; }}
+{function[:start] + late_writer + function[end:]}
+download_bounded object /tmp/destination 100 && cat /tmp/destination
+"""
+    result = _run(
+        "docker", "run", "--rm", "--pull=never", "--network", "none",
+        POSTGRES_IMAGE, "sh", "-c", harness, check=False, timeout=60,
+    )
+    assert (result.returncode, result.stdout) == (0, "payload"), result.stderr

@@ -290,7 +290,9 @@ download_bounded() {
   DOWNLOAD_FIFO="${WORK}/download.fifo"
   rm -f "$DOWNLOAD_FIFO"; mkfifo "$DOWNLOAD_FIFO"
   backup_s3_stream_command "$TIMEOUT_SECONDS" mc cat "$object" >"$DOWNLOAD_FIFO" & DOWNLOAD_PID=$!
-  run_bounded head -c $((limit + 1)) <"$DOWNLOAD_FIFO" >"$destination" || { stop_download; return 1; }
+  # head opens the pipe itself. As PID 1 this shell gets SIGCHLD from orphans,
+  # and that breaks a blocked redirection in BusyBox ash.
+  run_bounded head -c $((limit + 1)) "$DOWNLOAD_FIFO" >"$destination" || { stop_download; return 1; }
   bytes="$(run_bounded wc -c <"$destination" | tr -d '[:space:]')"
   if [ "$bytes" -gt "$limit" ]; then stop_download; echo "restore: object exceeds authenticated download limit: ${object}" >&2; return 1; fi
   if ! wait "$DOWNLOAD_PID"; then DOWNLOAD_PID=""; rm -f "$DOWNLOAD_FIFO"; DOWNLOAD_FIFO=""; echo "restore: object download failed: ${object}" >&2; return 1; fi
