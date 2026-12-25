@@ -728,7 +728,7 @@ python3 watch.py watch --source ~/notes --corpus-dir ~/corpus/notes --profile no
 - **Commands.** `plan` prints the changes, writes nothing and calls no service. `sync` runs one pass. `watch` repeats until you press Ctrl+C.
 - **Token.** `ATLAS_BACKEND_TOKEN` is the service token (`BACKEND_INTERNAL_API_TOKEN`). It is a strong credential. The script reads it from the environment only and never prints it.
 - **Excluded files.** These never reach the mirror: `.git`, `.env*`, `*.pem`, `*.key`, `id_rsa*`, `node_modules`, `__pycache__`, `*.tmp`, `*.swp`, `.DS_Store` and every symlink. The list matches file names, not content. Add your own with `--exclude GLOB`, or limit the files with `--include GLOB`. A file that you exclude later leaves the mirror.
-- **Deleted files.** By default (`--on-delete keep`) a deleted file stays in the mirror and stays searchable. With `--on-delete apply` it leaves the mirror, and the next ingestion removes its Weaviate vectors.
+- **Deleted files.** By default (`--on-delete keep`) a deleted file stays in the mirror and stays searchable. With `--on-delete apply` it leaves the mirror, and the next ingestion removes it from Weaviate and LightRAG.
 - **Cost of a change.** An unchanged folder makes no submit. Any change embeds the whole corpus again.
 - **Timing.** A change must be stable for `--debounce` seconds (10) before it is copied. Submits are at least `--min-submit-interval` seconds (60) apart. While an ingestion of the same profile waits or runs, the script prints `busy` and tries again later.
 - **State.** `.rag-watch-state.json` in the current directory records the mirrored files and the last submit. Keep it outside the corpus folder. A restart with the same content submits nothing.

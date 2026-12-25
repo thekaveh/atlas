@@ -175,7 +175,7 @@ def render_plan(plan, config):
     removed = set(to_remove(plan, config))
     lines = [f"+ {p}" for p in plan.added] + [f"~ {p}" for p in plan.updated]
     for relpath in plan.deleted:
-        effect = ("leaves the mirror; the next ingestion removes its Weaviate vectors" if relpath in removed
+        effect = ("leaves the mirror; the next ingestion removes it from Weaviate and LightRAG" if relpath in removed
                   else "stays in the mirror and stays searchable (--on-delete keep)")
         lines.append(f"- {relpath}  [{effect}]")
     return "\n".join(lines) or "no changes"

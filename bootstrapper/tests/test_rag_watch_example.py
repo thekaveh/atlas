@@ -119,7 +119,7 @@ def test_delete_apply_removes_the_mirror_copy_and_submits(watch, setup, capsys):
     backend = _Backend()
     assert watch.sync(setup.config(on_delete="apply"), backend) == "submitted"
     assert _mirror(setup) == {"sub/b.md": "beta"} and len(backend.submits) == 1
-    assert "removes its Weaviate vectors" in capsys.readouterr().out
+    assert "removes it from Weaviate and LightRAG" in capsys.readouterr().out
 
 
 SECRETS = (".git/config", ".env", ".env.local", ".ENV", "deploy.pem", "tls/server.key", "id_rsa", "id_rsa.pub",
