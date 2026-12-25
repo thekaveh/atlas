@@ -49,7 +49,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
     as well. The repo-root fallback inside the scripts only fires when pytest is
     invoked from the repository root, which is not how CI runs the suite.
     """
-    for sibling in ("s3-client.sh", "database-snapshots.sh"):
+    for sibling in ("s3-client.sh", "database-snapshots.sh", "service-databases.sh"):
         destination = tmp_path / sibling
         if not destination.exists():
             destination.write_text(

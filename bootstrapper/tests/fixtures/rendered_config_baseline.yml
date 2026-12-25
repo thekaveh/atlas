@@ -656,11 +656,16 @@ services:
       BACKUP_S3_TLS_VERIFY: 'true'
       BACKUP_SOURCE: disabled
       BACKUP_WEAVIATE_SOURCE: container
+      LABEL_STUDIO_DB_NAME: label_studio
+      LANGFUSE_DB_NAME: langfuse
+      LITELLM_DB_NAME: litellm
       MINIO_ROOT_PASSWORD: ''
       MINIO_ROOT_USER: minioadmin
+      MLFLOW_DB_NAME: mlflow
       SUPABASE_DB_NAME: postgres
       SUPABASE_DB_PASSWORD: password
       SUPABASE_DB_USER: supabase_admin
+      TRUEFORGE_DB_NAME: trueforge
       WEAVIATE_URL: http://weaviate:8080
     image: atlas-backup:local
     networks:

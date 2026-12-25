@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cross-service backup: PostgreSQL dump + completed snapshots -> S3.
+# Cross-service backup: PostgreSQL dumps + completed snapshots -> S3.
 # One-shot; normally invoked by the host quiesce wrapper. Direct container
 # execution is supported only with BACKUP_DATABASES=false.
 set -eu
@@ -23,6 +23,10 @@ fi
 [ -r "$S3_CLIENT_SCRIPT" ] || { echo "backup: S3 client configuration is unavailable" >&2; exit 64; }
 # shellcheck disable=SC1090 # runtime override is intentional and readability-checked above.
 . "$S3_CLIENT_SCRIPT"
+SERVICE_DATABASES_SCRIPT=${SCRIPT_DIR}/service-databases.sh
+[ -r "$SERVICE_DATABASES_SCRIPT" ] || { echo "backup: service database list is unavailable" >&2; exit 64; }
+# shellcheck disable=SC1090 # readability-checked above.
+. "$SERVICE_DATABASES_SCRIPT"
 prepare_backup_s3 backup
 BACKUP_DATABASES=${BACKUP_DATABASES:-true}
 case "$BACKUP_DATABASES" in true|false) ;; *) echo "backup: BACKUP_DATABASES must be true or false" >&2; exit 64;; esac
@@ -147,7 +151,7 @@ cleanup() {
   }
   close_snapshot; record_cleanup_failure "$?"
   release_backup_lock; record_cleanup_failure "$?"
-  rm -f "$COMPLETE"; record_cleanup_failure "$?"
+  rm -f "$COMPLETE" "$COMPLETE"-*; record_cleanup_failure "$?"
   rm -rf "$S3_CONFIG_DIR"; record_cleanup_failure "$?"
   if [ "$rc" -ne 0 ]; then
     [ "$cleanup_rc" -eq 0 ] || echo "backup: cleanup failed with status ${cleanup_rc}; preserving primary status ${rc}" >&2
@@ -214,44 +218,72 @@ verify_backup_lock || { echo "backup: lost backup publication lock before prefix
 prefix_listing="$(run_bounded mc ls --recursive "s3/${BUCKET}/${TS}/")" || { echo "backup: cannot inspect destination prefix" >&2; exit 1; }
 [ -z "$prefix_listing" ] || { echo "backup: refusing to reuse existing destination prefix s3/${BUCKET}/${TS}/" >&2; exit 1; }
 
-echo "backup: export one repeatable-read snapshot..."
-# Same fork-scheduling race as the lock status file above (#1237).
-: >"$WORK/postgres.snapshot"
-timeout -s TERM -k 10 "$SNAPSHOT_HOLD_SECONDS" \
-  psql -X \
-  -h supabase-db -U "$SUPABASE_DB_USER" -d "$SUPABASE_DB_NAME" \
-  -v ON_ERROR_STOP=1 -qAt >"$WORK/postgres.snapshot" <<SQL &
+# The databases that exist here. supabase-db-init creates all of them, but an
+# older install can lack one.
+SERVICE_DUMPS=""
+for service_key in $SERVICE_DATABASES; do
+  service_db="$(service_database_name "$service_key")"
+  service_db_count="$(run_bounded psql -X \
+    -h supabase-db -U "$SUPABASE_DB_USER" -d template1 \
+    -v ON_ERROR_STOP=1 -v service_db="$service_db" -At <<'SQL'
+SELECT count(*) FROM pg_database WHERE datname = :'service_db';
+SQL
+)"
+  case "$service_db_count" in
+    1) SERVICE_DUMPS="${SERVICE_DUMPS}${SERVICE_DUMPS:+,}${service_key}" ;;
+    0) echo "backup: skipping ${service_key}: this install has no database ${service_db}" ;;
+    *) echo "backup: could not check for database ${service_db}" >&2; exit 1 ;;
+  esac
+done
+
+# Dump one database as <artifact>.dump, with signed inventories and its own
+# signed completion marker. PostgreSQL imports a snapshot only in the database
+# that exported it, so each database gets its own. Manifest format 4 is format
+# 3 plus the list of per-service dumps in the same backup.
+dump_database() {
+  dump_db=$1
+  dump_artifact=$2
+  dump_marker=$3
+  dump_format=3
+  [ "$dump_artifact" != postgres ] || dump_format=4
+  echo "backup: export one repeatable-read snapshot of ${dump_db}..."
+  # Same fork-scheduling race as the lock status file above (#1237).
+  : >"$WORK/postgres.snapshot"
+  timeout -s TERM -k 10 "$SNAPSHOT_HOLD_SECONDS" \
+    psql -X \
+    -h supabase-db -U "$SUPABASE_DB_USER" -d "$dump_db" \
+    -v ON_ERROR_STOP=1 -qAt >"$WORK/postgres.snapshot" <<SQL &
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot();
 SELECT pg_sleep(${SNAPSHOT_HOLD_SECONDS});
 ROLLBACK;
 SQL
-SNAPSHOT_PID=$!
-snapshot_attempt=0
-snapshot_id=""
-while :; do
-  snapshot_id="$(run_bounded sed -n '1p' "$WORK/postgres.snapshot")"
-  case "$snapshot_id" in
-    '') ;;
-    *[!0123456789ABCDEFabcdef-]*) echo "backup: exported snapshot identifier was invalid" >&2; exit 1 ;;
-    *) break ;;
-  esac
-  kill -0 "$SNAPSHOT_PID" 2>/dev/null || { echo "backup: snapshot holder exited before export" >&2; exit 1; }
-  snapshot_attempt=$((snapshot_attempt + 1))
-  [ "$snapshot_attempt" -lt 100 ] || { echo "backup: timed out exporting database snapshot" >&2; exit 1; }
-  sleep 0.1
-done
+  SNAPSHOT_PID=$!
+  snapshot_attempt=0
+  snapshot_id=""
+  while :; do
+    snapshot_id="$(run_bounded sed -n '1p' "$WORK/postgres.snapshot")"
+    case "$snapshot_id" in
+      '') ;;
+      *[!0123456789ABCDEFabcdef-]*) echo "backup: exported snapshot identifier was invalid" >&2; exit 1 ;;
+      *) break ;;
+    esac
+    kill -0 "$SNAPSHOT_PID" 2>/dev/null || { echo "backup: snapshot holder exited before export" >&2; exit 1; }
+    snapshot_attempt=$((snapshot_attempt + 1))
+    [ "$snapshot_attempt" -lt 100 ] || { echo "backup: timed out exporting database snapshot" >&2; exit 1; }
+    sleep 0.1
+  done
 
-echo "backup: pg_dump ${SUPABASE_DB_NAME}..."
-run_bounded pg_dump -h supabase-db -U "$SUPABASE_DB_USER" -d "$SUPABASE_DB_NAME" --snapshot="$snapshot_id" -Fc -f "$WORK/postgres.dump"
-dump_bytes="$(run_bounded wc -c <"$WORK/postgres.dump" | tr -d '[:space:]')"
-case "$dump_bytes" in ''|*[!0-9]*) echo "backup: invalid PostgreSQL dump size" >&2; exit 1;; esac
-[ "$dump_bytes" -le "$MAX_DUMP_BYTES" ] || { echo "backup: PostgreSQL dump exceeds BACKUP_MAX_POSTGRES_DUMP_BYTES" >&2; exit 1; }
+  echo "backup: pg_dump ${dump_db}..."
+  run_bounded pg_dump -h supabase-db -U "$SUPABASE_DB_USER" -d "$dump_db" --snapshot="$snapshot_id" -Fc -f "$WORK/${dump_artifact}.dump"
+  dump_bytes="$(run_bounded wc -c <"$WORK/${dump_artifact}.dump" | tr -d '[:space:]')"
+  case "$dump_bytes" in ''|*[!0-9]*) echo "backup: invalid PostgreSQL dump size" >&2; exit 1;; esac
+  [ "$dump_bytes" -le "$MAX_DUMP_BYTES" ] || { echo "backup: PostgreSQL dump exceeds BACKUP_MAX_POSTGRES_DUMP_BYTES" >&2; exit 1; }
 
-echo "backup: create PostgreSQL snapshot and archive inventories..."
-run_bounded psql -X \
-  -h supabase-db -U "$SUPABASE_DB_USER" -d "$SUPABASE_DB_NAME" \
-  -v ON_ERROR_STOP=1 -v snapshot_id="$snapshot_id" -qAt <<'SQL' >"$WORK/postgres.tables"
+  echo "backup: create PostgreSQL snapshot and archive inventories..."
+  run_bounded psql -X \
+    -h supabase-db -U "$SUPABASE_DB_USER" -d "$dump_db" \
+    -v ON_ERROR_STOP=1 -v snapshot_id="$snapshot_id" -qAt <<'SQL' >"$WORK/${dump_artifact}.tables"
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET TRANSACTION SNAPSHOT :'snapshot_id';
 SELECT encode(convert_to(n.nspname, 'UTF8'), 'hex') || E'\t' ||
@@ -264,50 +296,57 @@ WHERE c.relkind IN ('r', 'p')
 ORDER BY n.nspname, c.relname;
 COMMIT;
 SQL
-close_snapshot
-table_count="$(run_bounded wc -l <"$WORK/postgres.tables" | tr -d '[:space:]')"
-case "$table_count" in
-  ''|*[!0-9]*|0)
-    echo "backup: refusing PostgreSQL backup with an empty user-table inventory" >&2
-    exit 1
-    ;;
-esac
-run_bounded pg_restore --list "$WORK/postgres.dump" >"$WORK/postgres.objects.raw"
-# shellcheck disable=SC2016 # awk fields, not shell variables
-run_bounded awk '
-  NF && $1 !~ /^;/ {
-    sub(/^[[:space:]]+/, "")
-    sub(/[[:space:]]+$/, "")
-    print
-  }
-' "$WORK/postgres.objects.raw" >"$WORK/postgres.objects"
-object_count="$(run_bounded wc -l <"$WORK/postgres.objects" | tr -d '[:space:]')"
-case "$object_count" in
-  ''|*[!0-9]*|0)
-    echo "backup: refusing PostgreSQL backup with an empty archive object inventory" >&2
-    exit 1
-    ;;
-esac
-database_name_hex="$(run_bounded psql -X \
-  -h supabase-db -U "$SUPABASE_DB_USER" -d "$SUPABASE_DB_NAME" \
-  -v ON_ERROR_STOP=1 -Atqc "SELECT encode(convert_to(current_database(), 'UTF8'), 'hex')")"
-server_version_num="$(run_bounded psql -X \
-  -h supabase-db -U "$SUPABASE_DB_USER" -d "$SUPABASE_DB_NAME" \
-  -v ON_ERROR_STOP=1 -Atqc "SHOW server_version_num")"
-dump_sha_output="$(run_bounded sha256sum "$WORK/postgres.dump")"; dump_sha256="${dump_sha_output%% *}"
-tables_sha_output="$(run_bounded sha256sum "$WORK/postgres.tables")"; tables_sha256="${tables_sha_output%% *}"
-objects_sha_output="$(run_bounded sha256sum "$WORK/postgres.objects")"; objects_sha256="${objects_sha_output%% *}"
-tables_bytes="$(run_bounded wc -c <"$WORK/postgres.tables" | tr -d '[:space:]')"
-objects_bytes="$(run_bounded wc -c <"$WORK/postgres.objects" | tr -d '[:space:]')"
-[ "$tables_bytes" -le 8388608 ] || { echo "backup: table inventory exceeds restore limit" >&2; exit 1; }
-[ "$objects_bytes" -le 16777216 ] || { echo "backup: object inventory exceeds restore limit" >&2; exit 1; }
-deployment_id_hex="$(printf '%s' "$BACKUP_DEPLOYMENT_ID" | od -An -v -tx1 | tr -d '[:space:]')"
-manifest_bytes=0
-completion_bytes=0
-iteration=0
-while [ "$iteration" -lt 10 ]; do
-  cat >"$WORK/postgres.manifest.payload" <<EOF
-format_version=3
+  close_snapshot
+  table_count="$(run_bounded wc -l <"$WORK/${dump_artifact}.tables" | tr -d '[:space:]')"
+  case "$table_count" in
+    ''|*[!0-9]*) echo "backup: invalid table inventory for ${dump_db}" >&2; exit 1 ;;
+    0)
+      # A service that was never used has a database without tables.
+      [ "$dump_artifact" != postgres ] || {
+        echo "backup: refusing PostgreSQL backup with an empty user-table inventory" >&2
+        exit 1
+      }
+      ;;
+  esac
+  run_bounded pg_restore --list "$WORK/${dump_artifact}.dump" >"$WORK/${dump_artifact}.objects.raw"
+  # shellcheck disable=SC2016 # awk fields, not shell variables
+  run_bounded awk '
+    NF && $1 !~ /^;/ {
+      sub(/^[[:space:]]+/, "")
+      sub(/[[:space:]]+$/, "")
+      print
+    }
+  ' "$WORK/${dump_artifact}.objects.raw" >"$WORK/${dump_artifact}.objects"
+  object_count="$(run_bounded wc -l <"$WORK/${dump_artifact}.objects" | tr -d '[:space:]')"
+  case "$object_count" in
+    ''|*[!0-9]*) echo "backup: invalid archive object inventory for ${dump_db}" >&2; exit 1 ;;
+    0)
+      [ "$dump_artifact" != postgres ] || {
+        echo "backup: refusing PostgreSQL backup with an empty archive object inventory" >&2
+        exit 1
+      }
+      ;;
+  esac
+  database_name_hex="$(run_bounded psql -X \
+    -h supabase-db -U "$SUPABASE_DB_USER" -d "$dump_db" \
+    -v ON_ERROR_STOP=1 -Atqc "SELECT encode(convert_to(current_database(), 'UTF8'), 'hex')")"
+  server_version_num="$(run_bounded psql -X \
+    -h supabase-db -U "$SUPABASE_DB_USER" -d "$dump_db" \
+    -v ON_ERROR_STOP=1 -Atqc "SHOW server_version_num")"
+  dump_sha_output="$(run_bounded sha256sum "$WORK/${dump_artifact}.dump")"; dump_sha256="${dump_sha_output%% *}"
+  tables_sha_output="$(run_bounded sha256sum "$WORK/${dump_artifact}.tables")"; tables_sha256="${tables_sha_output%% *}"
+  objects_sha_output="$(run_bounded sha256sum "$WORK/${dump_artifact}.objects")"; objects_sha256="${objects_sha_output%% *}"
+  tables_bytes="$(run_bounded wc -c <"$WORK/${dump_artifact}.tables" | tr -d '[:space:]')"
+  objects_bytes="$(run_bounded wc -c <"$WORK/${dump_artifact}.objects" | tr -d '[:space:]')"
+  [ "$tables_bytes" -le 8388608 ] || { echo "backup: table inventory exceeds restore limit" >&2; exit 1; }
+  [ "$objects_bytes" -le 16777216 ] || { echo "backup: object inventory exceeds restore limit" >&2; exit 1; }
+  deployment_id_hex="$(printf '%s' "$BACKUP_DEPLOYMENT_ID" | od -An -v -tx1 | tr -d '[:space:]')"
+  manifest_bytes=0
+  completion_bytes=0
+  iteration=0
+  while [ "$iteration" -lt 10 ]; do
+    cat >"$WORK/${dump_artifact}.manifest.payload" <<EOF
+format_version=${dump_format}
 backup_timestamp=${TS}
 backup_id=${backup_id}
 deployment_id_hex=${deployment_id_hex}
@@ -323,15 +362,16 @@ object_count=${object_count}
 completion_bytes=${completion_bytes}
 server_version_num=${server_version_num}
 EOF
-  manifest_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$WORK/postgres.manifest.payload")"
-  manifest_hmac="${manifest_hmac_output##* }"
-  case "$manifest_hmac" in *[!0123456789abcdef]*|'') echo "backup: could not create trusted manifest HMAC" >&2; exit 1;; esac
-  [ "${#manifest_hmac}" -eq 64 ] || { echo "backup: could not create trusted manifest HMAC" >&2; exit 1; }
-  run_bounded cp "$WORK/postgres.manifest.payload" "$WORK/postgres.manifest"
-  printf 'hmac_sha256=%s\n' "$manifest_hmac" >>"$WORK/postgres.manifest"
-  new_manifest_bytes="$(run_bounded wc -c <"$WORK/postgres.manifest" | tr -d '[:space:]')"
-  manifest_sha_output="$(run_bounded sha256sum "$WORK/postgres.manifest")"; manifest_sha256="${manifest_sha_output%% *}"
-  cat >"$WORK/postgres.complete.payload" <<EOF
+    [ "$dump_format" = 3 ] || printf 'service_databases=%s\n' "${SERVICE_DUMPS:-none}" >>"$WORK/${dump_artifact}.manifest.payload"
+    manifest_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$WORK/${dump_artifact}.manifest.payload")"
+    manifest_hmac="${manifest_hmac_output##* }"
+    case "$manifest_hmac" in *[!0123456789abcdef]*|'') echo "backup: could not create trusted manifest HMAC" >&2; exit 1;; esac
+    [ "${#manifest_hmac}" -eq 64 ] || { echo "backup: could not create trusted manifest HMAC" >&2; exit 1; }
+    run_bounded cp "$WORK/${dump_artifact}.manifest.payload" "$WORK/${dump_artifact}.manifest"
+    printf 'hmac_sha256=%s\n' "$manifest_hmac" >>"$WORK/${dump_artifact}.manifest"
+    new_manifest_bytes="$(run_bounded wc -c <"$WORK/${dump_artifact}.manifest" | tr -d '[:space:]')"
+    manifest_sha_output="$(run_bounded sha256sum "$WORK/${dump_artifact}.manifest")"; manifest_sha256="${manifest_sha_output%% *}"
+    cat >"$WORK/${dump_artifact}.complete.payload" <<EOF
 completion_format=1
 backup_timestamp=${TS}
 backup_id=${backup_id}
@@ -341,20 +381,27 @@ dump_bytes=${dump_bytes}
 tables_bytes=${tables_bytes}
 objects_bytes=${objects_bytes}
 EOF
-  completion_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$WORK/postgres.complete.payload")"
-  completion_hmac="${completion_hmac_output##* }"
-  case "$completion_hmac" in *[!0123456789abcdef]*|'') echo "backup: could not create completion HMAC" >&2; exit 1;; esac
-  run_bounded cp "$WORK/postgres.complete.payload" "$COMPLETE"
-  printf 'hmac_sha256=%s\n' "$completion_hmac" >>"$COMPLETE"
-  new_completion_bytes="$(run_bounded wc -c <"$COMPLETE" | tr -d '[:space:]')"
-  if [ "$manifest_bytes" = "$new_manifest_bytes" ] && [ "$completion_bytes" = "$new_completion_bytes" ]; then break; fi
-  manifest_bytes=$new_manifest_bytes
-  completion_bytes=$new_completion_bytes
-  iteration=$((iteration + 1))
+    completion_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$WORK/${dump_artifact}.complete.payload")"
+    completion_hmac="${completion_hmac_output##* }"
+    case "$completion_hmac" in *[!0123456789abcdef]*|'') echo "backup: could not create completion HMAC" >&2; exit 1;; esac
+    run_bounded cp "$WORK/${dump_artifact}.complete.payload" "$dump_marker"
+    printf 'hmac_sha256=%s\n' "$completion_hmac" >>"$dump_marker"
+    new_completion_bytes="$(run_bounded wc -c <"$dump_marker" | tr -d '[:space:]')"
+    if [ "$manifest_bytes" = "$new_manifest_bytes" ] && [ "$completion_bytes" = "$new_completion_bytes" ]; then break; fi
+    manifest_bytes=$new_manifest_bytes
+    completion_bytes=$new_completion_bytes
+    iteration=$((iteration + 1))
+  done
+  [ "$iteration" -lt 10 ] || { echo "backup: could not stabilize signed publication metadata" >&2; exit 1; }
+  [ "$new_manifest_bytes" -le 4096 ] && [ "$new_completion_bytes" -le 2048 ] || { echo "backup: signed publication metadata exceeds restore limits" >&2; exit 1; }
+  rm -f "$WORK/${dump_artifact}.manifest.payload" "$WORK/${dump_artifact}.complete.payload" "$WORK/${dump_artifact}.objects.raw" "$WORK/postgres.snapshot"
+}
+
+dump_database "$SUPABASE_DB_NAME" postgres "$COMPLETE"
+for service_key in $(printf '%s' "$SERVICE_DUMPS" | tr ',' ' '); do
+  service_db="$(service_database_name "$service_key")"
+  dump_database "$service_db" "postgres-${service_key}" "${COMPLETE}-${service_key}"
 done
-[ "$iteration" -lt 10 ] || { echo "backup: could not stabilize signed publication metadata" >&2; exit 1; }
-[ "$new_manifest_bytes" -le 4096 ] && [ "$new_completion_bytes" -le 2048 ] || { echo "backup: signed publication metadata exceeds restore limits" >&2; exit 1; }
-rm -f "$WORK/postgres.manifest.payload" "$WORK/postgres.complete.payload" "$WORK/postgres.objects.raw" "$WORK/postgres.snapshot"
 
 case "$BACKUP_DATABASES" in
   true) capture_database_snapshots "$WORK" "$TS" "$backup_id" ;;
@@ -391,6 +438,10 @@ verify_backup_lock || { echo "backup: lost backup publication lock before comple
 if [ "$BACKUP_DATABASES" = true ]; then
   run_bounded mc cp "$WORK/databases.complete" "s3/${BUCKET}/${TS}/databases.complete"
 fi
+for service_key in $(printf '%s' "$SERVICE_DUMPS" | tr ',' ' '); do
+  run_bounded mc cp "${COMPLETE}-${service_key}" "s3/${BUCKET}/${TS}/postgres-${service_key}.complete"
+done
+# Last: this marker publishes the whole backup.
 run_bounded mc cp "$COMPLETE" "s3/${BUCKET}/${TS}/postgres.complete"
 if [ "$BACKUP_DATABASES" = true ]; then
   mark_database_snapshots_published "$WORK" "$TS" "$backup_id"

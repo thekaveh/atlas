@@ -53,7 +53,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
     as well. The repo-root fallback inside the scripts only fires when pytest is
     invoked from the repository root, which is not how CI runs the suite.
     """
-    for sibling in ("s3-client.sh", "database-snapshots.sh"):
+    for sibling in ("s3-client.sh", "database-snapshots.sh", "service-databases.sh"):
         destination = tmp_path / sibling
         if not destination.exists():
             destination.write_text(
@@ -4722,6 +4722,7 @@ case "$stdin" in
   *pg_locks*) printf '1\n' ;;
   *pg_export_snapshot*) printf '00000003-00000001-1\\n'; exec sleep 60 ;;
   *SET*TRANSACTION*SNAPSHOT*) printf '7075626c\\t7374617465\\n' ;;
+  *'FROM pg_database'*) printf '0\\n' ;;
 esac
 case "$*" in
   *current_database*) printf '61746c6173\\n' ;;
@@ -4792,7 +4793,8 @@ EOF
 
     assert result.returncode == 0, result.stderr
     manifest = (work / "postgres.manifest").read_text(encoding="utf-8")
-    assert "format_version=3" in manifest
+    assert "format_version=4" in manifest
+    assert "service_databases=none" in manifest
     assert "backup_timestamp=20260829_120000" in manifest
     assert "backup_id=" in manifest
     assert "deployment_id_hex=61746c61732d746573742d6465706c6f796d656e74" in manifest

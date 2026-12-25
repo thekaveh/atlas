@@ -731,22 +731,24 @@ def _backup_fragment(start: str, end: str) -> str:
 
 
 @pytest.mark.parametrize("case", [
-    ("", "1/1 TABLE public t postgres\n", 1, "empty user-table inventory"),
-    ("7075626c6963\t74\n", "; Archive created\n;\n", 1, "empty archive object inventory"),
-    ("7075626c6963\t74\n", "; Archive created\n1; 1 TABLE public t postgres\n", 0, None),
-], ids=["no-tables", "no-objects", "both-present"])
+    ("postgres", "", "1/1 TABLE public t postgres\n", 1, "empty user-table inventory"),
+    ("postgres", "7075626c6963\t74\n", "; Archive created\n;\n", 1, "empty archive object inventory"),
+    ("postgres", "7075626c6963\t74\n", "; Archive created\n1; 1 TABLE public t postgres\n", 0, None),
+    # Only a per-service database can be empty: its service was never used.
+    ("postgres-mlflow", "", "; Archive created\n;\n", 0, None),
+], ids=["no-tables", "no-objects", "both-present", "unused-service"])
 def test_backup_refuses_empty_postgres_inventories(tmp_path, case):
-    tables, listing, status, message = case
-    (tmp_path / "postgres.tables").write_text(tables, encoding="utf-8")
+    artifact, tables, listing, status, message = case
+    (tmp_path / f"{artifact}.tables").write_text(tables, encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "pg_restore").write_text('#!/bin/sh\nprintf \'%s\' "$PG_RESTORE_LIST"\n', encoding="utf-8")
     (bin_dir / "pg_restore").chmod(0o755)
-    fragment = _backup_fragment('table_count="$(run_bounded wc -l', "esac\ndatabase_name_hex=")
+    fragment = _backup_fragment('table_count="$(run_bounded wc -l', "esac\n  database_name_hex=")
     result = subprocess.run(
         ["sh", "-c", 'set -eu\nrun_bounded() { "$@"; }\n' + fragment.removesuffix("database_name_hex=")],
         env={"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}", "WORK": str(tmp_path),
-             "PG_RESTORE_LIST": listing},
+             "PG_RESTORE_LIST": listing, "dump_artifact": artifact},
         text=True, capture_output=True, check=False, timeout=10,
     )
     assert result.returncode == status, result.stderr
@@ -763,7 +765,8 @@ def test_backup_refuses_a_dump_over_the_configured_cap(tmp_path, case):
     fragment = _backup_fragment('dump_bytes="$(run_bounded wc -c', "exceeds BACKUP_MAX_POSTGRES_DUMP_BYTES\" >&2; exit 1; }")
     result = subprocess.run(
         ["sh", "-c", 'set -eu\nrun_bounded() { "$@"; }\n' + fragment],
-        env={"PATH": os.environ.get("PATH", ""), "WORK": str(tmp_path), "MAX_DUMP_BYTES": "3"},
+        env={"PATH": os.environ.get("PATH", ""), "WORK": str(tmp_path), "MAX_DUMP_BYTES": "3",
+             "dump_artifact": "postgres"},
         text=True, capture_output=True, check=False, timeout=10,
     )
     assert result.returncode == status, result.stderr

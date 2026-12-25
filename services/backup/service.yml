@@ -13,7 +13,7 @@ capabilities:
   - name: "On-demand Postgres and consistency-safe snapshot export"
     status: supported
     verification: documented
-    note: "The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover these three. It also archives Supabase Storage. The archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. The restore does not cut over a live volume or check database consistency. It uploads everything to constrained on-stack MinIO or external S3."
+    note: "The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump of the main database and of each per-service database, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover all of these. It also archives Supabase Storage. The archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. The restore does not cut over a live volume or check database consistency. It uploads everything to constrained on-stack MinIO or external S3."
   - name: "Postgres restore workflow"
     status: partial
     verification: tested

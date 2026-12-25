@@ -368,8 +368,11 @@ authenticate_candidate() {
   download_bounded "s3/${BUCKET}/${candidate}/${backup_id}/postgres.manifest" "$MANIFEST" "$expected_manifest_bytes" || return 1
   [ "$(run_bounded wc -c <"$MANIFEST" | tr -d '[:space:]')" = "$expected_manifest_bytes" ] || return 1
   manifest_sha_output="$(run_bounded sha256sum "$MANIFEST")"; [ "${manifest_sha_output%% *}" = "$expected_manifest_sha" ] || return 1
-  [ "$(run_bounded wc -l <"$MANIFEST" | tr -d '[:space:]')" = 16 ] || return 1
-  return 0
+  # Format 4 is format 3 plus the list of per-service dumps.
+  case "$(metadata_value "$MANIFEST" format_version):$(run_bounded wc -l <"$MANIFEST" | tr -d '[:space:]')" in
+    3:16|4:17) return 0 ;;
+  esac
+  return 1
 }
 requested_timestamp="${BACKUP_TIMESTAMP:-}"
 if [ -n "$requested_timestamp" ]; then
@@ -386,7 +389,6 @@ else
 fi
 echo "restore: using completed backup ${TS}"
 
-format_version="$(metadata_value "$MANIFEST" format_version)" || { echo "restore: invalid postgres.manifest format" >&2; exit 1; }
 manifest_timestamp="$(metadata_value "$MANIFEST" backup_timestamp)" || { echo "restore: invalid backup timestamp metadata" >&2; exit 1; }
 manifest_backup_id="$(metadata_value "$MANIFEST" backup_id)" || { echo "restore: invalid backup identity metadata" >&2; exit 1; }
 deployment_id_hex="$(metadata_value "$MANIFEST" deployment_id_hex)" || { echo "restore: invalid deployment identity metadata" >&2; exit 1; }
@@ -397,7 +399,7 @@ expected_table_count="$(metadata_value "$MANIFEST" table_count)"
 expected_objects_sha="$(metadata_value "$MANIFEST" objects_sha256)"; expected_objects_bytes="$(metadata_value "$MANIFEST" objects_bytes)"
 expected_object_count="$(metadata_value "$MANIFEST" object_count)"; expected_completion_bytes="$(metadata_value "$MANIFEST" completion_bytes)"
 backup_server_version="$(metadata_value "$MANIFEST" server_version_num)"; expected_manifest_hmac="$(metadata_value "$MANIFEST" hmac_sha256)"
-[ "$format_version" = 3 ] && [ "$manifest_timestamp" = "$TS" ] && [ "$manifest_backup_id" = "$backup_id" ] || { echo "restore: manifest publication identity mismatch" >&2; exit 1; }
+[ "$manifest_timestamp" = "$TS" ] && [ "$manifest_backup_id" = "$backup_id" ] || { echo "restore: manifest publication identity mismatch" >&2; exit 1; }
 [ "$expected_dump_bytes" = "$completion_dump_bytes" ] && [ "$expected_tables_bytes" = "$completion_tables_bytes" ] && [ "$expected_objects_bytes" = "$completion_objects_bytes" ] || { echo "restore: publication size metadata mismatch" >&2; exit 1; }
 [ "$expected_completion_bytes" = "$(run_bounded wc -c <"$COMPLETE" | tr -d '[:space:]')" ] || { echo "restore: completion size mismatch" >&2; exit 1; }
 case "$deployment_id_hex" in ''|*[!0123456789abcdef]*) echo "restore: invalid deployment identity metadata" >&2; exit 1;; esac

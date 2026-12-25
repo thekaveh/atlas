@@ -2421,6 +2421,13 @@ def main(argv: list[str] | None = None) -> int:
         )
 
 
+def _relay_job_report(result: subprocess.CompletedProcess[str]) -> None:
+    """Show the notices of a finished one-shot job, whose container is gone."""
+    for line in (result.stdout + result.stderr).splitlines():
+        if line.startswith("backup: "):
+            print(line)
+
+
 def _run_backup_job(
     coordinator: DatabaseCoordinator, timestamp: str, timeout: int, backup_timeout: int
 ) -> None:
@@ -2431,7 +2438,7 @@ def _run_backup_job(
     # grow with the run deadline.
     coordinator.runner.register_container(name, timeout=max(timeout, 900))
     try:
-        coordinator.runner.run([
+        result = coordinator.runner.run([
             *coordinator.compose_argv("run"), "--pull", "never", "--rm", "--no-deps",
             "--name", name, "--label", f"{OWNER_LABEL}={token}",
             "--label", f"{SCOPE_LABEL}={coordinator.runner.scope}",
@@ -2445,6 +2452,7 @@ def _run_backup_job(
         if not isinstance(exc, SignalInterruption):
             coordinator.prune_after_failed_backup()
         raise
+    _relay_job_report(result)
     coordinator.containers_disappeared_after_compose_run(name)
 
 
