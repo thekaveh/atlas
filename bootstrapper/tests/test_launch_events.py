@@ -150,6 +150,7 @@ def _ps(service, state="running", health="", exit_code=0):
     ([_ps("web", state="exited", exit_code=1)], "unhealthy"),
     ([_ps("web", state="created")], "pending"),
     ([_ps("other", health="healthy")], "pending"),
+    ([_ps("web", state="exited")], "pending"),  # stopped cleanly, so not healthy
     # A finished one-shot counts for nothing; the worst container wins.
     ([_ps("web", health="healthy"), _ps("web-init", state="exited")], "healthy"),
     ([_ps("web", health="healthy"), _ps("web-init", state="exited", exit_code=2)], "unhealthy"),

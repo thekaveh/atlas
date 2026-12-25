@@ -107,12 +107,15 @@ def _container_health(ps_row: dict) -> str | None:
 
 
 def health_events(ps_rows: list[dict], row_containers: dict[str, tuple[str, ...]]) -> list[LaunchEvent]:
-    """One ``service-health`` event per row: the worst health of its containers."""
+    """One ``service-health`` event per row: the worst health of its containers.
+
+    A row whose containers have all exited is ``pending``: a stopped service
+    can also exit with code 0.
+    """
     events = []
     for name, containers in row_containers.items():
-        seen = [_container_health(r) for r in ps_rows if r.get("Service") in containers]
-        values = [v for v in seen if v is not None]
-        health = "pending" if not seen else next((w for w in _WORST_FIRST if w in values), "healthy")
+        values = {_container_health(r) for r in ps_rows if r.get("Service") in containers}
+        health = next((w for w in _WORST_FIRST if w in values), "pending")
         events.append(LaunchEvent("service-health", service=name, health=health))
     return events
 
