@@ -712,6 +712,45 @@ python3 compare.py --models <local-alias> <cloud-alias> --max-requests 40 --scor
 
 Tasks, judge policy, selection and rankings stay in your project. Atlas provides only the aliases and the scoring route.
 
+### 6.10. Watching a local corpus (`examples/rag-watch`)
+
+`watch.py` mirrors a folder that you edit every day into a profile's corpus folder, and submits an ingestion when the content changes. The Backend reads every file under a corpus path and has no exclude rule. The filtered mirror is therefore what keeps `.git` and secrets out of it.
+
+Declare the profile first, as in [Consumer manifest §11](../reference/consumer-manifest.md#11-rag_ingestion_profiles). `--corpus-dir` is that profile's own folder under the host directory mounted as the corpus root. It must be empty on the first run.
+
+```bash
+export ATLAS_BACKEND_HOST_ENDPOINT=... ATLAS_BACKEND_TOKEN=...   # the token needs service scope
+python3 watch.py plan  --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+python3 watch.py sync  --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+python3 watch.py watch --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+```
+
+- **Commands.** `plan` prints the changes, writes nothing and calls no service. `sync` runs one pass. `watch` repeats until you press Ctrl+C.
+- **Token.** `ATLAS_BACKEND_TOKEN` is the service token (`BACKEND_INTERNAL_API_TOKEN`). It is a strong credential. The script reads it from the environment only and never prints it.
+- **Excluded files.** These never reach the mirror: `.git`, `.env*`, `*.pem`, `*.key`, `id_rsa*`, `node_modules`, `__pycache__`, `*.tmp`, `*.swp`, `.DS_Store` and every symlink. The list matches file names, not content. Add your own with `--exclude GLOB`, or limit the files with `--include GLOB`. A file that you exclude later leaves the mirror.
+- **Deleted files.** By default (`--on-delete keep`) a deleted file stays in the mirror and stays searchable. With `--on-delete apply` it leaves the mirror, and the next ingestion removes its Weaviate vectors.
+- **Cost of a change.** An unchanged folder makes no submit. Any change embeds the whole corpus again.
+- **Timing.** A change must be stable for `--debounce` seconds (10) before it is copied. Submits are at least `--min-submit-interval` seconds (60) apart. While an ingestion of the same profile waits or runs, the script prints `busy` and tries again later.
+- **State.** `.rag-watch-state.json` in the current directory records the mirrored files and the last submit. Keep it outside the corpus folder. A restart with the same content submits nothing.
+- **Failed ingestions.** The script knows only that the Backend accepted the job. Read the outcome from `GET /api/rag/ingestions/<id>`. It does not retry a job that failed later; submit the profile again through the API, or change a file.
+
+### 6.11. Explaining a RAG answer (`examples/rag-evidence`)
+
+`explain.py` shows which text chunks LightRAG retrieved for a question, in order, with the source of each one. It reads LightRAG's own `POST /query/data` route and changes nothing.
+
+```bash
+export LIGHTRAG_URL=http://localhost:<LIGHTRAG_API_PORT> LIGHTRAG_API_KEY=...
+python3 explain.py explain "How long does the battery last?"
+python3 explain.py compare "How long does the battery last?" --a enable_rerank=off --b enable_rerank=on
+```
+
+- **`explain`** takes `--mode`, `--top-k`, `--chunk-top-k` and `--rerank on|off`. `--final-prompt` also records the prompt that LightRAG would send to the model. That prompt is not shortened.
+- **`compare`** runs one question under two groups of settings and prints each chunk's rank in both. The keys are `mode`, `top_k`, `chunk_top_k` and `enable_rerank`.
+- **Missing values.** LightRAG returns no score and no page number, so both read `unavailable`. A chunk whose reference does not resolve has the source `unavailable`. The script never estimates a value.
+- **Reranking** needs `LIGHTRAG_RERANK_ADAPTER_ENABLED=true` and the TEI reranker. Without them LightRAG keeps the original order and only logs a warning. Equal orders can therefore mean that no reranker is active, and `compare` says so.
+- **Output limits.** `--max-chunks` (20) and `--max-chars` (500 for each chunk) limit the output, and the record says when it was cut. `--json` prints the record for other tools.
+- **API key.** The script reads `LIGHTRAG_API_KEY` from the environment only. The same key can also delete documents, so treat it as a secret.
+
 ---
 
 ## 7. Consumer adoption runbook (the full journey)

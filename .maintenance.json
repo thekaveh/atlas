@@ -22,7 +22,7 @@
       "functions_over_100_physical_lines": 85,
       "functions_over_4_parameters": 156,
       "modules_over_600_logical_lines": 21,
-      "tracked_files": 1823,
+      "tracked_files": 1831,
       "v0.1.0_tracked_files": 667
     },
     "extended_python_baseline_snapshot": {
@@ -38,6 +38,7 @@
     "owner": "Atlas maintainers",
 "refresh_notes_2026_12_24_issue_1211": "Issues #1211 and #2298 on top of #2164 (fix/2188-studio-role-scan-inventory-gpu-ca): tracked_files 1806 -> 1814 attributes exactly eight additions: services/local-llm-attach/{service.yml, README.md, architecture.html, architecture.svg}, docs/diagrams/img/service-local-llm-attach.png, bootstrapper/core/local_llm_attach_doctor.py, bootstrapper/tests/test_local_llm_attach_registration.py and bootstrapper/tests/test_local_llm_attach_doctor.py. start.py cap 9932 -> 9939 for the doctor wrapper and its list entry (#2298); the check itself lives in core/local_llm_attach_doctor.py. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1043": "Issue #1043 on top of #1211 (refactor/1043-shared-post-up): tracked_files 1814 -> 1816 attributes exactly two additions: bootstrapper/core/post_up.py (the steps after compose up, shared by both front ends) and bootstrapper/tests/test_post_up.py. Both line caps fall to the current size: start.py 9939 -> 9936 and wizard_screen.py 4437 -> 4424. Every other ceiling is unchanged.",
+"refresh_notes_2026_12_25_issues_1204_1205": "Issues #1204 and #1205 on top of #2284 (feat/2284-observed-health): tracked_files 1823 -> 1831 attributes exactly eight additions: examples/rag-watch/{README.md,watch.py}, examples/rag-evidence/{README.md,explain.py,fixtures/query-data.json,fixtures/query-data-reranked.json}, bootstrapper/tests/test_rag_watch_example.py and bootstrapper/tests/test_rag_evidence_example.py. No other ceiling changed.",
 "refresh_notes_2026_12_24_issue_2291": "Issue #2291 on top of #1043 (refactor/2291-launch-event-sink): tracked_files 1816 -> 1818 attributes exactly two additions: bootstrapper/core/launch_events.py (the event type, the sink writer and the print capture) and bootstrapper/tests/test_launch_events.py. The wizard_screen.py line cap falls 4424 -> 4423. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_1035": "Issue #1035 on top of #2291 (feat/1035-ingress-bind): tracked_files 1818 -> 1820 attributes exactly two additions: bootstrapper/core/bind_exposure.py (the ingress and administrative binds) and bootstrapper/tests/test_bind_exposure.py. Every other ceiling is unchanged.",
 "refresh_notes_2026_12_24_issue_2285": "Issue #2285 on top of #1035 (feat/1035-ingress-bind): tracked_files 1820 -> 1821 attributes exactly one addition: docs/operations/production-profile.md (the prod-profile runbook). Every code-shape ceiling is unchanged.",
