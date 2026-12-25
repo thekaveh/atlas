@@ -36,6 +36,8 @@ from .models import (
     STATUS_FAILED,
     STATUS_PENDING,
     IngestionRecord,
+    graph_scope,
+    is_graph_target,
     weaviate_class_name,
 )
 
@@ -53,6 +55,7 @@ _LEASE_PREFIX = "atlas:rag:execution:"
 _DELIVERY_PREFIX = "atlas:rag:delivery-starts:"
 _PUBLICATION_PREFIX = "atlas:rag:publication:"
 _PUBLICATION_GUARD_PREFIX = "atlas:rag:publication-guard:"
+_GRAPH_DOCUMENTS_PREFIX = "atlas:rag:lightrag-documents:"
 _DEFAULT_LIST_LIMIT = 100
 _MAX_LIST_LIMIT = 200
 _MAX_CURSOR = 2**53 - 1
@@ -220,11 +223,17 @@ class IngestionStore:
     def save_claimed(self, record: IngestionRecord, owner: str) -> bool:
         raise NotImplementedError
 
-    def claim_publications(self, ingestion_id: str, claim: PublicationClaim) -> bool:
-        """Reserve every physical target; refuse even an identical existing claim.
+    def claim_publications(
+        self, ingestion_id: str, claim: PublicationClaim, targets: Optional[List[str]] = None
+    ) -> bool:
+        """Reserve the targets (default: every declared one) or none of them.
 
-        Guards have no TTL. A crashed or uncertain attempt requires verified
-        quiescence and operator recovery, never execution-lease takeover.
+        Guards have no TTL, and an identical existing claim is refused too. For
+        a Weaviate class, a crashed or uncertain attempt requires verified
+        quiescence and operator recovery, never execution-lease takeover. A
+        LightRAG guard ends with its holder's execution lease: uploads and
+        deletes there can repeat safely, and the guard is held for the whole
+        extraction, so a crash is likely to meet it.
         """
         raise NotImplementedError
 
@@ -255,7 +264,24 @@ class IngestionStore:
     def release_publications(
         self, ingestion_id: str, claim: PublicationClaim, targets: List[str]
     ) -> None:
-        """Remove only this attempt's clean guards; dirty guards always remain."""
+        """Remove only this attempt's guards. A dirty Weaviate guard remains."""
+        raise NotImplementedError
+
+    def graph_documents(self, target: str) -> Dict[str, Dict[str, Any]]:
+        """LightRAG documents by graph target, for every profile that shares
+        the target's endpoint.
+
+        One profile's value is ``{source: {file source: {"ids": {document id:
+        track id}, "stale": bool}}}``. It is written before the upload, so
+        ``ids`` is empty until the document is seen in LightRAG. The key has no
+        TTL: a lost entry would leave its document in the graph for good.
+        """
+        raise NotImplementedError
+
+    def save_graph_documents(
+        self, ingestion_id: str, claim: PublicationClaim, graph: tuple[str, Dict[str, Any]]
+    ) -> bool:
+        """Replace one profile's value; refused without its dirty graph guard."""
         raise NotImplementedError
 
     def release_execution(self, ingestion_id: str, owner: str) -> bool:
@@ -284,6 +310,7 @@ class InMemoryIngestionStore(IngestionStore):
         self._leases: Dict[str, tuple[str, float]] = {}
         self._publications: Dict[str, str] = {}
         self._publication_guards: Dict[str, str] = {}
+        self._graph_documents: Dict[str, str] = {}
         self._record_sequence: Dict[str, int] = {}
         self._next_sequence = 0
         self._deliveries: Dict[str, int] = {}
@@ -518,13 +545,24 @@ class InMemoryIngestionStore(IngestionStore):
         record = IngestionRecord.from_dict(json.loads(blob))
         return None if record.is_terminal or record.publication_targets is None else record
 
-    def claim_publications(self, ingestion_id: str, claim: PublicationClaim) -> bool:
+    def _held_guard_locked(self, target: str) -> Optional[str]:
+        guard = self._publication_guards.get(target)
+        if guard and is_graph_target(target):
+            holder, owner, _attempt = json.loads(guard.rsplit(":", 1)[0])
+            lease = self._leases.get(holder)
+            if not lease or lease[0] != owner or lease[1] <= time.monotonic():
+                return None
+        return guard
+
+    def claim_publications(
+        self, ingestion_id: str, claim: PublicationClaim, targets: Optional[List[str]] = None
+    ) -> bool:
         with self._lock:
             record = self._publication_record_locked(ingestion_id, claim.execution_owner)
             if record is None:
                 return False
-            targets = record.publication_targets
-            if any(target in self._publication_guards for target in targets):
+            targets = record.publication_targets if targets is None else targets
+            if any(self._held_guard_locked(target) for target in targets):
                 return False
             token = _publication_token(ingestion_id, claim)
             self._publication_guards.update((target, token + ":clean") for target in targets)
@@ -532,7 +570,7 @@ class InMemoryIngestionStore(IngestionStore):
 
     def publication_guarded(self, targets: List[str]) -> Optional[str]:
         with self._lock:
-            return _strongest_guard(self._publication_guards.get(target) for target in targets)
+            return _strongest_guard([self._held_guard_locked(target) for target in targets])
 
     def mark_publication(
         self, ingestion_id: str, claim: PublicationClaim, publication: tuple[str, bool]
@@ -568,11 +606,31 @@ class InMemoryIngestionStore(IngestionStore):
     def release_publications(
         self, ingestion_id: str, claim: PublicationClaim, targets: List[str]
     ) -> None:
-        token = _publication_token(ingestion_id, claim) + ":clean"
+        token = _publication_token(ingestion_id, claim)
         with self._lock:
             for target in targets:
-                if self._publication_guards.get(target) == token:
+                own = {token + ":clean"} | ({token + ":dirty"} if is_graph_target(target) else set())
+                if self._publication_guards.get(target) in own:
                     del self._publication_guards[target]
+
+    def graph_documents(self, target: str) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            return {
+                name: json.loads(blob) for name, blob in self._graph_documents.items()
+                if graph_scope(name) == graph_scope(target)
+            }
+
+    def save_graph_documents(
+        self, ingestion_id: str, claim: PublicationClaim, graph: tuple[str, Dict[str, Any]]
+    ) -> bool:
+        target, documents = graph
+        token = _publication_token(ingestion_id, claim)
+        with self._lock:
+            record = self._publication_record_locked(ingestion_id, claim.execution_owner)
+            if record is None or self._publication_guards.get(target) != token + ":dirty":
+                return False
+            self._graph_documents[target] = json.dumps(documents)
+            return True
 
     def release_execution(self, ingestion_id: str, owner: str) -> bool:
         with self._lock:
@@ -1036,14 +1094,35 @@ if not record.publication_targets or record.publication_targets == cjson.null th
 end
 """
 
-    _CLAIM_PUBLICATIONS_SCRIPT = _PUBLICATION_RECORD_SCRIPT + """
+    # A LightRAG guard counts only while its holder still has the execution lease.
+    _HELD_GUARD_SCRIPT = """
+local function held_guard(target, guard_prefix, lease_prefix)
+    local guard = redis.call('GET', guard_prefix .. target)
+    if not guard or string.sub(target, 1, 9) ~= 'lightrag:' then return guard end
+    local holder = cjson.decode(string.match(guard, '^(.*):%a+$'))
+    if lease_get(lease_prefix .. holder[1]) == holder[2] then return guard end
+    return false
+end
+"""
+
+    _GUARD_STATE_SCRIPT = LEASE_LUA + _HELD_GUARD_SCRIPT + """
+local guards = {}
+for i = 3, #ARGV do
+    guards[#guards + 1] = held_guard(ARGV[i], ARGV[1], ARGV[2]) or ''
+end
+return guards
+"""
+
+    _CLAIM_PUBLICATIONS_SCRIPT = _PUBLICATION_RECORD_SCRIPT + _HELD_GUARD_SCRIPT + """
+local targets = record.publication_targets
+if #ARGV > 4 then targets = {unpack(ARGV, 5)} end
 -- Normal admission refusal writes nothing: read all targets before any SET.
 -- Lua runtime errors do not roll back earlier writes. Retain clean orphans;
 -- no caller may mutate a class unless this entire script returned success.
-for _, target in ipairs(record.publication_targets) do
-    if redis.call('GET', ARGV[3] .. target) then return 0 end
+for _, target in ipairs(targets) do
+    if held_guard(target, ARGV[3], ARGV[4]) then return 0 end
 end
-for _, target in ipairs(record.publication_targets) do
+for _, target in ipairs(targets) do
     redis.call('SET', ARGV[3] .. target, ARGV[2] .. ':clean')
 end
 return 1
@@ -1084,11 +1163,18 @@ return 1
 """
 
     _RELEASE_PUBLICATIONS_SCRIPT = """
-for _, key in ipairs(KEYS) do
-    if redis.call('GET', key) == ARGV[1] .. ':clean' then
+for i, key in ipairs(KEYS) do
+    local guard = redis.call('GET', key)
+    if guard == ARGV[1] .. ':clean' or (guard == ARGV[1] .. ':dirty' and ARGV[i + 1] == '1') then
         redis.call('DEL', key)
     end
 end
+return 1
+"""
+
+    _SAVE_GRAPH_DOCUMENTS_SCRIPT = _DECLARED_PUBLICATION_SCRIPT + """
+if redis.call('GET', KEYS[3]) ~= ARGV[2] .. ':dirty' then return 0 end
+redis.call('HSET', KEYS[4], ARGV[3], ARGV[4])
 return 1
 """
 
@@ -1336,17 +1422,23 @@ return 1
             )
         )
 
-    def claim_publications(self, ingestion_id: str, claim: PublicationClaim) -> bool:
+    def claim_publications(
+        self, ingestion_id: str, claim: PublicationClaim, targets: Optional[List[str]] = None
+    ) -> bool:
+        if targets is not None and not targets:
+            return True
         return bool(self._redis.eval(
             self._CLAIM_PUBLICATIONS_SCRIPT, 2,
             _KEY_PREFIX + ingestion_id, _LEASE_PREFIX + ingestion_id,
             claim.execution_owner, _publication_token(ingestion_id, claim),
-            _PUBLICATION_GUARD_PREFIX,
+            _PUBLICATION_GUARD_PREFIX, _LEASE_PREFIX, *(targets or ()),
         ))
 
     def publication_guarded(self, targets: List[str]) -> Optional[str]:
-        keys = [_PUBLICATION_GUARD_PREFIX + target for target in sorted(set(targets))]
-        return _strongest_guard(self._redis.mget(keys)) if keys else None
+        return _strongest_guard(self._redis.eval(
+            self._GUARD_STATE_SCRIPT, 0,
+            _PUBLICATION_GUARD_PREFIX, _LEASE_PREFIX, *sorted(set(targets)),
+        ))
 
     def mark_publication(
         self, ingestion_id: str, claim: PublicationClaim, publication: tuple[str, bool]
@@ -1374,11 +1466,30 @@ return 1
     def release_publications(
         self, ingestion_id: str, claim: PublicationClaim, targets: List[str]
     ) -> None:
-        keys = [_PUBLICATION_GUARD_PREFIX + target for target in sorted(set(targets))]
+        targets = sorted(set(targets))
         self._redis.eval(
-            self._RELEASE_PUBLICATIONS_SCRIPT, len(keys), *keys,
+            self._RELEASE_PUBLICATIONS_SCRIPT, len(targets),
+            *(_PUBLICATION_GUARD_PREFIX + target for target in targets),
             _publication_token(ingestion_id, claim),
+            *(int(is_graph_target(target)) for target in targets),
         )
+
+    def graph_documents(self, target: str) -> Dict[str, Dict[str, Any]]:
+        stored = self._redis.hgetall(_GRAPH_DOCUMENTS_PREFIX + graph_scope(target))
+        return {name: json.loads(blob) for name, blob in stored.items()}
+
+    def save_graph_documents(
+        self, ingestion_id: str, claim: PublicationClaim, graph: tuple[str, Dict[str, Any]]
+    ) -> bool:
+        target, documents = graph
+        return bool(self._redis.eval(
+            self._SAVE_GRAPH_DOCUMENTS_SCRIPT, 4,
+            _KEY_PREFIX + ingestion_id, _LEASE_PREFIX + ingestion_id,
+            _PUBLICATION_GUARD_PREFIX + target,
+            _GRAPH_DOCUMENTS_PREFIX + graph_scope(target),
+            claim.execution_owner, _publication_token(ingestion_id, claim), target,
+            json.dumps(documents),
+        ))
 
     def release_execution(self, ingestion_id: str, owner: str) -> bool:
         return bool(

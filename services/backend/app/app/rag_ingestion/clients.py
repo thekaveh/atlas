@@ -885,8 +885,29 @@ def _resolve_pipeline_status_timeout(explicit: object | None) -> float:
     return _DEFAULT_PIPELINE_STATUS_TIMEOUT
 
 
+@dataclass
+class GraphUpload:
+    """One document of this run in LightRAG.
+
+    ``track_id`` is None when LightRAG already held the document; ``status`` is
+    then the status it named. ``original_id`` is set when LightRAG already held
+    the same text under another name: that document decides the outcome.
+    """
+
+    source: str
+    file_source: str
+    track_id: Optional[str] = None
+    status: Optional[str] = None
+    original_id: Optional[str] = None
+
+
+def is_duplicate_row(row: Dict[str, Any]) -> bool:
+    """True for LightRAG's record of a text it already holds under another name."""
+    return bool((row.get("metadata") or {}).get("is_duplicate"))
+
+
 class LightRagClient:
-    """Upload documents + drain the extraction pipeline with a timeout.
+    """Upload, track and delete documents.
 
     Endpoint paths follow the LightRAG server API. A live round-trip is an
     OPTIONAL live test; the upload loop, drain-poll-with-timeout, and idempotency
@@ -901,7 +922,7 @@ class LightRagClient:
     ) -> None:
         self._endpoint = (endpoint if endpoint is not None else os.getenv("LIGHTRAG_ENDPOINT", "")).rstrip("/")
         self._api_key = api_key if api_key is not None else os.getenv("LIGHTRAG_API_KEY", "")
-        # Per-request timeout for the `pipeline_status` drain poll. Kept short
+        # Per-request timeout for the status polls and the delete. Kept short
         # and configurable: LightRAG can briefly stop servicing the endpoint
         # during a long extraction/merge, and the drain loop retries these
         # transient timeouts within its own deadline rather than failing a
@@ -924,52 +945,75 @@ class LightRagClient:
             headers["X-API-Key"] = self._api_key
         return headers
 
-    async def upload(self, documents: List[Dict[str, str]]) -> int:
+    async def upload(self, documents: List[Dict[str, str]]) -> List[GraphUpload]:
         import httpx
 
-        uploaded = 0
+        uploads: List[GraphUpload] = []
+        held: Dict[str, Dict[str, Any]] = {}
         async with httpx.AsyncClient(timeout=120.0) as client:
             for doc in documents:
-                file_source = self._file_source(doc)
+                upload = GraphUpload(doc.get("source", ""), self.file_source(doc))
                 resp = await client.post(
                     f"{self._endpoint}/documents/text",
                     headers=self._headers(),
                     json={
                         "text": doc["text"],
-                        "file_source": file_source,
+                        "file_source": upload.file_source,
                     },
                 )
-                if resp.status_code == 409 and self._conflict_is_admitted(resp, file_source):
-                    uploaded += 1
-                    continue
-                resp.raise_for_status()
-                uploaded += 1
-        return uploaded
+                if resp.status_code != 409 or not await self._already_held(resp, upload, held):
+                    resp.raise_for_status()
+                    upload.track_id = resp.json().get("track_id")
+                uploads.append(upload)
+        return uploads
+
+    async def _already_held(
+        self, response: Any, upload: GraphUpload, held: Dict[str, Dict[str, Any]],
+    ) -> bool:
+        """True when a 409 means that LightRAG has this document or its text.
+
+        A ``failed`` record is one of two things. A duplicate marker stands for
+        text that LightRAG holds under another name. Any other failed record is
+        a document whose extraction failed, and stays a refusal.
+        """
+        upload.status = self._conflict_status(response, upload.file_source)
+        if upload.status != "failed":
+            return upload.status is not None
+        if not held:
+            held.update(await self.documents_by_source())
+        row = held.get(upload.file_source)
+        if row is None or (row["status"] == "failed" and not is_duplicate_row(row)):
+            return False
+        upload.status, upload.track_id = row["status"], row.get("track_id")
+        return True
 
     @staticmethod
-    def _conflict_is_admitted(response: Any, file_source: str) -> bool:
-        """Match the pinned server's duplicate contract; busy refusals can retry."""
+    def _conflict_status(response: Any, file_source: str) -> Optional[str]:
+        """The document status in the pinned server's duplicate refusal.
+
+        None for any other conflict. Busy refusals can retry, so they raise.
+        """
         try:
             data = response.json()
         except ValueError:
-            return False
+            return None
         detail = data.get("detail") if isinstance(data, dict) else None
         if not isinstance(detail, str):
-            return False
+            return None
         if detail in (
             "Document scan is classifying files. Wait for the classification phase to finish before submitting new work.",
             "Pipeline is clearing or deleting documents. Wait for the running job to finish before submitting new work.",
         ):
             raise ConnectionError(f"LightRAG refused enqueue: {detail}")
-        admitted = ("pending", "parsing", "analyzing", "processing", "preprocessed", "processed")
-        return detail in {
-            f"Document storage already contains '{file_source}' "
-            f"(Status: {status}). Delete the existing record before re-inserting."
-            for status in admitted
-        }
+        known = ("pending", "parsing", "analyzing", "processing", "preprocessed", "processed", "failed")
+        return next((
+            status for status in known
+            if detail == f"Document storage already contains '{file_source}' "
+                         f"(Status: {status}). Delete the existing record before re-inserting."
+        ), None)
 
     @staticmethod
-    def _file_source(document: Dict[str, str]) -> str:
+    def file_source(document: Dict[str, str]) -> str:
         identity = json.dumps(
             {
                 "source": document.get("source", ""),
@@ -981,16 +1025,49 @@ class LightRagClient:
         digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
         return f"atlas-{digest}.txt"
 
-    async def pipeline_busy(self) -> bool:
+    async def _request(self, method: str, path: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         import httpx
 
         async with httpx.AsyncClient(timeout=self._pipeline_status_timeout) as client:
-            resp = await client.get(
-                f"{self._endpoint}/documents/pipeline_status", headers=self._headers()
+            resp = await client.request(
+                method, f"{self._endpoint}/documents/{path}", headers=self._headers(), json=body,
             )
             resp.raise_for_status()
-            data = resp.json()
-        return bool(data.get("busy", False))
+            return resp.json()
+
+    async def pipeline_busy(self) -> bool:
+        return bool((await self._request("GET", "pipeline_status")).get("busy", False))
+
+    async def tracked_documents(self, track_id: str) -> List[Dict[str, Any]]:
+        """Records of one upload. Empty until LightRAG's background task ran."""
+        return (await self._request("GET", f"track_status/{track_id}"))["documents"]
+
+    async def documents_by_source(self) -> Dict[str, Dict[str, Any]]:
+        """Every LightRAG record by file source; a duplicate marker never hides
+        a real document. Oldest first, so an upload cannot shift the pages."""
+        found: Dict[str, Dict[str, Any]] = {}
+        page = 0
+        while True:
+            page += 1
+            data = await self._request("POST", "paginated", {
+                "page": page, "page_size": 200, "sort_field": "created_at", "sort_direction": "asc",
+            })
+            for row in data["documents"]:
+                if row["file_path"] not in found or is_duplicate_row(found[row["file_path"]]):
+                    found[row["file_path"]] = row
+            if not data["pagination"]["has_next"]:
+                return found
+
+    async def delete_documents(self, document_ids: List[str]) -> bool:
+        """Start a background delete. False when the pipeline is busy.
+
+        The cached extraction results stay: LightRAG keys them by chunk text, so
+        another document can share them, and it rebuilds shared entities from them.
+        """
+        data = await self._request("DELETE", "delete_document", {
+            "doc_ids": document_ids, "delete_file": False, "delete_llm_cache": False,
+        })
+        return data.get("status") == "deletion_started"
 
 
 # ─── orchestrator dependencies ───────────────────────────────────────
