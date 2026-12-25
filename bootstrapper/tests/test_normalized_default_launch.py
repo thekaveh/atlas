@@ -120,6 +120,7 @@ def _starter(path):
     ):
         setattr(starter, name, _forbidden)
     starter.docker_manager = SimpleNamespace(execute_compose_command=_forbidden,
+                                            set_compose_executor=lambda *_a: None,
                                             set_command_echo_callback=lambda *a: None)
     starter.hosts_manager = SimpleNamespace(set_logger=lambda *a: None)
     return starter

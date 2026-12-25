@@ -11,7 +11,7 @@ Prometheus and Grafana stay the infrastructure metrics layer; Langfuse covers LL
 | Surface | URL | Notes |
 | --- | --- | --- |
 | Kong | `http://langfuse.localhost:${KONG_HTTP_PORT}` | Routed only when `LANGFUSE_SOURCE=container`; guarded by the Kong dashboard basic-auth (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`) before the Langfuse login. |
-| Direct | `http://localhost:${LANGFUSE_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). Set `0.0.0.0:` or a LAN address for deliberate remote access. An empty value also binds all interfaces. |
+| Direct | `http://localhost:${LANGFUSE_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). Set `0.0.0.0:` or a LAN address, with `ADMIN_BIND_ACK=admin-ports-exposed`, for deliberate remote access. An empty value also binds all interfaces. |
 
 The first-run user is controlled by `LANGFUSE_INIT_USER_EMAIL`, `LANGFUSE_INIT_USER_NAME`, and `LANGFUSE_INIT_USER_PASSWORD`. The initial project keys are `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY`; LiteLLM uses those for gateway tracing.
 
@@ -46,9 +46,11 @@ Langfuse self-hosting needs a web container, a worker container, Postgres, Click
 When enabled, the family starts:
 
 - `langfuse-init`: after `minio-init` provisions the bucket and service account, checks the Langfuse Postgres database. `supabase-db-init` creates that database (`services/supabase/db/scripts/05-scoped-roles.sh`).
-- `langfuse-clickhouse`: stores traces, observations, and scores. A compose `configs:` entry mounted into `config.d` keeps ClickHouse's own system log tables (`metric_log`, `text_log`, `trace_log` and others) for 7 days. It also sets logging to `warning` level, 3 × 100 MB. Without it they grow about 126 MB a day while idle. On a volume that an Atlas release without this file created, ClickHouse renames each changed system table to `<name>_0`. Drop those tables once to reclaim the space.
+- `langfuse-clickhouse`: stores traces, observations, and scores. A compose `configs:` entry mounted into `config.d` keeps ClickHouse's own system log tables (`metric_log`, `text_log` and others) for 7 days. It also sets logging to `warning` level, 3 × 100 MB. Without it they grow about 126 MB a day while idle. On a volume that an Atlas release without this file created, ClickHouse renames each changed system table to `<name>_0`. Drop those tables once to reclaim the space.
 - `langfuse-web`: serves the UI and ingestion APIs.
 - `langfuse-worker`: processes queued ingestion work.
+
+ClickHouse's `system.trace_log` is off. Its memory profiler samples took about 3 GB a day on a busy stack, and nothing in Atlas or Langfuse reads them. On a volume from an earlier Atlas release, the old rows expire within 7 days. To free the space at once, run this in `langfuse-clickhouse`: `TRUNCATE TABLE IF EXISTS system.trace_log`.
 
 Event retention: `minio-init` applies an expiry rule to the `events/` prefix of the Langfuse bucket when `MINIO_LANGFUSE_EVENTS_RETENTION_DAYS` is non-zero. The default is `0`, so no rule is created; setting it back to `0` removes the rule an earlier run applied. Langfuse may read raw events again for reprocessing, so check the pinned version's documentation before you choose a non-zero value (#1360).
 

@@ -9,7 +9,7 @@ The table below says which credential opens each surface. The Kong gates come fr
 - **Supabase identity** — a user in Supabase Auth, and the JWT Supabase issues for that user. Only the surfaces in §4 accept it.
 - **Atlas-generated secret** — a password, key or token the bootstrapper writes into `.env` on first start (and whenever a value is still a shipped placeholder). Read it from `.env`, for example `grep '^GRAFANA_ADMIN_PASSWORD=' .env`. This includes the shared **Kong dashboard basic-auth** pair, `DASHBOARD_USERNAME` (default `kong_admin`) / `DASHBOARD_PASSWORD`, which Kong asks for in front of several dashboards.
 - **Service-native account or token** — an account you create inside the service, or a token the service generates itself. Atlas does not set it.
-- **No login** — anyone who can reach the port can use it. Published ports are loopback-bound by default (`HOST_BIND_IP`), so "reach" means this machine unless you change that.
+- **No login** — anyone who can reach the port can use it. Published ports are loopback-bound by default (`HOST_BIND_IP`, and `INGRESS_BIND_IP` for Kong and Open WebUI), so "reach" means this machine unless you change that.
 
 A Kong gate applies only through the `*.localhost` alias. The service's direct port, where one is published, bypasses it.
 
@@ -46,7 +46,7 @@ A Kong gate applies only through the `*.localhost` alias. The service's direct p
 | Verba | `verba.localhost` | Atlas-generated secret | Kong dashboard basic-auth. Verba has no login of its own. | `services/verba/README.md` |
 | LLM Graph Builder | `graphbuilder.localhost`, `graphbuilder-api.localhost` | Atlas-generated secret | Kong dashboard basic-auth on both aliases. The app has no login of its own. | `services/llm-graph-builder/README.md` |
 | MCP servers | `mcp.localhost` | Atlas-generated secret | Kong dashboard basic-auth. The MCP server itself only checks Host and Origin. | `services/mcp-servers/README.md` |
-| STT (Parakeet) | `stt.localhost` | Atlas-generated secret | `Authorization: Bearer ${PARAKEET_API_TOKEN}` except `/health`, when the engine is Parakeet. Speaches and whisper.cpp have no login. | `services/stt-provider/README.md` |
+| STT (Parakeet) | `stt.localhost` | Atlas-generated secret | `Authorization: Bearer ${PARAKEET_API_TOKEN}` except `/health`, when the engine is Parakeet. With Speaches, `Authorization: Bearer ${SPEACHES_API_KEY}` except `/health`. whisper.cpp has no login. | `services/stt-provider/README.md` |
 | n8n | `n8n.localhost` | Atlas-generated secret | The owner account: `N8N_OWNER_EMAIL` (default `admin@atlas.localhost`) / `N8N_OWNER_PASSWORD`. n8n applies both at every start and overwrites an owner created by hand. With `N8N_OWNER_MANAGED=false`, the first visitor creates the owner. | `services/n8n/README.md` |
 | JupyterHub | `jupyter.localhost` | Service-native | A Jupyter token (`?token=…`). With `JUPYTERHUB_TOKEN` empty, the default, Jupyter generates one and prints it in the container log on every start. | `services/jupyterhub/README.md` |
 | OpenClaw | `openclaw.localhost` | Atlas-generated secret | `OPENCLAW_GATEWAY_TOKEN`, generated into `.env` on start when empty and kept once set. | `services/openclaw/README.md` |
@@ -60,7 +60,7 @@ A Kong gate applies only through the `*.localhost` alias. The service's direct p
 | Local Deep Researcher | `research.localhost` | No login | | `services/local-deep-researcher/README.md` |
 | Ollama | `ollama.localhost` | No login | | `services/ollama/README.md` |
 | TEI reranker | `rerank.localhost` | No login | | `services/tei-reranker/README.md` |
-| TTS | `tts.localhost` | No login | Speaches and Chatterbox are open. | `services/tts-provider/README.md` |
+| TTS | `tts.localhost` | Atlas-generated secret (Speaches); no login (Chatterbox) | Speaches takes `Authorization: Bearer ${SPEACHES_API_KEY}` except `/health`. Chatterbox is open. | `services/speaches/README.md`, `services/tts-provider/README.md` |
 | Atlas dashboard | `localhost` | No login | Static page served by Kong. | `bootstrapper/utils/atlas_dashboard.py` |
 
 **Supabase routes without `apikey`.** Public-bucket, signed and signed-upload object URLs (`/storage/v1/object/public/`, `/storage/v1/object/sign/`, `/storage/v1/object/upload/sign/`) need no `apikey`. Storage checks the bucket flag or token; creating a signed URL still needs a user JWT. The GoTrue browser redirects `/auth/v1/verify`, `/auth/v1/callback` and `/auth/v1/authorize` are also routed without key-auth. Realtime is not functional (Supabase README §4.5). `/graphql/v1` returns 404 because `pg_graphql` is not installed.

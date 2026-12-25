@@ -32,7 +32,9 @@ class _Starter:
         self.calls: list[str] = []
         self.skipped_builds: list[str] = []
         self.stopped_previous_instance = False
-        self.config_parser = SimpleNamespace(root_dir=str(env.parent), env_file_path=env)
+        self.config_parser = SimpleNamespace(
+            root_dir=str(env.parent), env_file_path=env, parse_env_file=dict,
+        )
         self.source_validator = SimpleNamespace(validation_errors=[])
         self.key_generator = SimpleNamespace(assert_no_placeholders_remaining=lambda: None)
         self.banner = SimpleNamespace(console=SimpleNamespace(print=lambda *a, **k: None))

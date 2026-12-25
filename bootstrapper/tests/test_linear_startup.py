@@ -38,7 +38,8 @@ class _FakeStarter:
         self.skipped_builds: list[str] = []
         # A path that never exists: the .env snapshot (#1044) is a no-op.
         self.config_parser = SimpleNamespace(
-            root_dir="/repo", env_file_path="/nonexistent/atlas-test/.env"
+            root_dir="/repo", env_file_path="/nonexistent/atlas-test/.env",
+            parse_env_file=dict,
         )
         self.source_validator = SimpleNamespace(validation_errors=[])
         self.key_generator = SimpleNamespace(

@@ -30,7 +30,7 @@ For Ollama on the host, use `LLM_PROVIDER_SOURCE=ollama-localhost` ([Ollama](../
 2. Copy the model's id from `/v1/models` into `LOCAL_LLM_ATTACH_MODEL` in `.env`.
 3. Run `./start.sh --local-llm-attach-source localhost`.
 
-The attached server counts as a LiteLLM upstream, so `LLM_PROVIDER_SOURCE=none` works with it. Atlas's embedding and memory features still need an embedding model from another upstream.
+The attached server counts as a LiteLLM upstream, so `./start.sh` accepts `LLM_PROVIDER_SOURCE=none` with it. Atlas registers it as a chat model only. If no other upstream offers an embedding model, set `LANGMEM_ENABLED=false`: the Backend cannot start with memory on and no embedding model ([#2446](https://github.com/thekaveh/atlas/issues/2446)). RAG also needs an embedding model.
 
 On Linux, containers reach the host through a bridge address. The server must therefore listen beyond loopback. Start `llama-server` with `--host 0.0.0.0`, or turn on "Serve on Local Network" in LM Studio. Protect the port with a firewall or an API key. Docker Desktop reaches a loopback server as it is (checked on macOS).
 

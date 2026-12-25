@@ -137,3 +137,19 @@ For duplicate `BOOTSTRAPPER_PORT_LAYOUT_VERSION` assignments, Atlas uses the las
 Base-port changes and env migrations snapshot `.env` first, mode `0600`. Supabase JWT key generation (`generate_supabase_keys`) takes no snapshot. At startup it runs only when all three keys are blank; run by hand, it rewrites all three. Copy `.env` yourself before you run it by hand.
 
 Atlas keeps the five most recent snapshots per migration version or repair prefix and prunes older ones. Pruning limits the retained copies of rotated secrets. `.env.backup.*` is gitignored and never committed.
+
+## 6. Authentication of published ports
+
+The `--no-tui` summary has an `AUTH` column. It shows what a caller needs on the direct port, before you confirm the launch. A direct port skips Kong, so the Kong dashboard login does not count.
+
+| Value | Meaning |
+|---|---|
+| `login` | The service checks a user name or a password. |
+| `api-key` | The service checks a key, a token or a signature. |
+| `none` | Anyone who can reach the port can use at least part of the service. |
+| `unknown` | The repository does not say. Treat the port as open. |
+| `-` | Atlas publishes no port, or the service runs on the host. |
+
+The values come from `bootstrapper/services/port_auth.yml`, which also holds a note for some ports. A test fails when a compose fragment publishes a port that has no entry. Ray, Zeppelin and the MCP servers always bind loopback. They have no entry and show `unknown`.
+
+[Production profile §3](production-profile.md#3-binds-and-ingress) explains which variable opens which port to the network.
