@@ -1882,6 +1882,8 @@ def test_weaviate_object_422_counts_existing_deterministic_object(monkeypatch):
     assert written == 1
     assert puts[0][0] == "http://weaviate/v1/objects/Rag/object-1"
     assert puts[0][1]["vector"] == [0.1]
+    # Weaviate 1.38 refuses an update without the id: "field 'id' is immutable".
+    assert puts[0][1]["id"] == "object-1"
 
 
 def test_weaviate_existing_object_does_not_hide_invalid_replacement(monkeypatch):

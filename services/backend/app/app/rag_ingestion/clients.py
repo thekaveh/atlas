@@ -742,6 +742,7 @@ class WeaviateClient:
                             f"{self._url}/v1/objects/{class_name}/{obj['id']}",
                             json={
                                 "class": class_name,
+                                "id": obj["id"],  # required: Weaviate compares it with the path
                                 "properties": obj["properties"],
                                 "vector": obj["vector"],
                             },
