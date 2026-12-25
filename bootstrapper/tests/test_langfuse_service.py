@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import MagicMock
+from xml.etree import ElementTree
 
 import pytest
 import yaml
@@ -222,6 +223,30 @@ def test_langfuse_compose_contract() -> None:
         "MINIO_LANGFUSE_ACCESS_KEY",
         "MINIO_LANGFUSE_SECRET_KEY",
     } & set(init["environment"]), "Langfuse init must not duplicate minio-init provisioning"
+
+
+def test_clickhouse_disables_trace_log_and_bounds_the_other_system_logs() -> None:
+    """Profiler samples filled trace_log with gigabytes a day (#2452)."""
+    config = ElementTree.fromstring(
+        _compose()["configs"]["langfuse-clickhouse-retention"]["content"]
+    )
+
+    trace_log = config.find("trace_log")
+    assert trace_log is not None
+    assert trace_log.attrib == {"remove": "1"}
+    assert list(trace_log) == []
+
+    kept = {table.tag for table in config if table.find("ttl") is not None}
+    assert kept == {
+        "query_log",
+        "metric_log",
+        "asynchronous_metric_log",
+        "part_log",
+        "error_log",
+        "query_metric_log",
+        "processors_profile_log",
+        "text_log",
+    }
 
 
 def test_litellm_init_receives_langfuse_source_for_config_render() -> None:

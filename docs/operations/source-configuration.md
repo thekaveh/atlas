@@ -429,7 +429,7 @@ A deployment profile is a bundle defined in `bootstrapper/profiles.yml`. Two shi
 
 - **`sources`**: source selections, either an option id or `auto` (host-adaptive). `prod` sets `prometheus: container` and `grafana: container`. They are re-applied on every start, so a hand edit to `.env` is overwritten.
 - **`env`**: values such as `prod`'s `LOG_MAX_SIZE=10m` and `LOG_MAX_FILE=3`. A value is applied when the variable is unset, empty or still the `.env.example` default. On a profile switch, it is also applied when the variable holds the prior profile's value. A value pinned in `.env.user`, `ATLAS_ENV_USER_FILE` or a consumer manifest's `env`, and any other value you set, is kept. Keys only the old profile declared are not reset.
-- **`host_bind_ip`**: the published-port interface. Both profiles use `127.0.0.1:`, so ports are reachable only from the host. A non-empty value you set, including `0.0.0.0:`, is kept.
+- **`host_bind_ip`**: the published-port interface. Both profiles use `127.0.0.1:`, so ports are reachable only from the host. A non-empty value you set, including `0.0.0.0:`, is kept. A non-loopback value also needs `ADMIN_BIND_ACK=admin-ports-exposed` ([globals §8.1](../../services/globals/README.md#81-share-atlas-on-your-network)).
 
 A `--<svc>-source` flag on this run, a `*_SOURCE` in a consumer manifest's `env`, or one in `.env.user` / `ATLAS_ENV_USER_FILE` each overrides the profile's source.
 

@@ -7,9 +7,9 @@ run each entry through ``run_stage``. A new stage needs one registration
 here.
 
 The plan covers the stages from the source overrides to the final ``.env``
-backfill. What runs before it (environment preparation, port migration) and
-after it (Compose up, init checks, post-start probes) is still owned by each
-front end.
+backfill. ``core/post_up.py`` owns the steps right after Compose up. What runs
+before the plan (environment preparation, port migration), Compose up itself
+and the post-start probes are still owned by each front end.
 
 No Textual, no I/O of its own: every stage calls the shared starter. A stage
 that fails with an explanation raises ``StageFailure``; the front end shows
@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
+
+from core.bind_exposure import admin_bind_findings, merged_env
 
 SUCCEEDED = "succeeded"
 FAILED = "failed"
@@ -78,6 +80,14 @@ def _validate_sources_for_profile(starter: Any, inputs: LaunchInputs) -> bool:
     return False
 
 
+def _assert_admin_bind_acknowledged(starter: Any, inputs: LaunchInputs) -> bool:
+    """Refuse to publish administrative ports that nobody accepted (#1035)."""
+    findings = admin_bind_findings(merged_env(starter.config_parser.parse_env_file()))
+    if findings:
+        raise StageFailure("; ".join(findings))
+    return True
+
+
 def _assert_no_placeholder_secrets(starter: Any, inputs: LaunchInputs) -> bool:
     """Refuse a prod launch while a managed secret is still its placeholder.
 
@@ -111,6 +121,8 @@ CONFIGURE_STAGES: tuple[LaunchStage, ...] = (
                 lambda s, i: s.apply_profile_overrides(i.profile)),
     LaunchStage("validate-sources-for-profile", "Validate sources for profile",
                 _validate_sources_for_profile),
+    LaunchStage("assert-admin-bind-acknowledged", "Check administrative bind",
+                _assert_admin_bind_acknowledged),
     LaunchStage("apply-cloud-api-keys", "Apply cloud API keys",
                 lambda s, i: s.apply_cloud_api_keys(dict(i.cloud_api_keys))),
     LaunchStage("apply-user-model-selections", "Apply user model selections",

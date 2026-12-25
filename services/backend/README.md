@@ -602,6 +602,8 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 **LangMem extraction fails with "No content model available".** `./start.sh` resolves `LITELLM_DEFAULT_MODEL` from the YAML model catalogs and the enabled providers, then writes it to `.env`. If no content-capable model is active, it stays empty and every extraction call fails. Set `LANGMEM_EXTRACTION_MODEL` or `LITELLM_DEFAULT_MODEL` to a model id that LiteLLM serves (e.g. `ollama/qwen3:8b`), then recreate the Backend.
 
+**The Backend restarts without end.** Its log ends with `400 Bad Request` for `/v1/embeddings`. Memory is on, and no enabled provider offers the model in `LITELLM_EMBEDDING_MODEL`. Select an embedding model from an enabled provider, or set `LANGMEM_ENABLED=false`, then run `./start.sh` ([#2446](https://github.com/thekaveh/atlas/issues/2446)).
+
 **Backend does not start after Supabase initialization.** The Backend starts only after `supabase-db-init` completes successfully. That container exits with an error when a SQL script fails, or when the database is not ready after 300 probes. Compose then does not start the Backend. A script that blocks, for example on a lock, keeps the Backend waiting. Check `docker logs <project>-supabase-db-init`.
 
 **`HERMES_ENDPOINT` reachable but feature returns 404.** Hermes-native endpoints are not wired (see §8.4). Calls go through LiteLLM's `hermes-agent` model only.

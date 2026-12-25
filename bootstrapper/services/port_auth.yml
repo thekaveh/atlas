@@ -1,0 +1,133 @@
+# What a caller needs on each published port when it connects directly (#2286).
+# A direct connection skips Kong, so Kong's dashboard login never counts here.
+#
+#   login    the service checks a user name or a password
+#   api-key  the service checks a key, a token or a signature
+#   none     anyone who can reach the port can use at least part of the service
+#   unknown  the repository does not say
+#
+# bootstrapper/tests/test_port_auth.py fails when a published port has no row.
+AIRFLOW_PORT:
+  auth: login
+ASSET_BAKER_PORT:
+  auth: api-key
+  note: "/health and /metrics are public."
+ASSET_WORKER_PORT:
+  auth: api-key
+  note: "/health and /metrics are public."
+BACKEND_PORT:
+  auth: api-key
+  note: "A Supabase user JWT or a generated token. /health, /ready, /metrics and the API docs are public."
+CADVISOR_PORT:
+  auth: none
+CHATTERBOX_PORT:
+  auth: none
+COMFYUI_PORT:
+  auth: none
+CRAWL4AI_PORT:
+  auth: api-key
+DOC_PROCESSOR_PORT:
+  auth: api-key
+FLOWER_PORT:
+  auth: login
+  note: "Flower's own basic auth, with the dashboard pair."
+GRAFANA_PORT:
+  auth: login
+GRAPH_DB_DASHBOARD_PORT:
+  auth: login
+GRAPH_DB_PORT:
+  auth: login
+HERMES_API_PORT:
+  auth: api-key
+JENKINS_PORT:
+  auth: login
+JUPYTERHUB_PORT:
+  auth: api-key
+  note: "A Jupyter token."
+KONG_HTTPS_PORT:
+  auth: none
+  note: "Each route has its own login, and some routes have none."
+KONG_HTTP_PORT:
+  auth: none
+  note: "Each route has its own login, and some routes have none."
+LABEL_STUDIO_PORT:
+  auth: login
+LANGFUSE_PORT:
+  auth: login
+LIGHTRAG_API_PORT:
+  auth: api-key
+  note: "The Ollama-compatible /api/* chat routes and /health are open."
+LITELLM_PORT:
+  auth: api-key
+LLM_GRAPH_BUILDER_PORT:
+  auth: none
+LOCAL_DEEP_RESEARCHER_PORT:
+  auth: none
+MINIO_CONSOLE_PORT:
+  auth: login
+MINIO_PORT:
+  auth: api-key
+  note: "S3 request signatures."
+MLFLOW_PORT:
+  auth: none
+N8N_PORT:
+  auth: login
+  note: "Webhooks use the authentication that each workflow sets."
+NODE_EXPORTER_PORT:
+  auth: none
+OPENCLAW_BRIDGE_PORT:
+  auth: unknown
+OPENCLAW_GATEWAY_PORT:
+  auth: api-key
+OPEN_WEB_UI_PORT:
+  auth: login
+POSTGRES_EXPORTER_PORT:
+  auth: none
+PROMETHEUS_PORT:
+  auth: none
+REDIS_EXPORTER_PORT:
+  auth: none
+REDIS_PORT:
+  auth: login
+  note: "A password without a user name."
+REDPANDA_CONSOLE_PORT:
+  auth: none
+REDPANDA_KAFKA_PORT:
+  auth: none
+SEARXNG_PORT:
+  auth: none
+SPARK_HISTORY_PORT:
+  auth: none
+SPARK_MASTER_UI_PORT:
+  auth: none
+SPEACHES_PORT:
+  auth: api-key
+SPEECH_GATE_PORT:
+  auth: api-key
+STT_PROVIDER_PORT:
+  auth: api-key
+SUPABASE_API_PORT:
+  auth: none
+  note: "A request without a token runs as the anon database role. Row-level security limits what it reads."
+SUPABASE_DB_PORT:
+  auth: login
+SUPABASE_REALTIME_PORT:
+  auth: unknown
+  note: "Realtime is not functional yet and refuses every connection."
+SUPABASE_STORAGE_PORT:
+  auth: api-key
+  note: "A Supabase JWT. Objects in a public bucket are open."
+TEI_RERANKER_PORT:
+  auth: none
+TIKA_PORT:
+  auth: none
+TRINO_PORT:
+  auth: none
+  note: "Any user name is accepted."
+TRUEFORGE_PORT:
+  auth: none
+  note: "Anyone who can reach the port is admin."
+WEAVIATE_GRPC_PORT:
+  auth: none
+WEAVIATE_PORT:
+  auth: none

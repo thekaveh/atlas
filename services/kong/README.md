@@ -39,7 +39,7 @@ uv run --project bootstrapper python scripts/check-kong-routes.py
 **Allowed Host names.** The path routes answer only on these Hosts:
 
 - `localhost`, `127.0.0.1`, `kong-api-gateway` (the in-network name), `<PROJECT_NAME>-kong-api-gateway` (the container name) and `host.docker.internal`.
-- Each bare hostname or IPv4 address in `KONG_SUPABASE_EXTRA_HOSTS`. Use it for a tunnel hostname, the LAN address when `HOST_BIND_IP` exposes Kong, or the host of a custom `API_EXTERNAL_URL`/`SITE_URL`.
+- Each bare hostname or IPv4 address in `KONG_SUPABASE_EXTRA_HOSTS`. Use it for a tunnel hostname, the LAN address when `INGRESS_BIND_IP` or `HOST_BIND_IP` exposes Kong, or the host of a custom `API_EXTERNAL_URL`/`SITE_URL`.
 
 Any other Host gets 404, so a public hostname does not reach Supabase by accident. A Host header with a port still matches. Matching is case-sensitive, so list hosts in lowercase. IPv6 literals cannot be listed.
 

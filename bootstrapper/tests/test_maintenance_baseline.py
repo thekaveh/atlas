@@ -65,7 +65,12 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1371 attributes the public-address test module (see refresh_notes_2026_12_24_issue_1371).
     # #2164 attributes the gateway_routes parser and its tests (see refresh_notes_2026_12_24_issue_2164).
     # #1211 attributes the local-llm-attach family, its doctor check and tests (see refresh_notes_2026_12_24_issue_1211).
-    "tracked_files": 1814,
+    # #1043 attributes the shared post-up steps and their tests (see refresh_notes_2026_12_24_issue_1043).
+    # #2291 attributes the launch event sink and its tests (see refresh_notes_2026_12_24_issue_2291).
+    # #1035 attributes the bind-exposure check and its tests (see refresh_notes_2026_12_24_issue_1035).
+    # #2285 attributes the prod-profile runbook (see refresh_notes_2026_12_24_issue_2285).
+    # #2286 attributes the port authentication data and its test (see refresh_notes_2026_12_24_issue_2286).
+    "tracked_files": 1823,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

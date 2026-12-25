@@ -103,7 +103,9 @@ def test_wizard_cold_start_removes_volumes_before_any_env_write() -> None:
     class Starter:
         banner = object()
         config_parser = SimpleNamespace(get_project_name=lambda: "atlas")
-        docker_manager = SimpleNamespace(execute_compose_command=lambda *a, **k: 0)
+        docker_manager = SimpleNamespace(
+            execute_compose_command=lambda *a, **k: 0, set_compose_executor=lambda *_a: None,
+        )
 
         def prepare_environment(self, **kwargs):
             calls.append(("prepare_environment", kwargs))

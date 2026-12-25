@@ -866,6 +866,20 @@ def test_cloud_only_cli_launch_repoints_inactive_ollama_defaults(tmp_path, capsy
     assert "Ollama is not enabled" in capsys.readouterr().out
 
 
+def test_no_embedding_provider_warns_about_the_backend_and_names_the_fix(capsys):
+    """The old warning named failed calls only; the Backend restart-looped (#2446)."""
+    from start import _default_model_replacements
+
+    updates, reasons = _default_model_replacements({
+        "LLM_PROVIDER_SOURCE": "none", "LOCAL_LLM_ATTACH_SOURCE": "localhost",
+        "LOCAL_LLM_ATTACH_MODEL": "my-model",
+        "LITELLM_EMBEDDING_MODEL": "ollama/nomic-embed-text",
+    })
+    assert "LITELLM_EMBEDDING_MODEL" in reasons and "LITELLM_EMBEDDING_MODEL" not in updates
+    warning = capsys.readouterr().out
+    assert "Backend restarts" in warning and "set LANGMEM_ENABLED=false" in warning
+
+
 def test_ollama_engine_keeps_its_default_models(tmp_path):
     from start import AtlasStarter
 
