@@ -543,7 +543,7 @@ A runtime dependency change needs a new image, because the Dockerfile installs `
 
 ## 5. LightRAG integration
 
-When `LIGHTRAG_SOURCE != disabled`, the Backend receives `LIGHTRAG_ENDPOINT` and `LIGHTRAG_API_KEY`. The RAG ingestion job engine (§4) uses them as a `graph_target`: it uploads parsed documents, waits for their extraction with a timeout, and deletes the documents of removed and changed files. A consumer can add a bespoke `/rag` route through the plugin seam (§4) without manifest changes: mount a `rag` route package under `BACKEND_PLUGINS_DIR`.
+When `LIGHTRAG_SOURCE != disabled`, the Backend receives `LIGHTRAG_ENDPOINT` and `LIGHTRAG_API_KEY`. The RAG ingestion job engine (§4) uses them as a `graph_target`. It uploads parsed documents and waits for their extraction, with a timeout. Then it deletes the documents of removed and changed files. A consumer can add a bespoke `/rag` route through the plugin seam (§4) without manifest changes: mount a `rag` route package under `BACKEND_PLUGINS_DIR`.
 
 <a id="51-lightrag--tei-rerank-adapter-post-lightragrerank-415"></a>
 
