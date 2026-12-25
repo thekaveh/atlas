@@ -749,7 +749,7 @@ No advisory exceptions were added.
 | Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
 |---|---|---|---|---|
 | n8n server and init images (`N8N_IMAGE`, `N8N_INIT_IMAGE`) | `n8nio/n8n:2.48.7`, index digest `sha256:fabce3e9678a07d2dde83bd8f5124017f3ec457d0a3fc6b63bb4cec465d63861`. Replaces `n8nio/n8n:2.28.2` (digest `sha256:08b9411994c0d091c5cc0969ee9edcb85b5e79f26640703c0c342076ac6f2b17`). | Newest 2.48 patch. The image bundles `n8n-workflow` 2.48.3, so the server and peer match. 2.48.3 itself bundles 2.48.2, so it was not used. | `docker run --entrypoint sh` read of the bundled `n8n-workflow` package.json. Release notes from 2.28.0 to 2.48.7 scanned for breaking markers. | Owner decision (4) on the #2061 thread: move the server. |
-| Community peer (`services/n8n/init/config`) | `n8n-workflow` 2.50.13 (exact, Dependabot #2345; was 2.50.5). `@n8n/expression-runtime` 0.41.11, `@n8n/utils` 1.57.3, isolated-vm 7.0.3, zod 4.6.7 (was 3.25.76). | `npm audit` on the lock (2026-12-23): no findings. The server image stays on 2.48.7, which bundles `n8n-workflow` 2.48.3. | Live on a throwaway `n8nio/n8n:2.48.7`: `install-nodes.sh` installs the set, and the server lists the three node types that the two packages register. A ComfyUI node run against a mock server returns a WebP image, and a failed prompt raises `NodeApiError`. | `test_shell_script_contracts` asserts the peer at 2.50.13. The zod exception is retired. |
+| Community peer (`services/n8n/init/config`) | `n8n-workflow` 2.50.14 (exact, Dependabot #2345; was 2.50.13, a type-declaration change only). `@n8n/expression-runtime` 0.41.11, `@n8n/utils` 1.57.3, isolated-vm 7.0.3, zod 4.6.7 (was 3.25.76). | `npm audit` on the lock (2026-12-23): no findings. The server image stays on 2.48.7, which bundles `n8n-workflow` 2.48.3. | Live on a throwaway `n8nio/n8n:2.48.7`: `install-nodes.sh` installs the set, and the server lists the three node types that the two packages register. A ComfyUI node run against a mock server returns a WebP image, and a failed prompt raises `NodeApiError`. | `test_shell_script_contracts` asserts the peer at 2.50.14. The live run used 2.50.13. The zod exception is retired. |
 | Live checks, 2026-11-22, stack relaunched on `n8nio/n8n:2.48.7` | Local `.env` pins both images to 2.48.7. | Server healthy within 70 s. Database migrations ran from 2.28.2 to 2.48.7 (`Finished migration` lines in the server log). `n8n-init` exited 0 and installed the 140-package lockfile set. | Seed path (`seed-workflows.sh`) run in a throwaway `n8nio/n8n:2.48.7` container against a one-workflow plan built from `searxng-research-workflow.json`: `import:workflow` succeeded, and `publish:workflow` set `activeVersionId`. The test row was then unpublished and deleted by SQL, and no `atlas-consumer` rows remain. | Live owner setup: `/rest/settings` reports `showSetupOnFirstLoad: true` on a fresh stack. First-party MCP nodes exist in the image (`@n8n/n8n-nodes-langchain` `dist/nodes/mcp`). |
 | 2.48 behaviour to watch | Recorded from the release notes and the config dist, not proven on this stack. | Not applicable. | `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS` is removed only in v3. `N8N_UNVERIFIED_PACKAGES_ENABLED` defaults to false only in v3, which would stop ComfyUI community nodes on a future v3 move. | Not applicable. | A future v3 move needs both settings reviewed. |
 | Rollback | The pre-upgrade `postgres` database dump is in the scratchpad (`supabase-pre-upgrade.dump`). | Not applicable. | n8n migrations are not reversible in place. | Restore the dump, then the 2.28.2 image pins, to roll back. |
@@ -937,7 +937,7 @@ No advisory exceptions were added.
 | Hermes dashboard default (`services/hermes`) | `HERMES_DASHBOARD_INSECURE=true` default unchanged. | Audit finding C1-06. | Kong already applies Basic auth and ACL. The residual is backend-network access to 9119 and the LiteLLM master key inside the PTY container. | Resolved 2026-11-27 by owner decision; see the two Hermes rows below. |
 | Non-root users for asset-baker and asset-worker (C1-04) | Unchanged. | Needs `/data` ownership and writable paths verified against existing named volumes. | Not verifiable here. | Unresolved. |
 | Digest pinning for tag-only base images (C1-10, E1-22) | Unchanged. | Requires explicit approval under CLAUDE.md. | None. | Unresolved, owner approval. |
-| n8n-workflow init config (current state line) | 2.50.13 (`services/n8n/init/config/package.json:7`, 2026-12-23). | Was 2.50.5 on 2026-12-07. | Audit finding D1-07. | Repaired. |
+| n8n-workflow init config (current state line) | 2.50.14 (`services/n8n/init/config/package.json:7`, 2026-12-24). | Was 2.50.5 on 2026-12-07. | Audit finding D1-07. | Repaired. |
 | Backup init OpenSSL apk constraint (`services/backup/init/Dockerfile`) | `openssl>=3.5.9-r1` after `apk upgrade`. It replaced an exact pin of 3.5.9-r1, which Alpine superseded with 3.5.10-r0. | Develop run 46958886551 (2026-12-02): apk refused the exact 3.5.9-r1 pin (`breaks: world[...]`). | The build takes the newest published OpenSSL, so a rotation cannot break it. | Replaced 2026-12-04 (#2282). On 2026-12-23 the same layer also deletes the unused `gosu` (Go 1.24.6). |
 | LightRAG init apk pins (`services/lightrag/init/Dockerfile`) | `python3=3.14.11-r0` (was `3.14.10-r2`) and `postgresql17-client=17.12-r0`. Alpine no longer serves the older builds. | `apk policy` on `alpine:3.24.4` shows only those builds (2026-12-23). CI run 51464458461 failed on the old `python3` pin. Every other exact apk pin in the init images still resolves. | The build installs the exact packages. | Repinned. |
 | Audit D1-24 anchor numbers (`services/*/README.md`) | 916 mismatched hand-written anchors in 61 READMEs, accepted per file | `bootstrapper/tests/test_service_readme_anchor_numbers.py` and its baseline fixture | No link uses these anchors. Counts may only go down. | Accepted with a gate (owner decision 2026-11-27). |
@@ -1032,3 +1032,114 @@ Trivy 0.74.0 (`aquasec/trivy:0.74.0`), `--image-src remote --platform linux/amd6
 | Weaviate backup cancel (`services/backup/init/Dockerfile`, #1376) | `curl=8.23.0-r0`, exact pin | `apk policy curl` in the pinned Postgres base lists only that build (Alpine 3.24 main, 2026-12-23). | `curl -fsS -X DELETE` on `/v1/backups/filesystem/<id>` cancels a running Weaviate 1.38.17 backup. No credential is sent, because Weaviate allows anonymous access on the stack network. `test_database_backup_repair_contracts.py` and `test_weaviate_restore_compatibility.py` pass. | A live throwaway Weaviate reported `CANCELED`, and the next backup succeeded. Alpine drops old builds, so this pin needs a repin when the image build reports it missing. |
 | n8n env-managed owner (`N8N_INSTANCE_OWNER_*`, #1380) | `n8nio/n8n:2.48.7`, bundled `bcryptjs` | Loader, config reader and `setupOwner` read in the image, 2026-12-23. | With `N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true`, n8n overwrites the owner's email, password and name at every start. `<VAR>_FILE` is read even when the owner is not managed, and a missing file stops n8n with `ENOENT`. | Live on throwaway Postgres 17.12 and Redis 7.2.14 in queue mode with a worker. A hand-made owner kept its ID, workflow, credential, API key and 2FA; its old login returned 401. With `N8N_OWNER_MANAGED=false` its row was unchanged. An owner email that another user holds stops n8n with a duplicate-key error. |
 | n8n webhook probe contract (`n8n-seed --probe`, #2254) | `n8nio/n8n:2.48.7` | Server and CLI source read in the image, 2026-12-23. | `/healthz` answers before the migrations finish, and every route then returns 200 with `n8n is starting up`. `/healthz/readiness` answers only after them. `export:workflow --all --output` includes inactive workflows. The CLI logs errors to stdout and exits 1. | Live in queue mode through the worker, with and without an API key: right status, wrong status, inactive copy, inactive workflow, missing route, slow workflow and two failed imports. Deleting a published workflow over the API returns 409 until n8n has unpublished it. |
+
+## 51. 2026-12-24 Spark, Zeppelin and Neo4j jar swaps (#1002)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Spark jars in `services/spark/build` and in Zeppelin's `spark-runtime` stage | guava 33.7.2-jre, snappy-java 1.1.10.9, jline 3.30.15 (were 33.4.8-jre, 1.1.10.8, 3.29.0) | The versions and SHA-512 pins of the Airflow image (§50), so drivers and executors match. | On the built Spark image (linux/arm64): a snappy Parquet round trip of 200,000 rows, a Python UDF, a shuffle with the snappy codec and `spark-shell`. | All pass. Trivy 0.74.0 still reports CVE-2026-102554, CVE-2026-71290, CVE-2026-77423 and CVE-2026-48586, in jars that shade these libraries and in libthrift 0.16.0. They need the Spark family move (#996) or new upstream jars. Zeppelin's Spark stage builds; the full Zeppelin image was not built. |
+| Neo4j `snappy-java` (`services/neo4j/build`) | 1.1.10.9 (was 1.1.10.8), CVE-2026-108106 | Same SHA-512 pin as above. | The built image starts and answers Cypher writes and reads. | Trivy 0.74.0 reports no fixable HIGH or CRITICAL finding in the image. |
+
+## 52. 2026-12-24 LiteLLM prices for local models (#2437)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Per-token price of an Ollama deployment (`model_info.input_cost_per_token`, `model_info.output_cost_per_token`) | `ghcr.io/berriai/litellm:v1.84.0` | Router registration and cost calculator read in the image, 2026-12-24. | LiteLLM looks a price up by deployment ID, so each alias needs its own copy. It uses a custom price only when `input_cost_per_token` is set. | Live with a config from `init.py`, four workers and a mock Ollama that returns 1000 and 500 tokens. Prices of 1e-7 and 4e-7 gave `x-litellm-response-cost: 0.0003` on both aliases. An embedding model reported its cost too. A model without a price, or with two zero prices, gave no header. |
+| One-sided and streamed costs | Same image | Same run. | An input price alone bills the output as free. An output price alone gives no cost. A streamed answer has no cost header. | `litellm_spend_metric_total` rose by the exact cost of ten streamed calls. Atlas therefore requires both prices. |
+
+## 53. 2026-12-24 Backend semantic chunking and the researcher's uv (#2432, #1002)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Chonkie default semantic model (`services/backend/app/app/requirements.txt`) | `chonkie[model2vec]` 1.7.0, model2vec 0.13.0, model2vec-rs 0.6.1 (both new, MIT) | PyPI, 2026-12-24. | `SemanticChunker` loads `minishlab/potion-base-32M` through `model2vec`, which plain `chonkie` does not install. | In the built Backend image (linux/arm64), `POST /api/chunk` with `strategy: "semantic"` returns 200. With the two packages removed it returns 502. The packages add 12 MB. The first call downloads a 125 MB model. |
+| uv in the Local Deep Researcher image | 0.13.4 (was 0.11.33) | GHSA-hq85-5cpj-mr62: older releases trust the distrusted emSign ECC Root CA - G3 (#1905). 0.13.4 is the first fixed release. | The entrypoint builds its virtual environment with `uv pip sync --require-hashes`. | The first start installs the 115 locked packages and serves `/docs`, and a restart works. LiteLLM was a stub, and no research ran. Trivy 0.74.0 reports no fixable HIGH or CRITICAL finding in the image. |
+
+## 54. 2026-12-24 Open WebUI image settings (#1372)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Open WebUI images API (`/api/v1/images/config`, `/api/v1/images/image/config` and their `/update` routes) | `dyrnq/open-webui:v0.6.32` | `routers/images.py`, `config.py` and `utils/images/comfyui.py` read in the image, 2026-12-24. | No environment variable sets the node map. One model setting serves all engines. A write saves the whole form, with the ComfyUI address and the toggle, and saved values override the environment. | Live with a mock ComfyUI that rejects unknown checkpoints: "Generate image" returned 400 before the seed and a PNG after it. A second run and an OpenAI engine were left unchanged. No real ComfyUI ran. |
+| Empty negative prompt | ComfyUI `696672905` | `execution.py` read at the pinned commit. | Open WebUI sends `null` when the chat gives no negative prompt. | ComfyUI converts it to the text `None`, so the workflow runs. |
+
+## 55. 2026-12-24 Hermes and its scoped LiteLLM key (#2190)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Model name that Hermes sends | `nousresearch/hermes-agent:v2026.6.19`, provider `custom` | Read and run in the image, 2026-12-24. | Hermes strips `ollama/` before it calls LiteLLM. | With only `ollama/<name>` in the key, a chat failed: `key not allowed to access model`. With both names it returned 200. |
+| Scoped key (`HERMES_LITELLM_API_KEY`) | `ghcr.io/berriai/litellm:v1.84.0` with Postgres | Live with `hermes-init`, two starts, and a mock model. | The first start registers the key, and the second refreshes it. | A chat returns 200, and a model outside the scope returns 401. `/key/generate`, `/key/update`, `/key/delete` and `/user/new` return 401, and `/model/new` returns 403. No probe key was created. |
+| Dashboard default | Same Hermes image | Same run. | `HERMES_DASHBOARD=false`. | Nothing listens on port 9119. The master key is neither in the agent's environment nor in `/opt/data`. |
+
+## 56. 2026-12-24 S3 credentials of a Spark cluster-mode driver (#2307)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `spark-submit` conf in standalone cluster mode (`services/airflow/dags/lakehouse_spark_submit_smoke.py`) | `apache/spark:4.1.2`, PySpark 4.1.2 in Airflow 3.4.1 | Live on a scratch stack from Atlas's compose files, 2026-12-24, linux/arm64. | Every conf entry appears on the `spark-submit` command line and as a `-D` option of the driver JVM. | Before: one process on the scheduler and one on the worker held both secret values. After: none, in four successful runs. |
+| Worker environment in the driver and executors | Same images | Same runs. | The driver JVM inherits `AWS_*` and has the worker's `HADOOP_CONF_DIR` on its classpath. | S3A, the event log and `S3FileIO` worked without a key in the conf. The job wrote one Iceberg row per run. |
+| Submit environment | Same images | Variable names read from the driver process. | Spark copies the environment of `spark-submit` into the driver. | The driver process also holds the Airflow scheduler's variables. They are not on a command line. Limited by #2441 (§58). |
+| MinIO keys | `spark` and `iceberg` consumers in `init-minio.sh` | Policies read, 2026-12-24. | Both keys can read, write and delete in the lakehouse, jars, checkpoints and landing buckets. The Spark key also covers `spark-history`. | The catalog in this job uses the Spark key. |
+
+## 57. 2026-12-24 Iceberg smoke cleanup (#1450)
+
+Live on a scratch stack from Atlas's compose files, linux/arm64, with the Atlas Spark, Zeppelin and Iceberg REST images.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `DROP TABLE … PURGE` through the REST catalog | Iceberg 1.11.0 runtime, `apache/iceberg-rest-fixture:1.10.1` | Object listing before and after. | `PURGE` deletes data, manifest and metadata files. Plain `DROP TABLE` keeps them. | The old smoke left 42 files per run. The new one leaves none on any of the three surfaces. |
+| `expire_snapshots` | Iceberg 1.11.0 runtime | Notebook run: 6 snapshots before, 1 after. | `older_than` accepts a `TIMESTAMP` literal in the future. `retain_last => 1` keeps the newest snapshot. | Each surface fails if no snapshot expires. |
+| `mc rm --recursive --force` | `pgsty/mc:RELEASE.2026-09-16` (digest `cfc83108…`) | Run against Silo `RELEASE.2026-11-12`. | An absent prefix exits 0. An absent bucket exits 1. An empty bucket name exits 1 and deletes nothing. | The script does not hide a failed delete. |
+| Hadoop S3A recursive delete | `hadoop-aws` 3.4.2 | Object listing after the Zeppelin note. | S3A writes an empty marker for the parent folder. | One 0-byte `atlas-smoke-advanced-json/` object per bucket stays after a note run in the UI. The script or the expiry rule removes it. |
+
+## 58. 2026-12-24 Environment of a Spark cluster-mode driver (#2441)
+
+Live on a scratch stack from Atlas's compose files, linux/arm64. Only variable names were read.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Driver environment (`services/airflow/dags/atlas_spark_utils.py`) | `apache/spark:4.1.2`, PySpark 4.1.2 in Airflow 3.4.1 | Names read from the driver JVM on the worker, before and after. | Spark adds the environment of `spark-submit` to the worker's own. | Before: 96 names, 11 of them `AIRFLOW__*`. After: 28 names, no `AIRFLOW__*`. The three left with KEY or SECRET in the name belong to the worker. |
+| Database URL in a task | Airflow 3.4.1, `block_orm_access` in the Task SDK | Value compared by hash. | Airflow replaces the URL with `airflow-db-not-allowed:///` in a task. | The real database URL never reached the driver. The Fernet key, the JWT secret and the API secret key did. |
+| Process isolation on a worker | Same Spark image | A second cluster-mode job read `/proc/<pid>/environ` of the first. | All drivers on a worker run as the same user. | It could read every name of the first driver. After the change it finds no Airflow variable, but still the worker's `AWS_*` pair. |
+| `SparkSubmitHook.submit(application, **kwargs)` | `apache-airflow-providers-apache-spark==5.6.0` | Source read in the image. | `kwargs` go to `Popen`. `env_vars` replaces `env` in client mode and is refused in cluster mode. | `scripts/smoke_airflow_spark_hook.py` checks all three against the real provider. |
+| `on_kill` | Same provider | A running driver, task marked failed over the REST API. | The kill goes to `:6066`; no process needs the full environment. | The driver was `KILLED` and `spark-submit` was gone after 5 seconds, before and after. |
+
+## 59. 2026-12-24 studio_role grant narrowing (#2188)
+
+Live on a scratch Supabase, linux/arm64: `supabase/postgres:17.6.1.139`, GoTrue v2.191.0, postgres-meta v0.96.6 and Studio 2026.06.22, with one confirmed user. The final grant set of `studio_role` is `USAGE` and `SELECT` on `public`, `realtime`, `storage`, `n8n` and `lightrag`.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `atlas_studio_readonly` on `auth` | GoTrue v2.191.0 schema, 23 tables | Old and new `05-scoped-roles.sh` on the same database. | `SELECT` held per table, and `select count(*) from auth.users`. | Before: 23 of 23 tables; row-level security returned 0 rows for `auth.users`, and 7 tables have no row-level security. After: 0 of 23, `permission denied for schema auth`. |
+| Studio pages | `supabase/studio:2026.06.22-sha-2207d7f` | Loaded in headless Chrome after the change. | Table editor, Authentication and SQL editor. | No permission error. The only failed calls are the SQL snippet folder, because `SNIPPETS_MANAGEMENT_FOLDER` is not set. |
+| Identity of the SQL editor | Same Studio image | `select current_user` in the editor. | `POSTGRES_USER_READ_WRITE` and `POSTGRES_USER_READ_ONLY`. | The editor runs as `atlas_meta`. Only `/api/mcp?read_only=true` runs as `atlas_studio_readonly`; there `auth.users` is refused and `public.schema_migrations` works. |
+| Authentication page | Same Studio image | One user exists. | The page lists users through SQL as `atlas_meta`, not through the GoTrue admin API. | The page shows no users, before and after. Row-level security on `auth.users` hides them from `atlas_meta`. |
+
+## 60. 2026-12-24 emSign ECC Root CA - G3 in the GPU base images (#2111)
+
+The two bases are 3.9 GB and 10.2 GB compressed, so they were not pulled. Every layer of the amd64 images was streamed and searched for CA files. The layers that hold the system store were then assembled into an image, and the new Dockerfile steps ran on it.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Docling GPU base | `pytorch/pytorch:2.13.0-cuda12.6-cudnn9-runtime` by digest, Ubuntu 24.04.4 | `ca-certificates` 20260601~24.04.1 | System store, before and after the new steps. | Before: G3 enabled and in `/etc/ssl/certs`. After: `ca-certificates` 20261130ubuntu0.24.04.1, G3 disabled and gone from the bundle. |
+| Parakeet GPU base | `nvcr.io/nvidia/pytorch:26.06-py3`, Ubuntu 24.04.4 | `ca-certificates` 20240203 | Same check. | Same result. |
+| Conda bundle | Both bases | No layer has `/opt/conda/ssl/cacert.pem`; Python 3.12 is in `/usr/local`. | The Docling step runs only when the file exists. | The step does nothing on the current base. It guards a later base with conda. |
+| Copies that stay | Debian's `pip` in `/usr/lib/python3` (both bases) and the pip inside NVIDIA Nsight Systems | Vendored certifi with G3. | `pip` 26.3 and the locked `certifi` replace the copies in `/usr/local`, which come first on the path. | Left in place. Neither copy is used by the provider. |
+
+## 61. 2026-12-24 Public addresses for MLflow, Label Studio, Langfuse and n8n (#1371)
+
+Live on scratch containers with the environment that Atlas's Compose files render, linux/arm64. A tunnel was simulated with the Kong alias as `Host` and the public address as `Origin`; no real tunnel was used.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| MLflow | v3.17.2 with `atlas_server.py` | `POST /api/2.0/mlflow/experiments/create` | Extra origin and extra host, unset and set. | Unset: 403 for both. Set: 200 for both. Another origin and another host still get 403. |
+| Label Studio | 1.23.0 | Login form post with the public `Origin`. | `CSRF_TRUSTED_ORIGINS` is split on commas. | Unset: 403, CSRF. Set: 302 to `/`. Another origin still gets 403. |
+| Langfuse web | 3.115.0 | Credentials sign-in. | `NEXTAUTH_URL` is one URL. | Unset: 302 to `http://langfuse.localhost:63000`. Set: 302 to `https://langfuse.example.com`, with a session cookie. |
+| n8n | 2.48.7 | Startup log and `WEBHOOK_URL`. | `N8N_EDITOR_BASE_URL` and `WEBHOOK_URL`. | Set: "Editor is now accessible via: https://n8n.example.com". The editor WebSocket was not tested (#2303). |
+
+## 62. 2026-12-24 Attached host LLM server (#1211, #2298)
+
+Live on macOS arm64: `llama-server` build 12359 on the host, bound to 127.0.0.1 with an API key and a 260K-parameter test model, and LiteLLM v1.84.0 in a container. LM Studio and Linux were not tested; #2299 records qualified versions.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| LiteLLM row | `openai/<model>`, `api_key: os.environ/LOCAL_LLM_ATTACH_API_KEY` | Rendered by `local_llm_attach_model_entry()`. | `GET /v1/models` and one chat completion through LiteLLM. | The model is listed and the completion returned text. The key does not occur in the config file. |
+| Loopback server from a container | Docker Desktop, `host.docker.internal` | `llama-server` listened on 127.0.0.1 only. | The container reaches it. | It does. Linux needs a listener beyond loopback (documented, not tested). |
+| Doctor check | `GET /v1/models` | Four runs against the same server. | Pass, wrong key, unknown model, stopped server. | `pass`, `fail` (HTTP 401), `warn`, `fail`. No message contains the key. |

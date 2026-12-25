@@ -32,9 +32,10 @@ The start-order column comes from each manifest's `depends_on.required`. It orde
 | label-studio | supabase, minio | jupyterhub, mlflow | supabase, minio |
 | langfuse | supabase, redis, minio, litellm, kong, ray | - | supabase, redis, minio |
 | lightrag | litellm | supabase, neo4j, redis, docling | litellm, supabase, neo4j, redis, docling-lightrag-adapter, backend |
-| litellm | supabase, redis | - | supabase, redis, ollama, cloud-providers, hermes, lightrag, vllm-metal, fal, tei-reranker, otel-collector, langfuse |
+| litellm | supabase, redis | - | supabase, redis, ollama, cloud-providers, hermes, lightrag, vllm-metal, local-llm-attach, fal, tei-reranker, otel-collector, langfuse |
 | llm-graph-builder | neo4j, litellm, kong | minio, docling | neo4j, litellm |
 | local-deep-researcher | searxng, litellm | crawl4ai | litellm, searxng, crawl4ai |
+| local-llm-attach | litellm, ollama | - | - |
 | loki | kong, ray | - | - |
 | mcp-servers | supabase, neo4j, searxng | - | supabase, neo4j, searxng |
 | minio | supabase | - | - |

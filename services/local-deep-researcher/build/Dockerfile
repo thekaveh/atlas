@@ -19,8 +19,9 @@ RUN apt-get update \
 # Install uv for faster Python package management (pinned so the dependency
 # installer itself is deterministic across rebuilds). uv stays in the image
 # because the entrypoint builds the runtime venv with it on first launch;
-# 0.11.28+ links quinn-proto 0.11.15 (GHSA-4w2j-m93h-cj5j), which the
-# final-image scan flagged in the 0.11.19 binary (#1002).
+# 0.13.4 is the first release whose bundled CA store leaves out the distrusted
+# emSign ECC Root CA - G3 (GHSA-hq85-5cpj-mr62). It also links the fixed
+# quinn-proto (GHSA-4w2j-m93h-cj5j, #1002).
 #
 # The base's system setuptools (79.0.1) vendors jaraco.context 5.3.0 and
 # wheel 0.45.1 with fixed HIGH findings, and nothing here uses it: the
@@ -30,7 +31,7 @@ RUN apt-get update \
 # pip 26.3 vendors certifi 2026.10.23, which excludes the distrusted emSign
 # ECC Root CA - G3. The base pip still vendors it, so upgrade before first use (#1905).
 RUN pip install --no-cache-dir pip==26.3
-RUN pip install --no-cache-dir uv==0.11.33 \
+RUN pip install --no-cache-dir uv==0.13.4 \
     && pip uninstall --yes setuptools
 
 # Create necessary directories

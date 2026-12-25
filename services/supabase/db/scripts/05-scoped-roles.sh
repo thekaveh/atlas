@@ -919,11 +919,17 @@ $body$;
 -- Studio exposes a distinct read-only SQL-editor identity. The pinned Studio
 -- image has one password field for both editor identities, so it shares the
 -- Meta interface password without sharing Meta's membership or authority.
+-- It cannot read auth, which holds password hashes and refresh tokens (#2188).
+-- Installs that ran the former bulk grant still hold table-level SELECT there,
+-- and REVOKE ON SCHEMA leaves it in place, so every run revokes it too.
 REVOKE ALL ON SCHEMA auth, public, realtime, storage, n8n, lightrag
   FROM :"studio_role";
-GRANT USAGE ON SCHEMA auth, public, realtime, storage, n8n, lightrag
+REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM :"studio_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"auth_role" IN SCHEMA auth
+  REVOKE SELECT ON TABLES FROM :"studio_role";
+GRANT USAGE ON SCHEMA public, realtime, storage, n8n, lightrag
   TO :"studio_role";
-GRANT SELECT ON ALL TABLES IN SCHEMA auth, public, realtime, storage, n8n, lightrag
+GRANT SELECT ON ALL TABLES IN SCHEMA public, realtime, storage, n8n, lightrag
   TO :"studio_role";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"admin_role" IN SCHEMA public
   GRANT SELECT ON TABLES TO :"studio_role";
@@ -934,8 +940,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"realtime_role" IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE :"openwebui_role" IN SCHEMA public
   GRANT SELECT ON TABLES TO :"studio_role";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"lightrag_role" IN SCHEMA public
-  GRANT SELECT ON TABLES TO :"studio_role";
-ALTER DEFAULT PRIVILEGES FOR ROLE :"auth_role" IN SCHEMA auth
   GRANT SELECT ON TABLES TO :"studio_role";
 ALTER DEFAULT PRIVILEGES FOR ROLE :"realtime_role" IN SCHEMA realtime
   GRANT SELECT ON TABLES TO :"studio_role";

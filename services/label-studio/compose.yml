@@ -51,8 +51,8 @@ services:
       # internal services (ollama, tei, metadata endpoints) from the backend
       # network (2026-10-08 run, cycle 60).
       SSRF_PROTECTION_ENABLED: "true"
-      LABEL_STUDIO_HOST: http://label-studio.localhost:${KONG_HTTP_PORT:-63000}
-      CSRF_TRUSTED_ORIGINS: http://label-studio.localhost:${KONG_HTTP_PORT:-63000}
+      LABEL_STUDIO_HOST: ${LABEL_STUDIO_PUBLIC_URL:-http://label-studio.localhost:${KONG_HTTP_PORT:-63000}}
+      CSRF_TRUSTED_ORIGINS: http://label-studio.localhost:${KONG_HTTP_PORT:-63000}${LABEL_STUDIO_PUBLIC_URL:+,${LABEL_STUDIO_PUBLIC_URL}}
       USERNAME: ${LABEL_STUDIO_USERNAME:-admin@atlas.local}
       PASSWORD: ${LABEL_STUDIO_PASSWORD}
       USER_TOKEN: ${LABEL_STUDIO_USER_TOKEN}

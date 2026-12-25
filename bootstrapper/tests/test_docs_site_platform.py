@@ -790,7 +790,8 @@ def test_source_configuration_shell_examples_do_not_comment_after_continuations(
 
 
 def test_services_lint_build_validation_covers_all_local_build_contexts() -> None:
-    workflow = WORKFLOW.read_text(encoding="utf-8")
+    # services-lint.yml reads its build list from this file (#1177).
+    built = (ROOT / ".github/local-build-contexts.txt").read_text(encoding="utf-8").splitlines()
     expected = {
         (
             path.parent.relative_to(ROOT).as_posix(),
@@ -818,7 +819,7 @@ def test_services_lint_build_validation_covers_all_local_build_contexts() -> Non
                 expected.add((relative, dockerfile))
     assert expected
     for context, dockerfile in expected:
-        assert f'"{context}|{dockerfile}"' in workflow
+        assert f"{context}|{dockerfile}" in built
 
 
 def test_adapter_tmpfs_covers_default_concurrent_upload_and_result_budget() -> None:

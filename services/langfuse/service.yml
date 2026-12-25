@@ -53,6 +53,9 @@ env:
     default: disabled
   - name: LANGFUSE_PORT
     description: "Host port for the Langfuse web UI/API (in-container 3000)."
+  - name: LANGFUSE_PUBLIC_URL
+    default: ""
+    description: "Public URL of Langfuse behind a tunnel or LAN hostname; sign-in redirects there. One URL without a trailing slash. Empty uses the langfuse.localhost Kong alias."
   - name: LANGFUSE_ENDPOINT
     auto_managed: true
     description: "In-network URL used by LiteLLM when Langfuse tracing is enabled."
@@ -91,6 +94,9 @@ env:
     default: atlas-db-password
     secret: true
     description: "Bootstrapper-synchronized percent-encoded LANGFUSE_DB_PASSWORD for DSN userinfo."
+  - name: LANGFUSE_DB_CONNECTION_LIMIT
+    default: "5"
+    description: "Maximum Postgres connections for langfuse-web and for langfuse-worker, each. supabase-db allows 100 for all services together. Raise it if Langfuse logs connection pool timeouts."
   - name: LANGFUSE_SALT
     default: ""
     secret: true

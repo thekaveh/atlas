@@ -265,8 +265,8 @@ def _unrouted_reason(env: Dict[str, str], model: str, routed: set) -> Optional[s
 
 def _routed_model_names(env: Dict[str, str]) -> set:
     """Model names litellm-init registers this launch: every active model
-    (an Ollama one under both names) and the managed vLLM Metal model, often
-    an `openai/...` Hugging Face id."""
+    (an Ollama one under both names) the managed vLLM Metal model, often
+    an `openai/...` Hugging Face id, and the attached host server's model."""
     from utils.model_resolver import active_models  # noqa: PLC0415
 
     active = active_models(env)
@@ -274,6 +274,8 @@ def _routed_model_names(env: Dict[str, str]) -> set:
     routed |= {f"ollama/{entry.name}" for entry in active if entry.provider == "ollama"}
     if (env.get("VLLM_METAL_SOURCE") or "").strip().lower() == "managed-localhost":
         routed.add((env.get("VLLM_METAL_MODEL") or "").strip())
+    if (env.get("LOCAL_LLM_ATTACH_SOURCE") or "").strip().lower() == "localhost":
+        routed.add((env.get("LOCAL_LLM_ATTACH_MODEL") or "").strip())
     return routed
 
 
@@ -530,7 +532,8 @@ def _env_example_values(env_example_path) -> dict[str, str]:
 # preflight refreshes once a start has persisted the stack's own values.
 _PREFLIGHT_DERIVED_KEYS = frozenset({
     "BACKEND_PLUGINS_DIR", "COMFYUI_CUSTOM_MODELS_FILE",
-    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS", "ATLAS_DERIVED_KEYS",
+    "COMFYUI_CUSTOM_NODES_FILE", "OLLAMA_CUSTOM_MODELS", "OLLAMA_CUSTOM_MODEL_PRICES",
+    "ATLAS_DERIVED_KEYS",
 })
 
 
@@ -668,6 +671,7 @@ _DERIVED_KEY_FIELDS = (
     ("COMFYUI_CUSTOM_MODELS_FILE", "comfyui_sidecars"),
     ("COMFYUI_CUSTOM_NODES_FILE", "comfyui_custom_node_files"),
     ("OLLAMA_CUSTOM_MODELS", "ollama_models"),
+    ("OLLAMA_CUSTOM_MODEL_PRICES", "ollama_priced_models"),
 )
 
 
@@ -838,6 +842,18 @@ def _detect_port_collisions(rows) -> list[str]:
                 f"compose-up may fail to bind."
             )
     return warnings
+
+
+# Init containers that the start itself must check, in report order. The others
+# have a service that waits for them, so `compose up` reports their failure.
+_POST_START_INIT_SCALES = {
+    "n8n-init": "N8N_INIT_SCALE",
+    "open-webui-init": "OPEN_WEB_UI_INIT_SCALE",
+    "comfyui-init": "COMFYUI_INIT_SCALE",
+    "redpanda-init": "REDPANDA_INIT_SCALE",
+    "zeppelin-init": "ZEPPELIN_INIT_SCALE",
+    "trueforge-init": "TRUEFORGE_INIT_SCALE",
+}
 
 
 class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMixin, ConsumerLitellmKeysMixin, N8nWebhooksMixin):
@@ -4557,17 +4573,10 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         The TUI's cancel ends the up-to-900 s wait early through
         ``docker_manager.should_stop`` (#1357)."""
         env_vars = self.config_parser.parse_env_file()
-        services: list[str] = []
-        if env_vars.get("N8N_INIT_SCALE", "0") != "0":
-            services.append("n8n-init")
-        if env_vars.get("OPEN_WEB_UI_INIT_SCALE", "0") != "0":
-            services.append("open-webui-init")
-        if env_vars.get("COMFYUI_INIT_SCALE", "0") != "0":
-            services.append("comfyui-init")
-        if env_vars.get("REDPANDA_INIT_SCALE", "0") != "0":
-            services.append("redpanda-init")
-        if env_vars.get("ZEPPELIN_INIT_SCALE", "0") != "0":
-            services.append("zeppelin-init")
+        services = [
+            name for name, scale in _POST_START_INIT_SCALES.items()
+            if env_vars.get(scale, "0") != "0"
+        ]
         try:
             consumer_config = self.config_parser.load_consumer_config()
         except Exception as exc:
@@ -6609,6 +6618,12 @@ def _doctor_check_vllm_metal(starter: "AtlasStarter") -> dict:
     )
 
 
+def _doctor_check_local_llm_attach(starter: "AtlasStarter") -> dict:
+    from core.local_llm_attach_doctor import check
+
+    return check(starter.config_parser.parse_env_file())
+
+
 def _scan_env_keys(env_text: str, origin: str = "active env") -> tuple[set[str], set[str]]:
     """Canonical keys and eligible bare empty occurrences; exports stay occupied."""
     existing_keys: set[str] = set()
@@ -6931,6 +6946,7 @@ DOCTOR_CHECKS = [
     _doctor_check_lightrag_role_transport,
     _doctor_check_comfyui_mps,
     _doctor_check_vllm_metal,
+    _doctor_check_local_llm_attach,
     _doctor_check_blender_mcp,
     _doctor_check_managed_host_services,
     _doctor_check_redis_aof,
@@ -7491,6 +7507,9 @@ def _key_from_option(value, key_file, flag):
               type=click.Choice(['managed-localhost', 'disabled'],
                                 case_sensitive=False),
               help='Override VLLM_METAL_SOURCE (Apple-silicon Metal managed host)')
+@click.option('--local-llm-attach-source',
+              type=click.Choice(['localhost', 'disabled'], case_sensitive=False),
+              help='Override LOCAL_LLM_ATTACH_SOURCE (your own host LLM server)')
 @click.option('--neo4j-graph-db-source',
               type=click.Choice(['container', 'localhost',
                                 'disabled'], case_sensitive=False),
@@ -7624,7 +7643,7 @@ def main(ctx, project_name, consumer_manifests, base_port, track, list_tracks, c
          stt_provider_source, tts_provider_source, speech_gate_source,
          doc_processor_source, openclaw_source, hermes_source,
          lightrag_source, tei_reranker_source,
-         vllm_metal_source,
+         vllm_metal_source, local_llm_attach_source,
          neo4j_graph_db_source,
          multi2vec_clip_source,
          ray_source, ray_worker_count,
@@ -7743,6 +7762,7 @@ def main(ctx, project_name, consumer_manifests, base_port, track, list_tracks, c
                     'lightrag_source': lightrag_source,
                     'tei_reranker_source': tei_reranker_source,
                     'vllm_metal_source': vllm_metal_source,
+                    'local_llm_attach_source': local_llm_attach_source,
                     'neo4j_graph_db_source': neo4j_graph_db_source,
                     'multi2vec_clip_source': multi2vec_clip_source,
                     'ray_source': ray_source,
@@ -8015,6 +8035,7 @@ def main(ctx, project_name, consumer_manifests, base_port, track, list_tracks, c
             'lightrag_source': lightrag_source,
             'tei_reranker_source': tei_reranker_source,
             'vllm_metal_source': vllm_metal_source,
+            'local_llm_attach_source': local_llm_attach_source,
             'neo4j_graph_db_source': neo4j_graph_db_source,
             'multi2vec_clip_source': multi2vec_clip_source,
             'ray_source': ray_source,

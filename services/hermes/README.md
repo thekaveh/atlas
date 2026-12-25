@@ -138,11 +138,11 @@ sits in the agent's environment and in `/opt/data/config.yaml`, and it reaches o
 
 **Scoped LiteLLM key (#1377).** `hermes-init` registers `HERMES_LITELLM_API_KEY` with LiteLLM at every start, through
 `/key/update`, or through `/key/delete` and `/key/generate` (alias `atlas-hermes`) when the update fails.
-The scope is the model list Hermes offers plus `HERMES_DEFAULT_MODEL`.
+The scope is every model LiteLLM lists except `hermes-agent`, plus `HERMES_DEFAULT_MODEL`. It holds both names of an Ollama model, because Hermes drops the `ollama/` prefix before it calls LiteLLM.
 
 `hermes-init` is the only container that holds the master key. It uses that key only to read the model catalog and register this key. A model pulled after startup joins the scope at the next `./start.sh`, as it joins the picker.
 
-The key sets no spend budget. To rotate it, clear `HERMES_LITELLM_API_KEY` in `.env` and run `./start.sh`. LiteLLM's refusal of key-management calls made with this key is not tested against a live stack here.
+The key sets no spend budget. To rotate it, clear `HERMES_LITELLM_API_KEY` in `.env` and run `./start.sh`. On 2026-12-24, LiteLLM v1.84.0 refused `/key/generate`, `/key/update` and `/key/delete` with this key (HTTP 401).
 
 Nous Portal OAuth requires an upstream authentication provider with a provisioned client ID before setting `HERMES_DASHBOARD_INSECURE=false`.
 

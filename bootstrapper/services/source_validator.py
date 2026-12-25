@@ -508,9 +508,9 @@ class SourceValidator:
             return False
 
     def _validate_litellm_has_upstream(self, service_sources: Dict[str, str]) -> bool:
-        """At least one upstream — Ollama engine, a cloud provider, or managed
-        vLLM Metal — must be configured, otherwise the LiteLLM gateway has no
-        models to route to.
+        """At least one upstream — Ollama engine, a cloud provider, managed
+        vLLM Metal or an attached host server — must be configured, otherwise
+        the LiteLLM gateway has no models to route to.
         """
         # The provider list comes from the registry, so a provider added
         # there counts as an upstream here without a second edit.
@@ -524,16 +524,18 @@ class SourceValidator:
         # model_list entry (init.py::vllm_metal_model_entry) when
         # VLLM_METAL_SOURCE=managed-localhost. A vLLM-Metal-only stack
         # (LLM_PROVIDER_SOURCE=none, all cloud disabled) is valid.
-        vllm_metal_enabled = (
+        # An attached host server (#1211) is one too.
+        host_upstream = (
             service_sources.get('VLLM_METAL_SOURCE', 'disabled') == 'managed-localhost'
+            or service_sources.get('LOCAL_LLM_ATTACH_SOURCE', 'disabled') == 'localhost'
         )
 
-        if llm_source == 'none' and not cloud_enabled and not vllm_metal_enabled:
+        if llm_source == 'none' and not cloud_enabled and not host_upstream:
             cloud_vars = ' / '.join(p.source_var for p in CLOUD_PROVIDERS)
             self.validation_errors.append(
                 "❌ LiteLLM has no upstream configured. Set LLM_PROVIDER_SOURCE to an "
                 f"ollama-* value, enable at least one of {cloud_vars}, or set "
-                "VLLM_METAL_SOURCE=managed-localhost."
+                "VLLM_METAL_SOURCE=managed-localhost or LOCAL_LLM_ATTACH_SOURCE=localhost."
             )
             return False
         return True

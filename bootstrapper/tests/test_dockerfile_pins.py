@@ -1041,6 +1041,35 @@ def test_airflow_swaps_pyspark_jars_in_the_install_layer(
     assert old_jar in run[run.rindex("rm -f"):run.index(fetch)]
 
 
+@pytest.mark.parametrize(
+    ("dockerfile", "prefix", "old_jar"),
+    [
+        *((f"services/{service}/build/Dockerfile", prefix, old_jar)
+          for service in ("spark", "zeppelin")
+          for prefix, old_jar in (
+              ("SPARK_GUAVA", "guava-33.4.8-jre.jar"),
+              ("SPARK_SNAPPY", "snappy-java-1.1.10.8.jar"),
+              ("SPARK_JLINE", "jline-3.29.0-jdk8.jar"),
+          )),
+        ("services/neo4j/build/Dockerfile", "NEO4J_SNAPPY", "snappy-java-1.1.10.8.jar"),
+    ],
+)
+def test_spark_and_neo4j_images_swap_the_same_jars_as_airflow(
+    dockerfile: str, prefix: str, old_jar: str
+) -> None:
+    """#1002: executors and drivers run the same fixed guava, snappy-java and jline."""
+    def pins(path: str, name: str) -> tuple[str, str]:
+        found = dict(re.findall(r"^ARG (\w+)=(\S+)$", (REPO_ROOT / path).read_text(encoding="utf-8"), flags=re.MULTILINE))
+        return found[f"{name}_VERSION"], found[f"{name}_SHA512"]
+
+    airflow = pins("services/airflow/build/Dockerfile", prefix.replace("NEO4J", "SPARK"))
+    assert pins(dockerfile, prefix) == airflow
+    runs = _runs_mentioning((REPO_ROOT / dockerfile).read_text(encoding="utf-8"), f"${{{prefix}_VERSION}}")
+    assert len(runs) == 1 and old_jar in runs[0]
+    order = [runs[0].index(part) for part in ("test -f", "rm -f", f"/${{{prefix}_VERSION}}/", f"${{{prefix}_SHA512}}  ")]
+    assert order == sorted(order)
+
+
 ZEPPELIN_REMOVED_INTERPRETERS = (
     "alluxio",
     "bigquery",
@@ -1237,19 +1266,12 @@ def test_digest_pin_rule_matches_the_drift_watch_digest_rule() -> None:
     assert watch._IMAGE_DIGEST.match(upper) is None
 
 
-def _build_spec_entries(workflow: str) -> list[str]:
-    """The ``context|dockerfile`` entries of the workflow's image build loop, in order."""
-    loop = re.search(r"for spec in \\\n(.*?)\n\s*do\n", workflow, re.DOTALL)
-    assert loop is not None
-    return re.findall(r'"([^"\s]+\|[^"\s]+)"', loop.group(1))
-
-
 def test_container_scan_and_final_image_lint_build_the_same_image_list() -> None:
-    """container-security.yml and services-lint.yml each keep a copy of the build list (E1-24)."""
-    scan = _build_spec_entries((REPO_ROOT / ".github/workflows/container-security.yml").read_text(encoding="utf-8"))
-    lint = _build_spec_entries((REPO_ROOT / ".github/workflows/services-lint.yml").read_text(encoding="utf-8"))
-    assert scan
-    assert scan == lint
+    """Both workflows read one build list, so the copies cannot drift (E1-24, #1177)."""
+    for name in ("container-security.yml", "services-lint.yml"):
+        workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        assert "mapfile -t specs < .github/local-build-contexts.txt" in workflow
+        assert "for spec in \\\n" not in workflow
 
 
 def _digest_reply(returncode: int, stderr: str = "", stdout: str = "") -> subprocess.CompletedProcess:

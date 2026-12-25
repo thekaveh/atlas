@@ -114,6 +114,15 @@ def test_semantic_chunking_uses_injected_embeddings_without_model_download():
     assert all(chunk.start_char < chunk.end_char for chunk in response.chunks)
 
 
+def test_default_semantic_model_loader_is_installed():
+    """Chonkie loads the default model through its optional model2vec extra (#2432)."""
+    import model2vec
+    from chonkie.embeddings.model2vec import Model2VecEmbeddings
+
+    assert callable(model2vec.StaticModel.from_pretrained)
+    assert Model2VecEmbeddings._is_available()
+
+
 def test_semantic_embedding_model_env_uses_safe_default_for_blank(monkeypatch):
     from chunking_service import _semantic_embedding_model_override
 

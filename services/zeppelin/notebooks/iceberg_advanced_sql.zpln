@@ -3,7 +3,7 @@
   "paragraphs": [
     {
       "title": "Advanced Iceberg smoke intro",
-      "text": "%md\n# Advanced Iceberg SQL smoke\n\nThis notebook runs the Atlas lakehouse smoke through Zeppelin's standalone Spark interpreter at `spark://spark-master:7077`.\n\nEnable Spark, MinIO and Iceberg REST before running these paragraphs. The smoke replaces two dedicated tables in `lakehouse.atlas_smoke`. Run it separately from other uses of those tables.\n\nThe checks cover:\n\n- MERGE INTO, VERSION AS OF and rollback_to_snapshot;\n- CREATE BRANCH / spark.wap.branch, schema evolution and nested JSON;\n- Structured Streaming from `s3a://landing/` and checkpoints under `s3a://checkpoints/`;\n- maintenance procedures.",
+      "text": "%md\n# Advanced Iceberg SQL smoke\n\nThis notebook runs the Atlas lakehouse smoke through Zeppelin's standalone Spark interpreter at `spark://spark-master:7077`.\n\nEnable Spark, MinIO and Iceberg REST before running these paragraphs. The smoke replaces two dedicated tables in `lakehouse.atlas_smoke`. Run it separately from other uses of those tables. It ends by dropping both tables and deleting its own files under `atlas-smoke-advanced-json/` in the landing and checkpoints buckets.\n\nThe checks cover:\n\n- MERGE INTO, VERSION AS OF and rollback_to_snapshot;\n- CREATE BRANCH / spark.wap.branch, schema evolution and nested JSON;\n- Structured Streaming from `s3a://landing/` and checkpoints under `s3a://checkpoints/`;\n- maintenance procedures.",
       "user": "anonymous",
       "config": {
         "editorSetting": {
@@ -23,7 +23,7 @@
     },
     {
       "title": "Create isolated Iceberg tables",
-      "text": "%spark.pyspark\nspark.sql(\"CREATE NAMESPACE IF NOT EXISTS lakehouse.atlas_smoke\")\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_sql\")\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_stream\")\nspark.sql(\"\"\"\nCREATE TABLE lakehouse.atlas_smoke.advanced_sql (\n  id BIGINT,\n  note STRING,\n  metrics STRUCT<score: INT>\n)\nUSING iceberg\nTBLPROPERTIES ('format-version'='2', 'write.wap.enabled'='true')\n\"\"\")\nspark.sql(\"\"\"\nINSERT INTO lakehouse.atlas_smoke.advanced_sql\nVALUES\n  (1, 'alpha', named_struct('score', 10)),\n  (2, 'bravo', named_struct('score', 20))\n\"\"\")\nspark.sql(\"SELECT * FROM lakehouse.atlas_smoke.advanced_sql\").show(truncate=False)",
+      "text": "%spark.pyspark\nspark.sql(\"CREATE NAMESPACE IF NOT EXISTS lakehouse.atlas_smoke\")\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_sql PURGE\")\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_stream PURGE\")\nspark.sql(\"\"\"\nCREATE TABLE lakehouse.atlas_smoke.advanced_sql (\n  id BIGINT,\n  note STRING,\n  metrics STRUCT<score: INT>\n)\nUSING iceberg\nTBLPROPERTIES ('format-version'='2', 'write.wap.enabled'='true')\n\"\"\")\nspark.sql(\"\"\"\nINSERT INTO lakehouse.atlas_smoke.advanced_sql\nVALUES\n  (1, 'alpha', named_struct('score', 10)),\n  (2, 'bravo', named_struct('score', 20))\n\"\"\")\nspark.sql(\"SELECT * FROM lakehouse.atlas_smoke.advanced_sql\").show(truncate=False)",
       "user": "anonymous"
     },
     {
@@ -48,7 +48,12 @@
     },
     {
       "title": "Maintenance procedures",
-      "text": "%spark.pyspark\nspark.sql(\"CALL lakehouse.system.rewrite_data_files(table => 'atlas_smoke.advanced_sql')\").show(truncate=False)\nspark.sql(\"CALL lakehouse.system.expire_snapshots(table => 'atlas_smoke.advanced_sql', retain_last => 1)\").show(truncate=False)\nspark.sql(\"CALL lakehouse.system.remove_orphan_files(table => 'atlas_smoke.advanced_sql', dry_run => true, prefix_listing => true)\").show(truncate=False)",
+      "text": "%spark.pyspark\nfrom datetime import datetime, timedelta, timezone\n\nspark.sql(\"CALL lakehouse.system.rewrite_data_files(table => 'atlas_smoke.advanced_sql')\").show(truncate=False)\n# The default older_than is five days ago, so it would keep every snapshot made here.\n# A cutoff one day ahead covers them in any Spark session time zone.\ncutoff = (datetime.now(timezone.utc) + timedelta(days=1)).strftime(\"%Y-%m-%d %H:%M:%S\")\nbefore = spark.sql(\"SELECT count(*) FROM lakehouse.atlas_smoke.advanced_sql.snapshots\").collect()[0][0]\nspark.sql(\n    \"CALL lakehouse.system.expire_snapshots(table => 'atlas_smoke.advanced_sql', \"\n    f\"older_than => TIMESTAMP '{cutoff}', retain_last => 1)\"\n).show(truncate=False)\nafter = spark.sql(\"SELECT count(*) FROM lakehouse.atlas_smoke.advanced_sql.snapshots\").collect()[0][0]\nassert after < before, (before, after)\nspark.sql(\"CALL lakehouse.system.remove_orphan_files(table => 'atlas_smoke.advanced_sql', dry_run => true, prefix_listing => true)\").show(truncate=False)\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_sql PURGE\")\nspark.sql(\"DROP TABLE IF EXISTS lakehouse.atlas_smoke.advanced_stream PURGE\")",
+      "user": "anonymous"
+    },
+    {
+      "title": "Delete smoke prefixes",
+      "text": "%spark.pyspark\nimport re\n\n# Delete only this run's folders. An empty or shortened path stops here and never becomes a whole-bucket delete.\ntargets = (landing_path, checkpoint_path)\nrun_folder = re.compile(r\"s3a://[a-z0-9][a-z0-9.-]+/atlas-smoke-advanced-json/[0-9a-f]{12}\")\nif not all(run_folder.fullmatch(target) for target in targets):\n    raise ValueError(f\"not a smoke run folder: {targets}\")\nfs_path = spark._jvm.org.apache.hadoop.fs.Path\nfor target in targets:\n    path = fs_path(target)\n    path.getFileSystem(spark._jsc.hadoopConfiguration()).delete(path, True)",
       "user": "anonymous"
     }
   ],

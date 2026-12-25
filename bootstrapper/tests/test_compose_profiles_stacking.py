@@ -128,12 +128,16 @@ def test_speaches_gpu_image_shell_export_wins(env_with_overrides, monkeypatch):
     assert env["SPEACHES_IMAGE"] == "ghcr.io/example/speaches:custom-cuda"
 
 
-@pytest.mark.parametrize("comfyui_source, expected", [
-    ("disabled", "false"), ("container-cpu", "true"),
+@pytest.mark.parametrize("comfyui_source, models, expected", [
+    ("disabled", "v1-5-pruned-emaonly", "false"),
+    ("container-cpu", "", "false"),
+    ("container-cpu", "sd-xl-base, v1-5-pruned-emaonly", "true"),
 ])
-def test_open_webui_image_generation_follows_comfyui_source(env_with_overrides, comfyui_source, expected):
-    # No image toggle aimed at a ComfyUI host that does not exist.
-    sc = _sc(env_with_overrides({"COMFYUI_SOURCE": comfyui_source}))
+def test_open_webui_image_generation_needs_comfyui_and_its_checkpoint(
+    env_with_overrides, comfyui_source, models, expected
+):
+    # No image toggle that ComfyUI cannot serve (#1372).
+    sc = _sc(env_with_overrides({"COMFYUI_SOURCE": comfyui_source, "COMFYUI_USER_MODELS": models}))
     assert sc.generate_service_environment()["OPEN_WEB_UI_ENABLE_IMAGE_GENERATION"] == expected
 
 

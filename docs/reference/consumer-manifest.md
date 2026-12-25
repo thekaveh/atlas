@@ -27,6 +27,7 @@ Atlas accepts exactly these keys. An unknown or misspelled key (for example `com
 | `lightrag_query_profiles` | Named LightRAG query flavors. | [§12](#12-lightrag_query_profiles) |
 | `managed_host_services` | Your own host processes. | [§13](#13-managed_host_services) |
 | `blender_mcp` | Size of the managed Blender pool. | [§14](#14-blender_mcp) |
+| `gateway_routes` | Kong routes to your own web services. | [§15](#15-gateway_routes) |
 
 Unknown keys inside `brand`, `env`, `model_sidecars`, `custom_nodes`, `storage`, `blender_mcp` and each `storage.buckets` entry are rejected the same way.
 
@@ -102,7 +103,7 @@ env:
 
 Before the first start, `doctor` and `compose validate` write the manifest values into `.env`, so the compose files resolve. An overlay that uses `${BACKEND_PLUGINS_DIR}` therefore validates on a fresh checkout.
 
-After a start (which records `ATLAS_PROFILE_APPLIED`), they write only keys that `.env` does not have and the four derived keys. The derived keys are `BACKEND_PLUGINS_DIR`, `COMFYUI_CUSTOM_MODELS_FILE`, `COMFYUI_CUSTOM_NODES_FILE` and `OLLAMA_CUSTOM_MODELS`. A launch-time `--base-port`, `-p` or `--<svc>-source` therefore keeps its effect.
+After a start (which records `ATLAS_PROFILE_APPLIED`), they write only keys that `.env` does not have and the five derived keys. The derived keys are `BACKEND_PLUGINS_DIR`, `COMFYUI_CUSTOM_MODELS_FILE`, `COMFYUI_CUSTOM_NODES_FILE`, `OLLAMA_CUSTOM_MODELS` and `OLLAMA_CUSTOM_MODEL_PRICES`. A launch-time `--base-port`, `-p` or `--<svc>-source` therefore keeps its effect.
 
 Do not also set a derived key in `env.values`: Atlas stops with an error that names both places.
 
@@ -170,9 +171,35 @@ custom_nodes:                         # extra ComfyUI workflow nodes; merged int
     - ./comfyui/comfyui-krea2edit.yaml
 ```
 
-- `model_sidecars.comfyui` lists ComfyUI model-catalog files. `model_sidecars.ollama` lists Ollama model tags. Both feed derived keys ([§3.4](#34-manifest-values-and-derived-keys-in-env)).
+- `model_sidecars.comfyui` lists ComfyUI model-catalog files. `model_sidecars.ollama` lists Ollama model tags, each with an optional price ([§6.1](#61-prices-for-local-models)). Both feed derived keys ([§3.4](#34-manifest-values-and-derived-keys-in-env)).
 - List-valued model declarations from several manifests merge by ordered union.
 - Atlas parses each `custom_nodes.comfyui` file strictly at load. A malformed node entry, such as a bad SHA, a non-GitHub repo or an unsafe name, fails validation.
+
+### 6.1. Prices for local models
+
+LiteLLM reports no cost for a local model until you give it a price. An entry in `model_sidecars.ollama` can be a mapping with two prices:
+
+```yaml
+model_sidecars:
+  ollama:
+    - name: qwen3.8:latest
+      input_cost_per_token: 1.0e-7    # 0.10 per million input tokens
+      output_cost_per_token: 4.0e-7   # 0.40 per million output tokens
+    - llama3.2:latest                 # a plain name has no price
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `name` | yes | One Ollama model tag. |
+| `input_cost_per_token` | with the other price | A finite number, zero or more. The price of one token, not of a million. |
+| `output_cost_per_token` | with the other price | Same rules. Use `0` for an embedding model. |
+
+- **Set both prices or neither.** Atlas refuses one price alone. LiteLLM ignores an output price without an input price, and it treats a missing output price as free.
+- **One model has one price.** If two entries price a model differently, Atlas stops and names both manifests. This also applies to two consumers. Equal prices merge, and a plain name accepts a price from another manifest. `qwen3.8` and `qwen3.8:latest` are the same model.
+- **Both aliases report the cost.** Calls to `qwen3.8:latest` and `ollama/qwen3.8:latest` return it in the `x-litellm-response-cost` header.
+- **Some calls have no header.** LiteLLM leaves it out when the cost is zero. It also leaves it out of a streamed answer, but it still counts that cost in its spend.
+
+Atlas writes the prices to `OLLAMA_CUSTOM_MODEL_PRICES`. A price applies from the next `./start.sh`. A removed price is cleared at the next start with the manifest.
 
 ---
 
@@ -586,3 +613,27 @@ managed_host_services:
 `blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
 
 `./stop.sh --stop-managed-hosts` stops them all. A consumer reads the instances from `ATLAS_BLENDER_MCP_HOST_ENDPOINTS` ([Reusing Atlas §6.5](../operations/reusing-atlas.md#65-exporting-the-endpoint-contract-endpoints-export)). Omitting the block, or `instances: 1`, keeps the single bridge.
+
+---
+
+## 15. `gateway_routes`
+
+Kong serves `http://<name>.localhost:${KONG_HTTP_PORT}` from a web service that your Compose overlay runs. Every route requires the dashboard login (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`). The manifest cannot turn that off.
+
+```yaml
+gateway_routes:
+  - name: shell
+    upstream_host: shell-web     # the service's name on backend-network
+    upstream_port: 8090          # its in-container port
+```
+
+| Field | Rule |
+|---|---|
+| `name` | 1 to 41 lowercase letters, digits or hyphens; starts with a letter or digit. An Atlas alias such as `mlflow` is refused, and so is a name that two manifests declare. |
+| `upstream_host` | A lowercase host name. No scheme, port or path. |
+| `upstream_port` | An integer from 1 to 65535. |
+
+- Your service must join `backend-network`. Publish no host port for it: a direct port bypasses the login.
+- Kong keeps the browser's `Host` and removes the dashboard credential before it forwards a request.
+- Atlas reads the routes at every start. Edit the manifest and run `./start.sh` to change one.
+- `--setup-hosts` does not add these names to `/etc/hosts`. Browsers resolve `*.localhost` on their own. For other clients, use for example `curl --resolve shell.localhost:63000:127.0.0.1`.

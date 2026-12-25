@@ -35,8 +35,8 @@ services:
       N8N_PROXY_HOPS: 1
       N8N_PUSH_BACKEND: websocket
       GENERIC_TIMEZONE: ${TZ:-UTC}
-      N8N_EDITOR_BASE_URL: http://n8n.localhost:${KONG_HTTP_PORT}
-      WEBHOOK_URL: http://n8n.localhost:${KONG_HTTP_PORT}/
+      N8N_EDITOR_BASE_URL: ${N8N_PUBLIC_URL:-http://n8n.localhost:${KONG_HTTP_PORT}}
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://n8n.localhost:${KONG_HTTP_PORT}}/
       # n8n applies these to the owner account at every start (#1380).
       # n8n-init writes the hash file; the plain password stays there.
       N8N_INSTANCE_OWNER_MANAGED_BY_ENV: ${N8N_OWNER_MANAGED:-true}
@@ -168,8 +168,8 @@ services:
       # Queue-mode executions run here; resume/form/approval links are built
       # from these (n8n falls back to an unreachable http://localhost:5678/).
       N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
-      N8N_EDITOR_BASE_URL: http://n8n.localhost:${KONG_HTTP_PORT}
-      WEBHOOK_URL: http://n8n.localhost:${KONG_HTTP_PORT}/
+      N8N_EDITOR_BASE_URL: ${N8N_PUBLIC_URL:-http://n8n.localhost:${KONG_HTTP_PORT}}
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://n8n.localhost:${KONG_HTTP_PORT}}/
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
       EXECUTIONS_MODE: ${N8N_EXECUTIONS_MODE:-queue}
       QUEUE_BULL_REDIS_HOST: redis

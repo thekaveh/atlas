@@ -206,9 +206,11 @@ def test_langfuse_compose_contract() -> None:
     assert "ports" not in clickhouse
     assert web["environment"]["LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT"] == "http://minio:9000"
     assert web["environment"]["LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT"] == "http://minio:9000"
-    assert web["environment"]["DATABASE_URL"] == (
+    # Without a limit, Prisma opens 2 x CPUs + 1 connections per process (#2435).
+    assert {web["environment"]["DATABASE_URL"], worker["environment"]["DATABASE_URL"]} == {
         "postgresql://${LANGFUSE_DB_USER_URI:?LANGFUSE_DB_USER_URI is required}:${LANGFUSE_DB_PASSWORD_URI:?LANGFUSE_DB_PASSWORD_URI is required}@supabase-db:5432/${LANGFUSE_DB_NAME_URI:?LANGFUSE_DB_NAME_URI is required}"
-    )
+        "?connection_limit=${LANGFUSE_DB_CONNECTION_LIMIT:-5}"
+    }
     assert web["depends_on"]["langfuse-init"]["condition"] == "service_completed_successfully"
     assert worker["depends_on"]["langfuse-init"]["condition"] == "service_completed_successfully"
     assert init["depends_on"]["supabase-db-init"]["condition"] == "service_completed_successfully"

@@ -46,4 +46,4 @@ RUN pip install --no-cache-dir \
 COPY scripts/ /app/scripts/
 RUN chmod +x /app/scripts/*.py
 
-CMD ["sh", "-c", "python3 /app/scripts/register-tools.py && python3 /app/scripts/register-functions.py"]
+CMD ["sh", "-c", "python3 /app/scripts/register-tools.py && python3 /app/scripts/register-functions.py && python3 /app/scripts/configure-image-generation.py"]

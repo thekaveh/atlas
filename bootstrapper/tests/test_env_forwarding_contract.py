@@ -69,6 +69,7 @@ FORWARDING_EXCEPTIONS: dict[str, str] = {
     "TTS_PROVIDER_SCALE": "virtual engine family; no container to scale",
     "TTS_PROVIDER_PORT": "wizard display slot mirrored from SPEACHES_PORT or CHATTERBOX_PORT; no container reads it",
     "VLLM_METAL_SCALE": "managed-localhost family; no container to scale",
+    "LOCAL_LLM_ATTACH_SCALE": "attach-only family; no container to scale",
 }
 
 

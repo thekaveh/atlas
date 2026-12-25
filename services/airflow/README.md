@@ -103,17 +103,33 @@ Use it as a template. Put your own DAGs in `services/airflow/dags/`. The folder 
 
 `services/airflow/dags/lakehouse_spark_submit_smoke.py` is a manual DAG (`schedule=None`) for the data-engineering track. It prepares a tiny landing object, uploads the image-built validation JAR to `s3a://jars/atlas/lakehouse-smoke/latest/atlas-lakehouse-smoke.jar`, and runs the Atlas `SparkSubmitOperator` subclass with `deploy_mode="cluster"` against `spark://spark-master:7077`.
 
-Cluster deploy mode is the default: the driver runs on a Spark worker, which already has the S3A and Iceberg jars. The Airflow image carries the same jars, so the submit client resolves S3A paths and client-mode runs do not fail on missing classes.
+Cluster deploy mode is the default: the driver runs on a Spark worker, which already has the S3A and Iceberg jars. The Airflow image carries the same jars.
+
+**S3 credentials come from the Spark worker.** The DAG sends no keys (#2307). Spark puts every `conf` entry on a command line, and any host user can read it with `docker top`. Keep keys out of `conf` in your own DAGs too.
+
+The driver and executors inherit the worker's `MINIO_SPARK_*` key. S3A reads it from the worker's generated `core-site.xml`. The Iceberg catalog reads it from `AWS_*`. The key can write to the `lakehouse`, `jars`, `landing`, `checkpoints` and `spark-history` buckets.
+
+**Only listed variables reach the driver.** Spark copies the environment of `spark-submit` into the driver. Every other job on that worker can read it. The wrapper therefore passes only these variables from the Airflow container (#2441):
+
+- `PATH`, `JAVA_HOME`, `LANG` and `LC_ALL`;
+- names that start with `SPARK_` or `HADOOP_`. Do not give a secret such a name.
+
+The driver also has the worker's own variables, such as the `AWS_*` pair. Send other settings through `conf` or `application_args`. The provider refuses `env_vars` in cluster mode.
+
+The provider's own `SparkSubmitOperator` has no such limit. In cluster mode it sends every variable of the task to the driver, including the Fernet key and the JWT secret. Use `AtlasSparkSubmitOperator` in your DAGs.
+
+The smoke supports cluster mode only. A client-mode driver runs in the Airflow container, which has no S3 key for Spark. The submit then fails with `No AWS credentials in the Hadoop configuration`.
 
 **Driver status through `:6066`.** The provider polls post-submit driver status over the `spark_default` RPC port (`:7077`). The standalone master reports status only over REST on `spark-master:6066` (backend network only; no host port or Kong route). `AtlasSparkSubmitOperator` therefore wraps the provider hook in `RestConfirmingSparkHook` (`dags/atlas_spark_utils.py`). The wrapper:
 
 - turns off the `:7077` poll;
+- gives `spark-submit` only the variables listed above;
 - streams spark-submit output into the task log and reads the driver ID (`driver-YYYYMMDDHHMMSS-NNNN`);
 - fails the task if spark-submit exits non-zero or no driver ID is found;
 - fails the task unless `:6066` reports `FINISHED` with success;
 - kills the cluster driver through `:6066` when the task is killed, marked failed or times out (the smoke DAG sets a 30-minute `execution_timeout`).
 
-The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. `scripts/smoke_airflow_spark_hook.py` runs the wrapper against that provider inside the built image; the Final-image scan job runs it. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings, credentials and application arguments:
+The wrapper uses internals of `apache-airflow-providers-apache-spark==5.6.0`, so the image pins that exact version. `scripts/smoke_airflow_spark_hook.py` runs the wrapper against that provider inside the built image; the Final-image scan job runs it. To reuse it, copy the `AtlasSparkSubmitOperator` class from `lakehouse_spark_submit_smoke.py`. This partial configuration excerpt shows endpoint and event-log settings. Use the complete `services/airflow/dags/lakehouse_spark_submit_smoke.py` file in your checkout for catalog settings and application arguments:
 
 ```python
 AtlasSparkSubmitOperator(

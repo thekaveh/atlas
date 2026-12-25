@@ -298,16 +298,17 @@ def test_spark_image_applies_available_base_os_security_updates() -> None:
 
 def test_airflow_build_validation_uses_runtime_core_release() -> None:
     workflow = _text(".github/workflows/services-lint.yml")
+    build_contexts = _text(".github/local-build-contexts.txt")
     dockerfile = _text("services/airflow/build/Dockerfile")
     contributor_docs = _text("docs/CONTRIBUTING-services.md")
     dependabot = _text(".github/dependabot.yml")
 
     assert f"ARG BASE_IMAGE={AIRFLOW_BASE}\n" in dockerfile
-    assert '"services/airflow/build|Dockerfile"' in workflow
+    assert "services/airflow/build|Dockerfile\n" in build_contexts
     assert "--build-arg BASE_IMAGE=apache/airflow" not in workflow
     assert "--build-arg BASE_IMAGE=apache/airflow:3.2.2" not in workflow
     for context in ("services/asset-worker/app", "services/asset-baker/app"):
-        assert context in workflow
+        assert f"{context}|" in build_contexts
         assert context in contributor_docs
     for provider in (
         "amazon",

@@ -73,7 +73,26 @@ take longer than the wait.
   `writeStream.format("iceberg")` and `checkpointLocation` under
   `s3a://checkpoints/...`.
 - Maintenance procedures: `rewrite_data_files`, `expire_snapshots`, and
-  `remove_orphan_files`.
+  `remove_orphan_files`. The expiry uses a cutoff one day ahead, because the
+  default keeps every snapshot of the last five days. The step fails if no
+  snapshot expires.
+- Cleanup: every surface drops its two tables with `PURGE`, which also deletes
+  their files. The streaming files under `atlas-smoke-advanced-json/` in the
+  `landing` and `checkpoints` buckets depend on the surface.
+
+| Surface | Who deletes the streaming files |
+|---|---|
+| Script, any surface | The script, with the MinIO root keys from `.env`. It clears the whole folder, including files of earlier runs, and fails if an object remains. |
+| Zeppelin note in the UI | The last paragraph deletes the files of its own run. An empty folder marker stays until the expiry rule removes it. |
+| JupyterHub notebook in the UI | The MinIO expiry rule, after `MINIO_ICEBERG_SMOKE_RETENTION_DAYS` days (default 1). The notebook's key has no access to these buckets. With `0` there is no rule, and the files stay until the script runs. |
+
+A run that fails keeps its tables and files, so you can inspect them. The next
+script run removes them. Do not run two surfaces at the same time: they share the
+tables, and the script deletes the folder for all runs.
+
+Before #1450 the smoke dropped its tables without `PURGE`. The files of those
+runs stay under `atlas_smoke/` in the `lakehouse` bucket. After an upgrade,
+delete that folder once in the MinIO console, when no smoke is running.
 
 ## 5. Notebook Surfaces
 

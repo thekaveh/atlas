@@ -416,6 +416,7 @@ _MANIFEST_FIELDS = {
     "COMFYUI_CUSTOM_MODELS_FILE": "model_sidecars.comfyui",
     "COMFYUI_CUSTOM_NODES_FILE": "custom_nodes.comfyui",
     "OLLAMA_CUSTOM_MODELS": "model_sidecars.ollama",
+    "OLLAMA_CUSTOM_MODEL_PRICES": "model_sidecars.ollama",
     "BLENDER_MCP_INSTANCES": "blender_mcp.instances",
 }
 

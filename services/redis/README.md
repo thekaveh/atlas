@@ -200,7 +200,7 @@ With AOF enabled, Redis loads the AOF files at startup instead of the standalone
 | `atlas:rag:ingestions:<id>`, `atlas:rag:idempotency:<key>` | Backend RAG ingestion | None while the job is unfinished; `RAG_INGESTION_TTL_SECONDS` (seven days by default) once it ends | An unfinished job is not an eviction candidate (#2287). A finished job's status is lost early, and a repeat with the same idempotency key is no longer recognized |
 | `atlas:rag:execution:<id>` | RAG ingestion worker | None; the expiry is stored in the value and a reaper deletes stale leases | Not an eviction candidate (#1040) |
 | `atlas:rag:delivery-starts:<id>` | RAG ingestion worker | The Celery visibility timeout | The count of killed workers restarts, so a job that kills its worker can run more often |
-| `atlas:rag:publication:<target>` | RAG ingestion worker | `RAG_INGESTION_TTL_SECONDS` | After the job, an unchanged corpus is ingested again. During a vector write, the job loses its claim and the collection stays blocked until [operator recovery](../backend/README.md#rag-collection-recovery) |
+| `atlas:rag:publication:<target>` | RAG ingestion worker | None during a vector write; `RAG_INGESTION_TTL_SECONDS` once the write ends | Not an eviction candidate during a write (#2442). After it, an unchanged corpus is ingested again. An interrupted write leaves the key until [operator recovery](../backend/README.md#rag-collection-recovery) |
 | `atlas:celery:memory-execution:<task>` | Celery memory consolidation | None; the lease and the `done:` marker store their expiry in the value and a reaper deletes stale keys | Not an eviction candidate (#1040) |
 | `litellm.cache:*` | LiteLLM response cache | Cache TTL | Recomputed on the next request |
 

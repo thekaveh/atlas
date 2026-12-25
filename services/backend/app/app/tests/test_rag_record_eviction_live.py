@@ -18,11 +18,13 @@ from redis_lease import _reap_state
 from rag_ingestion.models import IngestionRecord
 from rag_ingestion.store import (
     ExecutionClaim,
+    PublicationClaim,
     RedisIngestionStore,
     _IDX_PREFIX,
     _INDEX_SET,
     _INDEX_ZSET,
     _KEY_PREFIX as RAG_KEY_PREFIX,
+    _PUBLICATION_PREFIX,
     reap_stale_records,
 )
 from tests.conftest import DISPOSABLE_REDIS_SKIP, redis_url_is_disposable
@@ -117,6 +119,45 @@ def test_a_redis_full_of_durable_keys_refuses_a_new_rag_job() -> None:
         assert store.get(pending.id).status == "pending"
     assert store.get(refused.id) is None
     assert store._redis.zscore(_INDEX_ZSET, refused.id) is None
+
+
+# ── The publication key while a collection is written (#2442) ───────
+
+
+def _writing(store: RedisIngestionStore) -> tuple[IngestionRecord, PublicationClaim, str]:
+    """A running job that has started to write one reserved collection."""
+    record = _submitted(store, "writer")
+    target = f"target-{uuid.uuid4().hex}"
+    store.claim_execution(record.id, ExecutionClaim("worker", 600))
+    record.status, record.publication_targets = "running", [target]
+    assert store.save_claimed(record, "worker")
+    claim = PublicationClaim("worker", "attempt")
+    assert store.claim_publications(record.id, claim)
+    assert store.mark_publication(record.id, claim, (target, False))
+    return record, claim, target
+
+
+def test_publication_key_gains_a_ttl_only_when_the_write_ends() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    seen = {}
+    for ending in ("published", "rejected"):
+        record, claim, target = _writing(store)
+        during = store._redis.ttl(_PUBLICATION_PREFIX + target)
+        if ending == "published":
+            assert store.mark_publication(record.id, claim, (target, True))
+        else:
+            assert store.settle_publication(record.id, claim, target)
+        after = store._redis.ttl(_PUBLICATION_PREFIX + target)
+        seen[ending] = (during, 0 < after <= store._ttl_seconds)
+    assert seen == {"published": (-1, True), "rejected": (-1, True)}
+
+
+def test_a_job_that_writes_a_collection_completes_after_volatile_lru_pressure() -> None:
+    store = RedisIngestionStore(_REDIS_URL)
+    record, claim, target = _writing(store)
+    time.sleep(2)  # the LRU clock ticks once a second: make this the oldest key
+    with _volatile_lru_pressure(store._redis):
+        assert store.mark_publication(record.id, claim, (target, True))
 
 
 # ── The reaper for RAG jobs that never end (#2287) ──────────────────

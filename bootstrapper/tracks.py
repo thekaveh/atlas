@@ -136,6 +136,7 @@ _FAMILY_KEY_ALIASES: dict[str, str] = {
     "tts_provider": "tts-provider",
     "doc_processor": "doc-processor",
     "vllm_metal": "vllm-metal",
+    "local_llm_attach": "local-llm-attach",
     "blender_mcp": "blender-mcp",
     "fal": "fal",
 }

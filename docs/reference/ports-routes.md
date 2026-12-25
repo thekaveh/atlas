@@ -29,6 +29,7 @@ Generated summary of model-backed service port variables and Kong aliases. For b
 | litellm | llm | `LITELLM_PORT` | `litellm.localhost` |
 | llm-graph-builder | apps | `LLM_GRAPH_BUILDER_PORT` | `graphbuilder.localhost`, `graphbuilder-api.localhost` |
 | local-deep-researcher | apps | `LOCAL_DEEP_RESEARCHER_PORT` | `research.localhost` |
+| local-llm-attach | llm | `LOCAL_LLM_ATTACH_LOCALHOST_PORT` | `-` |
 | mcp-servers | agents | `MCP_SERVERS_PORT` | `mcp.localhost` |
 | minio | data | `MINIO_PORT`, `MINIO_CONSOLE_PORT` | `minio.localhost`, `s3.minio.localhost` |
 | mlflow | apps | `MLFLOW_PORT` | `mlflow.localhost` |

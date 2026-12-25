@@ -154,7 +154,8 @@ Zeppelin derives a note's id and list name from its file name, `<name>_<id>.zpln
 standalone Spark counterpart to JupyterHub's Spark Connect advanced smoke,
 covering Iceberg's MERGE/branching/streaming/maintenance surface. Its
 streaming paragraph writes to the buckets named by `MINIO_BUCKET_ICEBERG_LANDING`
-and `MINIO_BUCKET_ICEBERG_CHECKPOINTS`. Run it
+and `MINIO_BUCKET_ICEBERG_CHECKPOINTS`. The last two paragraphs drop both tables
+and delete the files of that run. Run it
 from the Zeppelin UI or from the repository root:
 
 ```bash
