@@ -24,7 +24,7 @@ This deliberately trades friendly Docker names and labels for isolation: contain
 | node-exporter (direct) | `http://localhost:${NODE_EXPORTER_PORT}/metrics` | None |
 | cAdvisor (direct) | `http://localhost:${CADVISOR_PORT}` | None |
 
-`prometheus.localhost` has no authentication. With the default `HOST_BIND_IP=127.0.0.1:`, Kong listens on loopback only; see §5 before exposing it further. Use Grafana as the user-facing dashboard surface.
+`prometheus.localhost` has no authentication. With the default `HOST_BIND_IP=127.0.0.1:` and an empty `INGRESS_BIND_IP`, Kong listens on loopback only; see §5 before exposing it further. Use Grafana as the user-facing dashboard surface.
 
 ## 3. Configuration
 

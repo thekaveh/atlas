@@ -29,9 +29,9 @@ capabilities:
     verification: documented
     note: "GPU and localhost selections expose upstream voice-cloning calls, but model download, live inference, voice persistence, and host lifecycle are not certified by Atlas automation."
   - name: "Authenticated TTS provider ingress"
-    status: not-supported
+    status: partial
     verification: documented
-    note: "Speaches and Chatterbox host ports and the CORS-only tts.localhost alias have no Atlas authentication. Use loopback or firewall controls, remove direct publishes, or add an authentication proxy."
+    note: "Speaches requires SPEACHES_API_KEY on every route except /health. Chatterbox and its tts.localhost route have no Atlas authentication. For Chatterbox, use loopback or firewall controls, or add an authentication proxy."
 
 sources:
   var: TTS_PROVIDER_SOURCE

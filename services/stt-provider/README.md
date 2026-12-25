@@ -208,7 +208,7 @@ Atlas-managed Parakeet also applies these rules:
 - Capacity is reserved before multipart parsing. When the provider is full, it returns `429` before it reads the body.
 - Model load and inference share one deadline (`PARAKEET_INFERENCE_TIMEOUT_SECONDS`). On timeout the provider returns `504` and exits with status 70.
 - Docker restarts the container. Run native Parakeet under a service manager with restart-on-failure.
-- The container publishes on loopback. Set `HOST_BIND_IP=0.0.0.0:` only for separately protected external access.
+- The container publishes on loopback. Set `HOST_BIND_IP=0.0.0.0:` and `ADMIN_BIND_ACK=admin-ports-exposed` only for separately protected external access.
 - Native mode needs a non-loopback `PARAKEET_LOCALHOST_BIND_HOST` only for remote clients. Docker Desktop containers reach a loopback bind through `host.docker.internal`.
 
 These guarantees do not apply to Speaches or whisper.cpp.

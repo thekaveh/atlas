@@ -35,7 +35,6 @@ import math
 import os
 import shlex
 import signal
-import sys
 import threading
 from time import monotonic as _teardown_clock
 from pathlib import Path
@@ -78,6 +77,7 @@ from ..widgets import (
 )
 from ..widgets.command_summary import SECRET_MASK
 from core import launch_plan
+from core.launch_events import route_prints
 from core.launch_plan import LaunchInputs, LaunchStage
 from core.post_up import VERIFY_INIT, run_post_up
 from core.launch_outcome import (
@@ -239,10 +239,9 @@ async def _stop_process_tree(
             proc.terminate()
     except ProcessLookupError:
         pass
-    # The leader can exit on TERM while a resistant child survives. Preserve
-    # the full grace period, even through cancellation, before escalation.
-    grace_task = asyncio.create_task(asyncio.sleep(termination_grace_seconds))
-    await _await_uncancellable(grace_task)
+    if await _process_group_exits(proc, termination_grace_seconds):
+        await _reap(proc)
+        return
     try:
         if os.name == "posix":
             os.killpg(proc.pid, signal.SIGKILL)
@@ -250,11 +249,47 @@ async def _stop_process_tree(
             proc.kill()
     except ProcessLookupError:
         pass
-    # Draining through communicate() closes asyncio's pipe transports as well
-    # as reaping the leader. A cancelled stdout consumer followed by wait()
-    # alone leaves the read transport open until garbage collection.
-    reap_task = asyncio.create_task(proc.communicate())
-    await _await_uncancellable(reap_task)
+    await _reap(proc)
+
+
+async def _process_group_exits(
+    proc: asyncio.subprocess.Process, grace_seconds: float
+) -> bool:
+    """Wait for the whole group: a resistant child can outlive the leader.
+
+    Cancellation does not shorten the grace. Not a shielded task: app exit
+    cancels every task, and that ended the cleanup before SIGKILL (#2291).
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + grace_seconds
+    while _process_group_alive(proc):
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return False
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.sleep(min(0.05, remaining))
+    return True
+
+
+def _process_group_alive(proc: asyncio.subprocess.Process) -> bool:
+    if os.name != "posix":  # pragma: no cover
+        return proc.returncode is None
+    try:
+        os.killpg(proc.pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # macOS: only an unreaped process is left
+        pass
+    return True
+
+
+async def _reap(proc: asyncio.subprocess.Process) -> None:
+    """Reap the leader, through cancellation. Unlike wait(), communicate() also
+    closes the pipe transport that a cancelled stdout consumer leaves open."""
+    while True:
+        with contextlib.suppress(asyncio.CancelledError):
+            await proc.communicate()
+            return
 
 
 async def _await_uncancellable(task: asyncio.Task):
@@ -3850,20 +3885,20 @@ class WizardScreen(Screen):
 
         # Capture any stray ``print()`` calls from starter helpers
         # (port_manager, key_generator, etc.) and route them to the LogPane.
-        old_stdout, old_stderr = sys.stdout, sys.stderr
-        sys.stdout = _LogPaneWriter(self, source="pipeline", level="info")
-        sys.stderr = _LogPaneWriter(self, source="pipeline", level="warn")
+        stack = contextlib.ExitStack()
+        stack.enter_context(route_prints(
+            lambda event: self._safe_log(event.message, source=event.source, level=event.level)
+        ))
 
         # The starter's helpers use a synchronous Compose seam from worker
         # threads. Bridge that seam back to the screen's bounded async runner
         # so output stays in the LogPane and cancellation owns the process tree.
-        original_execute = starter.docker_manager.execute_compose_command
         compose_executor = _ThreadedComposeExecutor(
             starter.docker_manager,
             asyncio.get_running_loop(),
             self._safe_log,
         )
-        starter.docker_manager.execute_compose_command = compose_executor
+        starter.docker_manager.set_compose_executor(compose_executor)
         restore_stream = compose_executor.bridge_stream()
         # Ctrl+C sets the executor's cancel event; the one-shot init wait
         # polls it and returns within a poll step (#1357).
@@ -4121,11 +4156,11 @@ class WizardScreen(Screen):
             except Exception:  # noqa: BLE001
                 pass
             try:
-                starter.docker_manager.execute_compose_command = original_execute
+                starter.docker_manager.set_compose_executor(None)
                 restore_stream()
             except Exception:  # noqa: BLE001
                 pass
-            sys.stdout, sys.stderr = old_stdout, old_stderr
+            stack.close()
             self._close_launch_log_tee()
 
     async def _run_compose(self, args: list[str]) -> int:
@@ -4272,42 +4307,6 @@ def _classify_compose_line(line: str) -> tuple[str, str]:
     else:
         level = "info"
     return src, level
-
-
-class _LogPaneWriter:
-    """File-like sink that flushes whole lines into a WizardScreen's LogPane.
-
-    Captures stray ``print()`` calls from pipeline helpers so they don't
-    corrupt Textual's screen buffer.
-    """
-
-    def __init__(self, screen, *, source: str = "stdout", level: str = "info") -> None:
-        self._screen = screen
-        self._source = source
-        self._level = level
-        self._buf = ""
-
-    def write(self, s: str) -> int:
-        if not s:
-            return 0
-        self._buf += s
-        while "\n" in self._buf:
-            line, _, self._buf = self._buf.partition("\n")
-            line = line.rstrip("\r")
-            if line.strip():
-                self._screen._safe_log(line, source=self._source, level=self._level)
-        return len(s)
-
-    def flush(self) -> None:
-        if self._buf.strip():
-            self._screen._safe_log(self._buf, source=self._source, level=self._level)
-            self._buf = ""
-
-    def isatty(self) -> bool:
-        return False
-
-    def fileno(self) -> int:  # pragma: no cover — required for some libs
-        raise OSError("LogPaneWriter has no fileno")
 
 
 class _NullSink:

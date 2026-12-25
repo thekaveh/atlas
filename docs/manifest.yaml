@@ -519,6 +519,10 @@ sections:
     number: '7.9'
     title: Embedded DuckDB Analytics over Parquet
     source: docs/operations/duckdb-analytics.md
+  - id: production-profile
+    number: '7.10'
+    title: Production profile
+    source: docs/operations/production-profile.md
 - id: architecture
   number: '8'
   title: Architecture

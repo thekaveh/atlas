@@ -35,7 +35,13 @@ env:
     description: "Base port for allocated stack ports. Each uses this plus a fixed offset. Native host-service port settings with `_LOCALHOST_` in their names stay independent."
   - name: HOST_BIND_IP
     default: "127.0.0.1:"
-    description: "Published-port interface prefix (trailing colon). Default 127.0.0.1: is host-only; 0.0.0.0: is for deliberate remote access. Existing .env files with HOST_BIND_IP= are upgraded by backfill. Empty binds all interfaces except Ray, Zeppelin, mcp-servers, Supabase DB, Docling, Parakeet. LAN Supabase routes: KONG_SUPABASE_EXTRA_HOSTS."
+    description: "Published-port interface prefix (trailing colon). Default 127.0.0.1: is host-only. Another value needs ADMIN_BIND_ACK. Existing .env files with HOST_BIND_IP= are upgraded by backfill. Empty binds all interfaces except Ray, Zeppelin, mcp-servers, Supabase DB, Docling, Parakeet. LAN Supabase routes: KONG_SUPABASE_EXTRA_HOSTS."
+  - name: INGRESS_BIND_IP
+    default: ""
+    description: "Interface prefix (trailing colon) for the Kong HTTP, Kong HTTPS and Open WebUI ports. Empty uses HOST_BIND_IP. Set 0.0.0.0: to share only these ports on the network. Kong also serves routes that have no login, for example prometheus.localhost."
+  - name: ADMIN_BIND_ACK
+    default: ""
+    description: "Accepts a non-loopback HOST_BIND_IP, which publishes every administrative port. The only accepted value is admin-ports-exposed. Without it, ./start.sh stops."
   - name: HOST_GATEWAY_IP
     auto_managed: true
     default: host-gateway

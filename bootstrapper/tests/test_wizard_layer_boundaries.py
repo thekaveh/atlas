@@ -238,7 +238,9 @@ def test_linear_startup_is_vmx_free():
 
 def test_headless_launch_modules_import_no_textual():
     """The launch plan both front ends run belongs to neither (#1043)."""
-    for name in ("linear_startup.py", "launch_plan.py", "launch_outcome.py", "post_up.py"):
+    for name in (
+        "linear_startup.py", "launch_plan.py", "launch_outcome.py", "launch_events.py", "post_up.py",
+    ):
         offending = sorted(
             m for m in _imported_modules(ROOT / "core" / name)
             if m.split(".")[0] in {"textual", "vmx", "ui"}
