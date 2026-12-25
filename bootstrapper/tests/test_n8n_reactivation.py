@@ -8,7 +8,6 @@ the live public API and does not need the restart.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import sys
 from pathlib import Path
@@ -300,57 +299,6 @@ def test_linear_start_rolls_back_when_n8n_reactivation_fails(monkeypatch):
 
     assert starter.start_docker_services() is False
     assert actions == ["rollback"]
-
-
-def test_tui_marks_launch_failed_when_n8n_reactivation_fails():
-    from ui.textual.screens.wizard_screen import WizardScreen
-
-    events: list[str] = []
-
-    class ComposeExecutor:
-        async def run_in_thread(self, fn):
-            events.append("thread")
-            return fn()
-
-    screen = NS(
-        _write_status=lambda *_args, **_kwargs: events.append("status"),
-        _mark_launch_failed=lambda: events.append("failed"),
-    )
-    starter = NS(_reactivate_n8n_if_needed=lambda: False)
-
-    assert asyncio.run(
-        WizardScreen._reactivate_n8n_after_up(
-            screen, starter, ComposeExecutor()
-        )
-    ) is False
-    assert events == ["thread", "status", "failed"]
-
-
-def test_tui_reactivation_preserves_cancellation_after_executor_cleanup():
-    from ui.textual.screens.wizard_screen import WizardScreen
-
-    events: list[str] = []
-
-    class ComposeExecutor:
-        async def run_in_thread(self, _fn):
-            events.append("cleaned")
-            raise asyncio.CancelledError
-
-    screen = NS(
-        _write_status=lambda *_args, **_kwargs: events.append("status"),
-        _mark_launch_failed=lambda: events.append("failed"),
-    )
-    starter = NS(
-        _reactivate_n8n_if_needed=lambda: events.append("called") or True
-    )
-
-    with pytest.raises(asyncio.CancelledError):
-        asyncio.run(
-            WizardScreen._reactivate_n8n_after_up(
-                screen, starter, ComposeExecutor()
-            )
-        )
-    assert events == ["cleaned"]
 
 
 def test_seed_workflows_publishes_when_no_api_key():

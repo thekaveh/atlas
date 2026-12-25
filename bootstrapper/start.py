@@ -464,6 +464,7 @@ from core.auto_base_port import _parsed_base_port
 from core.auto_base_port import AutoBasePortMixin
 from core.readiness_targets import ReadinessTargetsMixin
 from core.consumer_litellm_keys import ConsumerLitellmKeysMixin
+from core.post_up import run_post_up
 from core.n8n_webhooks import N8nWebhooksMixin, _n8n_disabled, _n8n_seed_expected
 from core.docker_manager import DockerManager
 from core.port_manager import PortManager
@@ -3999,13 +4000,9 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
                 self.banner.show_status_message("Failed to start some services", "error")
                 self.rollback_managed_host_processes()
                 return False
-        if not self.verify_one_shot_init_containers():
+        if not run_post_up(self).ok:
             self.rollback_managed_host_processes()
             return False
-        if not self._reactivate_n8n_if_needed():
-            self.rollback_managed_host_processes()
-            return False
-        self.commit_managed_host_processes()
         self._show_started_status()
         return True
 

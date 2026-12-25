@@ -7,9 +7,9 @@ run each entry through ``run_stage``. A new stage needs one registration
 here.
 
 The plan covers the stages from the source overrides to the final ``.env``
-backfill. What runs before it (environment preparation, port migration) and
-after it (Compose up, init checks, post-start probes) is still owned by each
-front end.
+backfill. ``core/post_up.py`` owns the steps right after Compose up. What runs
+before the plan (environment preparation, port migration), Compose up itself
+and the post-start probes are still owned by each front end.
 
 No Textual, no I/O of its own: every stage calls the shared starter. A stage
 that fails with an explanation raises ``StageFailure``; the front end shows
