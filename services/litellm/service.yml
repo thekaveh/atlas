@@ -147,6 +147,7 @@ data_flow:
     - hermes
     - lightrag
     - vllm-metal
+    - local-llm-attach
     - fal
     - tei-reranker
     - otel-collector

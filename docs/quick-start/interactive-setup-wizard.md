@@ -586,7 +586,7 @@ Dependencies are checked at launch, after the prompts. Trino requires MinIO and 
 
 Weaviate is optional for n8n and n8n-worker. When n8n is selected, both remain enabled with Weaviate disabled. Atlas leaves `WEAVIATE_URL` blank to mark the integration as not configured. The `gen-ai-eng` track includes n8n without Weaviate; no Weaviate override is needed to keep n8n enabled.
 
-Source validation enforces the "LiteLLM must have an upstream" rule and stops the launch before anything starts. The rule needs LLM Engine != `none`, at least one cloud provider `enabled`, or `VLLM_METAL_SOURCE=managed-localhost`.
+Source validation enforces the "LiteLLM must have an upstream" rule and stops the launch before anything starts. The rule needs LLM Engine != `none`, at least one cloud provider `enabled`, `VLLM_METAL_SOURCE=managed-localhost`, or `LOCAL_LLM_ATTACH_SOURCE=localhost`.
 
 ## 18. Hosts File Setup
 

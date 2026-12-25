@@ -11,7 +11,7 @@ Notebooks log experiments and artifacts through `MLFLOW_TRACKING_URI`; model pro
 | Surface | URL | Notes |
 | --- | --- | --- |
 | Kong | `http://mlflow.localhost:${KONG_HTTP_PORT}` | Routed only when `MLFLOW_SOURCE=container`, behind Kong dashboard basic auth (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`). MLflow has no login of its own. A browser API call or write is accepted only from an origin in `MLFLOW_SERVER_CORS_ALLOWED_ORIGINS` (this route and the direct port); others get 403. SDK and `curl` calls send no `Origin` and are not affected. |
-| Direct | `http://localhost:${MLFLOW_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). An empty value or a LAN address publishes the port on the network. MLflow still answers 403 "invalid host header" to a `Host` not in `MLFLOW_SERVER_ALLOWED_HOSTS` (set in `compose.yml`). Add the LAN address there to use it. |
+| Direct | `http://localhost:${MLFLOW_PORT}` | Bound through `HOST_BIND_IP` (default `127.0.0.1:`, loopback only). An empty value or a LAN address publishes the port on the network. MLflow still answers 403 "invalid host header" to a `Host` it does not know. Add the LAN address to `MLFLOW_EXTRA_ALLOWED_HOSTS`, for example `192.168.1.20:63076`. |
 | In-network | `http://mlflow:5000` | Used by JupyterHub. |
 
 ## 3. Configuration
@@ -19,6 +19,8 @@ Notebooks log experiments and artifacts through `MLFLOW_TRACKING_URI`; model pro
 ```dotenv
 MLFLOW_SOURCE=disabled            # container | disabled
 MLFLOW_PORT=                      # auto-assigned by topology
+MLFLOW_EXTRA_ALLOWED_HOSTS=       # extra Host values, comma-separated (LAN address)
+MLFLOW_EXTRA_CORS_ORIGINS=        # extra browser origins, comma-separated (tunnel or LAN)
 MLFLOW_ENDPOINT=                  # set by ./start.sh: http://mlflow:5000, or empty when disabled
 MLFLOW_TRACKING_URI=              # set by ./start.sh: same value; injected into JupyterHub
 MLFLOW_DB_NAME=mlflow
@@ -78,7 +80,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 - **Database errors on first boot:** `mlflow-init` only runs a login check. `supabase-db-init` creates the `mlflow` database and role (`services/supabase/db/scripts/05-scoped-roles.sh`), so check its logs for the cause.
 - **`atlas-mlflow: upgrading the MLflow database schema` in the server log:** expected once after an MLflow image change. `atlas_server.py` runs `mlflow db upgrade` before the server starts. Back up the database first if you need a rollback point; migrations do not run backwards.
 - **AI Gateway endpoints return 404:** this is intentional. Atlas configures no gateway endpoints and keeps that secrets-holding surface closed. Atlas supports MLflow tracking, registry metadata, and artifact APIs. It disables the native, REST, and AJAX AI Gateway route families at the outer ASGI boundary, also when `_MLFLOW_STATIC_PREFIX` is set. The Assistant and MCP access routes return 404 for the same reason.
-- **Requests return a bare 403:** MLflow refuses a Host header that is not in `MLFLOW_SERVER_ALLOWED_HOSTS`. Compose lists the in-network `mlflow` name, `localhost`, the published ports and `mlflow.localhost`. A new hostname, such as a custom Kong route, must be added there. A disallowed Origin returns 403 with `Origin not allowed` instead.
+- **Requests return a bare 403:** MLflow refuses a Host header that is not in `MLFLOW_SERVER_ALLOWED_HOSTS`. Compose lists the in-network `mlflow` name, `localhost`, the published ports and `mlflow.localhost`. Add a new hostname, such as a custom Kong route, to `MLFLOW_EXTRA_ALLOWED_HOSTS`. A disallowed Origin returns 403 with `Origin not allowed` instead: add it to `MLFLOW_EXTRA_CORS_ORIGINS`, for example `https://mlflow.example.com`.
 - **A custom `MLFLOW_IMAGE` exits at startup:** Atlas currently accepts exactly MLflow 3.17.2. Before the allowlist changes, review a new version with the route guard, private server environment, dependency image and the required multi-architecture smoke.
 
 ## 7. Dependencies & Integrations

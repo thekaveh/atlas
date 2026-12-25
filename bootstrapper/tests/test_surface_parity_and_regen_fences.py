@@ -26,6 +26,8 @@ _ENV = {
     "COMFYUI_MPS_LOCALHOST_PORT": "8188",
     "VLLM_METAL_ENDPOINT": "http://host.docker.internal:${VLLM_METAL_LOCALHOST_PORT:-8000}",
     "VLLM_METAL_LOCALHOST_PORT": "8000",
+    "LOCAL_LLM_ATTACH_ENDPOINT": "http://host.docker.internal:${LOCAL_LLM_ATTACH_LOCALHOST_PORT:-1234}",
+    "LOCAL_LLM_ATTACH_LOCALHOST_PORT": "1234",
 }
 
 
@@ -64,6 +66,7 @@ def test_vllm_metal_is_not_blank_in_the_tui():
 @pytest.mark.parametrize("name,source", [
     ("ComfyUI", "managed-localhost-mps"),
     ("vLLM (Metal)", "managed-localhost"),
+    ("Local LLM (attach)", "localhost"),
 ])
 def test_both_surfaces_agree(name, source):
     row = _row(name)

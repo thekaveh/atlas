@@ -30,6 +30,9 @@ Consumers ──► litellm:4000 ──► Ollama / vLLM Metal / Cloud providers
 - **vLLM Metal** is an independent managed-host choice:
   - `VLLM_METAL_SOURCE=managed-localhost` — native Apple-silicon vLLM upstream
   - `VLLM_METAL_SOURCE=disabled` — default
+- **Local LLM (attach)** registers a host server that you run yourself:
+  - `LOCAL_LLM_ATTACH_SOURCE=localhost` — for example LM Studio or `llama-server`
+  - `LOCAL_LLM_ATTACH_SOURCE=disabled` — default
 - **Cloud providers** are independent toggles (each `enabled` / `disabled`):
   - `CLOUD_OPENAI_SOURCE` (requires `OPENAI_API_KEY`)
   - `CLOUD_ANTHROPIC_SOURCE` (requires `ANTHROPIC_API_KEY`)
@@ -337,6 +340,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | redis | data |
 | supabase | data |
 | cloud-providers | llm |
+| local-llm-attach | llm |
 | ollama | llm |
 | tei-reranker | llm |
 | vllm-metal | llm |

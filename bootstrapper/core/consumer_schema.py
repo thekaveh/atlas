@@ -35,6 +35,7 @@ _CONSUMER_ALLOWED_TOP_LEVEL_KEYS = frozenset(
         "lightrag_query_profiles",
         "managed_host_services",
         "blender_mcp",
+        "gateway_routes",
     }
 )
 

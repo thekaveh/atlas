@@ -29,6 +29,7 @@ from core.consumer_schema import (  # noqa: F401 - re-exported
     _resolve_existing_file,
     validate_top_level_keys,
 )
+from core.consumer_gateway import GatewayRoute, parse_gateway_routes  # noqa: F401 - re-exported
 from core.consumer_env import (  # noqa: F401 - re-exported
     _CONDITIONAL_ENV_KEYS,
     _env_pin,
@@ -522,6 +523,7 @@ class ConsumerRecord:
     rag_ingestion_profiles: tuple[RagIngestionProfile, ...] = ()
     lightrag_query_profiles: tuple[LightragQueryProfile, ...] = ()
     managed_host_services: tuple[HostProcessSpec, ...] = ()
+    gateway_routes: tuple[GatewayRoute, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -564,6 +566,8 @@ class ConsumerConfig:
     # #795: consumer-declared managed host processes. They run on the host, not
     # in compose, so they produce no overlay — only lifecycle + an endpoint.
     managed_host_services: tuple[HostProcessSpec, ...] = ()
+    # Kong routes to consumer upstreams, read by utils/kong_config_generator.py.
+    gateway_routes: tuple[GatewayRoute, ...] = ()
 
     @property
     def is_empty(self) -> bool:
@@ -3265,6 +3269,7 @@ def load_consumer_config(
     all_lightrag_profiles: list[LightragQueryProfile] = []
     rerank_profile_origins: list[tuple[str, str]] = []
     all_host_services: list[HostProcessSpec] = []
+    all_gateway_routes: list[GatewayRoute] = []
 
     for manifest_path in manifest_paths:
         data = _load_manifest(manifest_path)
@@ -3467,6 +3472,8 @@ def load_consumer_config(
             data, consumer_name, base_dir, manifest_path
         )
         all_host_services.extend(record_host_services)
+        record_gateway_routes = parse_gateway_routes(data, origin, all_gateway_routes)
+        all_gateway_routes.extend(record_gateway_routes)
         # Optional #411 integration (opt-in, not coupled): a profile with a
         # litellm_alias becomes a consumer-owned LiteLLM row on the Backend base
         # URL. Atlas serves no /chat/completions there, so a consumer
@@ -3500,6 +3507,7 @@ def load_consumer_config(
                 rag_ingestion_profiles=tuple(record_rag),
                 lightrag_query_profiles=tuple(record_lightrag_profiles),
                 managed_host_services=tuple(record_host_services),
+                gateway_routes=tuple(record_gateway_routes),
             )
         )
 
@@ -3620,6 +3628,7 @@ def load_consumer_config(
         rag_ingestion_overlay=rag_ingestion_overlay,
         lightrag_query_profiles=tuple(all_lightrag_profiles),
         managed_host_services=tuple(all_host_services),
+        gateway_routes=tuple(all_gateway_routes),
         lightrag_query_profiles_file=lightrag_query_profiles_file,
         lightrag_query_profiles_overlay=lightrag_query_profiles_overlay,
     )

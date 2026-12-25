@@ -1100,3 +1100,46 @@ Live on a scratch stack from Atlas's compose files, linux/arm64. Only variable n
 | Process isolation on a worker | Same Spark image | A second cluster-mode job read `/proc/<pid>/environ` of the first. | All drivers on a worker run as the same user. | It could read every name of the first driver. After the change it finds no Airflow variable, but still the worker's `AWS_*` pair. |
 | `SparkSubmitHook.submit(application, **kwargs)` | `apache-airflow-providers-apache-spark==5.6.0` | Source read in the image. | `kwargs` go to `Popen`. `env_vars` replaces `env` in client mode and is refused in cluster mode. | `scripts/smoke_airflow_spark_hook.py` checks all three against the real provider. |
 | `on_kill` | Same provider | A running driver, task marked failed over the REST API. | The kill goes to `:6066`; no process needs the full environment. | The driver was `KILLED` and `spark-submit` was gone after 5 seconds, before and after. |
+
+## 59. 2026-12-24 studio_role grant narrowing (#2188)
+
+Live on a scratch Supabase, linux/arm64: `supabase/postgres:17.6.1.139`, GoTrue v2.191.0, postgres-meta v0.96.6 and Studio 2026.06.22, with one confirmed user. The final grant set of `studio_role` is `USAGE` and `SELECT` on `public`, `realtime`, `storage`, `n8n` and `lightrag`.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `atlas_studio_readonly` on `auth` | GoTrue v2.191.0 schema, 23 tables | Old and new `05-scoped-roles.sh` on the same database. | `SELECT` held per table, and `select count(*) from auth.users`. | Before: 23 of 23 tables; row-level security returned 0 rows for `auth.users`, and 7 tables have no row-level security. After: 0 of 23, `permission denied for schema auth`. |
+| Studio pages | `supabase/studio:2026.06.22-sha-2207d7f` | Loaded in headless Chrome after the change. | Table editor, Authentication and SQL editor. | No permission error. The only failed calls are the SQL snippet folder, because `SNIPPETS_MANAGEMENT_FOLDER` is not set. |
+| Identity of the SQL editor | Same Studio image | `select current_user` in the editor. | `POSTGRES_USER_READ_WRITE` and `POSTGRES_USER_READ_ONLY`. | The editor runs as `atlas_meta`. Only `/api/mcp?read_only=true` runs as `atlas_studio_readonly`; there `auth.users` is refused and `public.schema_migrations` works. |
+| Authentication page | Same Studio image | One user exists. | The page lists users through SQL as `atlas_meta`, not through the GoTrue admin API. | The page shows no users, before and after. Row-level security on `auth.users` hides them from `atlas_meta`. |
+
+## 60. 2026-12-24 emSign ECC Root CA - G3 in the GPU base images (#2111)
+
+The two bases are 3.9 GB and 10.2 GB compressed, so they were not pulled. Every layer of the amd64 images was streamed and searched for CA files. The layers that hold the system store were then assembled into an image, and the new Dockerfile steps ran on it.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Docling GPU base | `pytorch/pytorch:2.13.0-cuda12.6-cudnn9-runtime` by digest, Ubuntu 24.04.4 | `ca-certificates` 20260601~24.04.1 | System store, before and after the new steps. | Before: G3 enabled and in `/etc/ssl/certs`. After: `ca-certificates` 20261130ubuntu0.24.04.1, G3 disabled and gone from the bundle. |
+| Parakeet GPU base | `nvcr.io/nvidia/pytorch:26.06-py3`, Ubuntu 24.04.4 | `ca-certificates` 20240203 | Same check. | Same result. |
+| Conda bundle | Both bases | No layer has `/opt/conda/ssl/cacert.pem`; Python 3.12 is in `/usr/local`. | The Docling step runs only when the file exists. | The step does nothing on the current base. It guards a later base with conda. |
+| Copies that stay | Debian's `pip` in `/usr/lib/python3` (both bases) and the pip inside NVIDIA Nsight Systems | Vendored certifi with G3. | `pip` 26.3 and the locked `certifi` replace the copies in `/usr/local`, which come first on the path. | Left in place. Neither copy is used by the provider. |
+
+## 61. 2026-12-24 Public addresses for MLflow, Label Studio, Langfuse and n8n (#1371)
+
+Live on scratch containers with the environment that Atlas's Compose files render, linux/arm64. A tunnel was simulated with the Kong alias as `Host` and the public address as `Origin`; no real tunnel was used.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| MLflow | v3.17.2 with `atlas_server.py` | `POST /api/2.0/mlflow/experiments/create` | Extra origin and extra host, unset and set. | Unset: 403 for both. Set: 200 for both. Another origin and another host still get 403. |
+| Label Studio | 1.23.0 | Login form post with the public `Origin`. | `CSRF_TRUSTED_ORIGINS` is split on commas. | Unset: 403, CSRF. Set: 302 to `/`. Another origin still gets 403. |
+| Langfuse web | 3.115.0 | Credentials sign-in. | `NEXTAUTH_URL` is one URL. | Unset: 302 to `http://langfuse.localhost:63000`. Set: 302 to `https://langfuse.example.com`, with a session cookie. |
+| n8n | 2.48.7 | Startup log and `WEBHOOK_URL`. | `N8N_EDITOR_BASE_URL` and `WEBHOOK_URL`. | Set: "Editor is now accessible via: https://n8n.example.com". The editor WebSocket was not tested (#2303). |
+
+## 62. 2026-12-24 Attached host LLM server (#1211, #2298)
+
+Live on macOS arm64: `llama-server` build 12359 on the host, bound to 127.0.0.1 with an API key and a 260K-parameter test model, and LiteLLM v1.84.0 in a container. LM Studio and Linux were not tested; #2299 records qualified versions.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| LiteLLM row | `openai/<model>`, `api_key: os.environ/LOCAL_LLM_ATTACH_API_KEY` | Rendered by `local_llm_attach_model_entry()`. | `GET /v1/models` and one chat completion through LiteLLM. | The model is listed and the completion returned text. The key does not occur in the config file. |
+| Loopback server from a container | Docker Desktop, `host.docker.internal` | `llama-server` listened on 127.0.0.1 only. | The container reaches it. | It does. Linux needs a listener beyond loopback (documented, not tested). |
+| Doctor check | `GET /v1/models` | Four runs against the same server. | Pass, wrong key, unknown model, stopped server. | `pass`, `fail` (HTTP 401), `warn`, `fail`. No message contains the key. |

@@ -28,11 +28,16 @@ Define public hostnames and routing rules in the Cloudflare Zero Trust dashboard
 - Add an origin to `KONG_CORS_EXTRA_ORIGINS` when a page on one public hostname calls another.
 - The n8n editor's live connection fails through a tunnel: n8n checks the WebSocket `Origin` against the `n8n.localhost` host Kong forwards (see the n8n README). Its webhooks work.
 
-The Host override selects the route only. Apps that pin their own origin fail on a public hostname unless you override their settings:
+The Host override selects the route only. Apps that pin their own origin also need their public address in `.env` (no trailing slash):
 
-- MLflow: `MLFLOW_SERVER_CORS_ALLOWED_ORIGINS` lists only `mlflow.localhost` and loopback, so state-changing requests get 403.
-- Label Studio: `CSRF_TRUSTED_ORIGINS` / `LABEL_STUDIO_HOST` name its Kong alias, so login fails the CSRF check.
-- Langfuse: `NEXTAUTH_URL` is `langfuse.localhost`, so sign-in redirects to an unreachable host.
+| App | Setting | Without it |
+|---|---|---|
+| MLflow | `MLFLOW_EXTRA_CORS_ORIGINS=https://mlflow.example.com` | Writes get 403 |
+| Label Studio | `LABEL_STUDIO_PUBLIC_URL=https://label.example.com` | Login fails the CSRF check |
+| Langfuse | `LANGFUSE_PUBLIC_URL=https://langfuse.example.com` | Sign-in redirects to `langfuse.localhost` |
+| n8n | `N8N_PUBLIC_URL=https://n8n.example.com` | Webhook, form and approval links point at `n8n.localhost` |
+
+Without the Host override (a LAN address), MLflow also needs that host in `MLFLOW_EXTRA_ALLOWED_HOSTS`.
 
 ## 3. Configuration
 

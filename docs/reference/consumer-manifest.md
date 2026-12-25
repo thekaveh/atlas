@@ -27,6 +27,7 @@ Atlas accepts exactly these keys. An unknown or misspelled key (for example `com
 | `lightrag_query_profiles` | Named LightRAG query flavors. | [§12](#12-lightrag_query_profiles) |
 | `managed_host_services` | Your own host processes. | [§13](#13-managed_host_services) |
 | `blender_mcp` | Size of the managed Blender pool. | [§14](#14-blender_mcp) |
+| `gateway_routes` | Kong routes to your own web services. | [§15](#15-gateway_routes) |
 
 Unknown keys inside `brand`, `env`, `model_sidecars`, `custom_nodes`, `storage`, `blender_mcp` and each `storage.buckets` entry are rejected the same way.
 
@@ -612,3 +613,27 @@ managed_host_services:
 `blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
 
 `./stop.sh --stop-managed-hosts` stops them all. A consumer reads the instances from `ATLAS_BLENDER_MCP_HOST_ENDPOINTS` ([Reusing Atlas §6.5](../operations/reusing-atlas.md#65-exporting-the-endpoint-contract-endpoints-export)). Omitting the block, or `instances: 1`, keeps the single bridge.
+
+---
+
+## 15. `gateway_routes`
+
+Kong serves `http://<name>.localhost:${KONG_HTTP_PORT}` from a web service that your Compose overlay runs. Every route requires the dashboard login (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`). The manifest cannot turn that off.
+
+```yaml
+gateway_routes:
+  - name: shell
+    upstream_host: shell-web     # the service's name on backend-network
+    upstream_port: 8090          # its in-container port
+```
+
+| Field | Rule |
+|---|---|
+| `name` | 1 to 41 lowercase letters, digits or hyphens; starts with a letter or digit. An Atlas alias such as `mlflow` is refused, and so is a name that two manifests declare. |
+| `upstream_host` | A lowercase host name. No scheme, port or path. |
+| `upstream_port` | An integer from 1 to 65535. |
+
+- Your service must join `backend-network`. Publish no host port for it: a direct port bypasses the login.
+- Kong keeps the browser's `Host` and removes the dashboard credential before it forwards a request.
+- Atlas reads the routes at every start. Edit the manifest and run `./start.sh` to change one.
+- `--setup-hosts` does not add these names to `/etc/hosts`. Browsers resolve `*.localhost` on their own. For other clients, use for example `curl --resolve shell.localhost:63000:127.0.0.1`.

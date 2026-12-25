@@ -1,10 +1,13 @@
-"""Supabase Realtime's database grants: its tracker in public, nothing else.
+"""Database grants of Supabase Realtime and Studio's read-only login.
+
+Realtime reads its tracker in public, nothing else. Studio's read-only SQL
+identity reads no table in auth (#2188).
 
 The static checks read the scoped-roles script. The live check runs it against
 the disposable supabase/postgres drill database, first restoring the bulk
-SELECT that earlier installs hold, then probing what the scoped Realtime login
-can read. The live check skips locally without docker or the pinned image, and
-fails in CI, as the other role drills do.
+SELECT that earlier installs hold, then probing what the scoped login can read.
+The live checks skip locally without docker or the pinned image, and fail in CI,
+as the other role drills do.
 """
 
 from __future__ import annotations
@@ -26,6 +29,9 @@ REALTIME_PUBLIC_TABLES = {"public.schema_migrations"}
 REALTIME_LOGIN = TEST_SECRETS["SUPABASE_REALTIME_DB_USER"]
 REALTIME_PASSWORD = TEST_SECRETS["SUPABASE_REALTIME_DB_PASSWORD"]
 UNLISTED_TABLE = "realtime_drill_unlisted"
+STUDIO_LOGIN = TEST_SECRETS["SUPABASE_STUDIO_DB_USER"]
+STUDIO_PASSWORD = TEST_SECRETS["SUPABASE_META_DB_PASSWORD"]
+STUDIO_READABLE_SCHEMAS = {"public", "realtime", "storage", "n8n", "lightrag"}
 # Tables outside Realtime's ownership that the Realtime login reads by a direct
 # grant. PUBLIC-wide grants (for example PostGIS metadata) are excluded.
 READABLE_PUBLIC_TABLES_SQL = (
@@ -120,4 +126,79 @@ def test_scoped_realtime_login_reads_only_its_tracker_in_public(
         "SELECT count(*) FROM public.schema_migrations",
         user=REALTIME_LOGIN, password=REALTIME_PASSWORD,
     )
+    assert tracker.stdout.strip().isdigit()
+
+
+def _studio_grants(script: str) -> list[str]:
+    return [
+        statement
+        for statement in _statements(script)
+        if re.search(r"\bGRANT\b.*\bTO\b.*studio_role", statement, re.IGNORECASE | re.DOTALL)
+    ]
+
+
+def test_studio_role_is_granted_nothing_in_auth() -> None:
+    script = ROLE_SCRIPT.read_text(encoding="utf-8")
+    grants = _studio_grants(script)
+    assert grants
+    assert [grant for grant in grants if re.search(r"\bauth\b", grant)] == []
+
+    bulk = [grant for grant in grants if re.search(r"\bIN SCHEMA\b.*\bTO\b", grant, re.DOTALL)]
+    named = {
+        schema.strip()
+        for grant in bulk
+        for schema in re.search(r"\bIN SCHEMA\s+(.+?)\s+(?:GRANT|TO)\b", grant, re.DOTALL)
+        .group(1).split(",")
+    }
+    assert named == STUDIO_READABLE_SCHEMAS
+
+
+def test_studio_role_loses_the_auth_grants_of_earlier_installs() -> None:
+    script = " ".join(ROLE_SCRIPT.read_text(encoding="utf-8").split())
+    assert 'REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM :"studio_role";' in script
+    assert (
+        'ALTER DEFAULT PRIVILEGES FOR ROLE :"auth_role" IN SCHEMA auth '
+        'REVOKE SELECT ON TABLES FROM :"studio_role";'
+    ) in script
+
+
+def test_studio_login_cannot_read_auth_after_an_upgrade(
+    disposable_postgres: DisposablePostgres,
+) -> None:
+    admin = disposable_postgres.admin_password
+    # What installs that ran the former script hold in their ACLs.
+    disposable_postgres.sql(
+        "GRANT USAGE ON SCHEMA auth TO atlas_studio_readonly; "
+        "GRANT SELECT ON ALL TABLES IN SCHEMA auth TO atlas_studio_readonly; "
+        "ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth "
+        "GRANT SELECT ON TABLES TO atlas_studio_readonly",
+        password=admin,
+    )
+
+    def studio(query: str, **kwargs):
+        return disposable_postgres.network_sql(
+            query, user=STUDIO_LOGIN, password=STUDIO_PASSWORD, **kwargs,
+        )
+
+    assert studio("SELECT count(*) FROM auth.users").stdout.strip().isdigit()
+
+    disposable_postgres.run_init()
+    disposable_postgres.sql(
+        "SET ROLE supabase_auth_admin; CREATE TABLE auth.studio_drill_later(value text)",
+        password=admin,
+    )
+
+    held = disposable_postgres.sql(
+        "SELECT count(*) FROM pg_catalog.pg_class c "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'auth' AND c.relkind IN ('r', 'p', 'v', 'm', 'f') "
+        "AND has_table_privilege('atlas_studio_readonly', c.oid, 'SELECT')",
+        password=admin,
+    ).stdout.strip()
+    assert held == "0"
+
+    denied = studio("SELECT count(*) FROM auth.users", check=False)
+    assert denied.returncode != 0
+    assert "permission denied for schema auth" in denied.stderr
+    tracker = studio("SELECT count(*) FROM public.schema_migrations")
     assert tracker.stdout.strip().isdigit()

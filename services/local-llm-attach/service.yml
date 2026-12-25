@@ -1,0 +1,104 @@
+# services/local-llm-attach/service.yml — virtual manifest owning LOCAL_LLM_ATTACH_SOURCE
+#
+# Attaches an OpenAI-compatible server that the user already runs on the host
+# (LM Studio, llama.cpp's llama-server) to the LiteLLM gateway (#1211). Atlas
+# never installs, starts or stops that server. The user sets a port, never a
+# URL: the host is always host.docker.internal, so this setting cannot point
+# the gateway at another address.
+name: local-llm-attach
+label: "Local LLM (attach to a host server)"
+category: llm
+docs: services/local-llm-attach/README.md
+virtual: true
+containers: []
+
+capabilities:
+  - name: "Attach an existing OpenAI-compatible host server"
+    status: supported
+    verification: tested
+    note: "Atlas registers the host server with LiteLLM. It never installs, starts or stops it."
+
+sources:
+  var: LOCAL_LLM_ATTACH_SOURCE
+  default: disabled
+  options:
+    - id: localhost
+      label: "Host server on a port"
+      profiles: [default]
+    - id: disabled
+      label: "Disabled"
+
+env:
+  - name: LOCAL_LLM_ATTACH_SOURCE
+    default: disabled
+    description: "Options: localhost (register an OpenAI-compatible server that already runs on the host), disabled."
+  - name: LOCAL_LLM_ATTACH_LOCALHOST_PORT
+    default: "1234"
+    description: "Host port of the attached server. LM Studio uses 1234 and llama-server uses 8080. Not a BASE_PORT slot (the _LOCALHOST_PORT suffix keeps it out)."
+  - name: LOCAL_LLM_ATTACH_MODEL
+    default: ""
+    description: "Model id that the attached server lists at /v1/models. LiteLLM registers it under the same name. Blank registers nothing."
+  - name: LOCAL_LLM_ATTACH_API_KEY
+    secret: true
+    default: ""
+    description: "API key of the attached server, when it requires one. Blank sends a placeholder."
+  - name: LOCAL_LLM_ATTACH_ENDPOINT
+    auto_managed: true
+    description: "In-network URL of the attached server (http://host.docker.internal:${LOCAL_LLM_ATTACH_LOCALHOST_PORT}), read by litellm-init. Blank when disabled."
+  - name: LOCAL_LLM_ATTACH_SCALE
+    auto_managed: true
+    description: "Always 0: the attached server never runs as a container."
+
+# `ollama` is listed only for the wizard's row order: the LLM Engine row must
+# come right after LiteLLM (tests/test_row_order_stability.py). The attached
+# server does not use Ollama.
+depends_on:
+  required:
+    - litellm
+    - ollama
+  optional: []
+
+exports: []
+
+rows:
+  - display_name: "Local LLM (attach)"
+    source_var: LOCAL_LLM_ATTACH_SOURCE
+    scale_var: LOCAL_LLM_ATTACH_SCALE
+    description: "Attach an OpenAI-compatible server that runs on the host. No exposed stack port."
+    localhost_endpoint_var: LOCAL_LLM_ATTACH_ENDPOINT
+    localhost_port_var: LOCAL_LLM_ATTACH_LOCALHOST_PORT
+
+runtime_sc:
+  local_llm_attach:
+    localhost:
+      scale: 0
+      environment:
+        LOCAL_LLM_ATTACH_ENDPOINT: "http://host.docker.internal:${LOCAL_LLM_ATTACH_LOCALHOST_PORT:-1234}"
+      deploy: {}
+      extra_hosts:
+        - host.docker.internal:host-gateway
+    disabled:
+      scale: 0
+      environment:
+        LOCAL_LLM_ATTACH_ENDPOINT: ""
+      deploy: {}
+      extra_hosts: []
+
+data_flow:
+  calls: []
+
+# Support tier (#1050). Selectable is not validated: this family is `experimental`
+# until a cited cold-start, workflow, and upgrade qualification run promotes it.
+support:
+  tier: experimental
+  evidence: "Capability contract declared; no cited cold-start, workflow, or upgrade qualification run yet"
+  evidence_revision: v0.1.0
+  owner: Atlas maintainers
+  admission:
+    use_case: "Use a model server that the user already runs on the host, such as LM Studio or llama-server, through the LiteLLM gateway."
+    overlap: "ollama-localhost attaches only Ollama, and vllm-metal installs and supervises its own server. The consumer manifest's litellm_models accepts only the in-network Backend address."
+    platforms: "Any host that Docker containers can reach at host.docker.internal. On Linux the server must listen beyond loopback."
+    license: "Atlas ships no part of the attached server. Its license is between the user and its vendor."
+    model_obligations: "The user chooses and downloads the model, so its license terms are the user's."
+    resource_envelope: "No container. The host server uses the host's own memory and GPU."
+    exit_criteria: "Remove it if LiteLLM or another Atlas source covers attached host servers, or if the version qualification in #2299 finds no working server."

@@ -60,7 +60,12 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2274 attributes the real-wget resume test module (see refresh_notes_2026_12_23_issue_2274).
     # #2437 attributes the local-model price rules and their tests (see refresh_notes_2026_12_24_issue_2437).
     # #1372 attributes the Open WebUI image seed script and its tests (see refresh_notes_2026_12_24_issue_1372).
-    "tracked_files": 1801,
+    # #1177 attributes the shared list of local images (see refresh_notes_2026_12_24_issue_1177).
+    # #2111 attributes the GPU image CA test module (see refresh_notes_2026_12_24_issue_2111).
+    # #1371 attributes the public-address test module (see refresh_notes_2026_12_24_issue_1371).
+    # #2164 attributes the gateway_routes parser and its tests (see refresh_notes_2026_12_24_issue_2164).
+    # #1211 attributes the local-llm-attach family, its doctor check and tests (see refresh_notes_2026_12_24_issue_1211).
+    "tracked_files": 1814,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

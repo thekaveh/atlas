@@ -336,6 +336,9 @@ class ServiceConfig:
         # Generate vLLM Metal (managed-localhost) configuration
         env_vars.update(self._generate_vllm_metal_config())
 
+        # Generate the attached host LLM server's configuration
+        env_vars.update(self._generate_local_llm_attach_config())
+
         # Generate Local Deep Researcher extraction mode and Crawl4AI API
         # configuration. Crawl4AI runs after the LDR mode helper so the
         # service-level endpoint remains available to n8n whenever the service
@@ -1035,6 +1038,19 @@ class ServiceConfig:
             env_vars['VLLM_METAL_ENDPOINT'] = ''
             env_vars['VLLM_METAL_SCALE'] = '0'
         return env_vars
+
+    def _generate_local_llm_attach_config(self) -> Dict[str, str]:
+        """Resolve the attached host LLM server's endpoint (#1211).
+
+        The user sets a port; the host is always the Docker host alias, so the
+        setting cannot send gateway traffic to another address. Atlas runs no
+        process for it, and the scale is always 0.
+        """
+        endpoint = ''
+        if self.service_sources.get('LOCAL_LLM_ATTACH_SOURCE', 'disabled') == 'localhost':
+            port = self.config_parser.parse_env_file().get('LOCAL_LLM_ATTACH_LOCALHOST_PORT') or '1234'
+            endpoint = f'http://{self.localhost_host}:{port}'
+        return {'LOCAL_LLM_ATTACH_ENDPOINT': endpoint, 'LOCAL_LLM_ATTACH_SCALE': '0'}
 
     def _generate_ray_config(self, source_value: str, shared_env: dict) -> dict:
         """Resolve Ray's auto-managed env vars from RAY_SOURCE + RAY_WORKER_COUNT.

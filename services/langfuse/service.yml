@@ -53,6 +53,9 @@ env:
     default: disabled
   - name: LANGFUSE_PORT
     description: "Host port for the Langfuse web UI/API (in-container 3000)."
+  - name: LANGFUSE_PUBLIC_URL
+    default: ""
+    description: "Public URL of Langfuse behind a tunnel or LAN hostname; sign-in redirects there. One URL without a trailing slash. Empty uses the langfuse.localhost Kong alias."
   - name: LANGFUSE_ENDPOINT
     auto_managed: true
     description: "In-network URL used by LiteLLM when Langfuse tracing is enabled."

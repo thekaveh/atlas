@@ -1266,19 +1266,12 @@ def test_digest_pin_rule_matches_the_drift_watch_digest_rule() -> None:
     assert watch._IMAGE_DIGEST.match(upper) is None
 
 
-def _build_spec_entries(workflow: str) -> list[str]:
-    """The ``context|dockerfile`` entries of the workflow's image build loop, in order."""
-    loop = re.search(r"for spec in \\\n(.*?)\n\s*do\n", workflow, re.DOTALL)
-    assert loop is not None
-    return re.findall(r'"([^"\s]+\|[^"\s]+)"', loop.group(1))
-
-
 def test_container_scan_and_final_image_lint_build_the_same_image_list() -> None:
-    """container-security.yml and services-lint.yml each keep a copy of the build list (E1-24)."""
-    scan = _build_spec_entries((REPO_ROOT / ".github/workflows/container-security.yml").read_text(encoding="utf-8"))
-    lint = _build_spec_entries((REPO_ROOT / ".github/workflows/services-lint.yml").read_text(encoding="utf-8"))
-    assert scan
-    assert scan == lint
+    """Both workflows read one build list, so the copies cannot drift (E1-24, #1177)."""
+    for name in ("container-security.yml", "services-lint.yml"):
+        workflow = (REPO_ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        assert "mapfile -t specs < .github/local-build-contexts.txt" in workflow
+        assert "for spec in \\\n" not in workflow
 
 
 def _digest_reply(returncode: int, stderr: str = "", stdout: str = "") -> subprocess.CompletedProcess:

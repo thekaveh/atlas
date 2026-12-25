@@ -1300,7 +1300,6 @@ GRANT ALL ON SCHEMA auth TO dashboard_user;
 GRANT USAGE ON SCHEMA auth TO postgres;
 GRANT USAGE ON SCHEMA auth TO atlas_auth_sync;
 GRANT USAGE ON SCHEMA auth TO atlas_open_webui;
-GRANT USAGE ON SCHEMA auth TO atlas_studio_readonly;
 
 GRANT USAGE ON SCHEMA extensions TO anon;
 GRANT USAGE ON SCHEMA extensions TO authenticated;
@@ -5901,24 +5900,18 @@ GRANT ALL ON FUNCTION public.sum(public.vector) TO service_role;
 
 GRANT ALL ON TABLE auth.audit_log_entries TO dashboard_user;
 GRANT ALL ON TABLE auth.audit_log_entries TO postgres;
-GRANT SELECT ON TABLE auth.audit_log_entries TO atlas_studio_readonly;
 
 GRANT ALL ON TABLE auth.instances TO dashboard_user;
 GRANT ALL ON TABLE auth.instances TO postgres;
-GRANT SELECT ON TABLE auth.instances TO atlas_studio_readonly;
 
 GRANT ALL ON TABLE auth.refresh_tokens TO dashboard_user;
 GRANT ALL ON TABLE auth.refresh_tokens TO postgres;
-GRANT SELECT ON TABLE auth.refresh_tokens TO atlas_studio_readonly;
 
 GRANT ALL ON SEQUENCE auth.refresh_tokens_id_seq TO dashboard_user;
 GRANT ALL ON SEQUENCE auth.refresh_tokens_id_seq TO postgres;
 
-GRANT SELECT ON TABLE auth.schema_migrations TO atlas_studio_readonly;
-
 GRANT ALL ON TABLE auth.users TO dashboard_user;
 GRANT ALL ON TABLE auth.users TO postgres;
-GRANT SELECT ON TABLE auth.users TO atlas_studio_readonly;
 
 GRANT SELECT(id) ON TABLE auth.users TO atlas_auth_sync;
 GRANT SELECT(id) ON TABLE auth.users TO atlas_open_webui;
@@ -6135,7 +6128,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL O
 
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL ON TABLES TO postgres;
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT ALL ON TABLES TO dashboard_user;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT SELECT ON TABLES TO atlas_studio_readonly;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA auth GRANT ALL ON TABLES TO service_role;
 

@@ -54,6 +54,7 @@ _TASK4_REVIEWED_LLM_MEDIA_MANIFESTS = frozenset(
         "docling-lightrag-adapter",
         "fal",
         "litellm",
+        "local-llm-attach",
         "ollama",
         "parakeet",
         "searxng",
@@ -1166,7 +1167,7 @@ def test_llm_and_media_manifests_meet_structural_capability_quality_floor():
     _assert_category_capability_quality(
         manifests,
         _TASK4_REVIEWED_LLM_MEDIA_MANIFESTS,
-        19,
+        20,
         "LLM/media capability quality floor",
     )
 
@@ -1190,7 +1191,7 @@ def test_all_manifests_have_capabilities_and_agents_apps_meet_quality_floor():
         manifest.name for manifest in manifests if not manifest.capabilities
     )
     assert (len(reviewed_manifests), sorted(reviewed_manifests - {m.name for m in manifests}), missing) == (
-        58,
+        59,
         [],
         [],
     )
@@ -1202,7 +1203,7 @@ def test_all_manifests_have_capabilities_and_agents_apps_meet_quality_floor():
     )
 
 
-def test_repository_has_exactly_59_nonempty_unique_capability_contracts():
+def test_repository_has_exactly_60_nonempty_unique_capability_contracts():
     repo_root = Path(__file__).resolve().parent.parent.parent
     manifests = load_manifests(repo_root / "services")
 
@@ -1216,7 +1217,7 @@ def test_repository_has_exactly_59_nonempty_unique_capability_contracts():
         len({manifest.name for manifest in manifests}),
         sorted(m.name for m in manifests if not m.capabilities),
         duplicate_names,
-    ) == (59, 59, [], {})
+    ) == (60, 60, [], {})
 
 
 def test_comfyui_ingress_contract_matches_compose_and_kong_boundaries():

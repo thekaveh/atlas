@@ -101,7 +101,7 @@ POSTGRES_CONSUMERS: dict[str, ConsumerContract] = {
     ),
     "studio-read-only": ConsumerContract(
         ("supabase-studio",), "postgres",
-        ("auth", "public", "realtime", "storage", "n8n", "lightrag"),
+        ("public", "realtime", "storage", "n8n", "lightrag"),
         ("*",), (), frozenset({"READ"}),
         "SUPABASE_STUDIO_DB_USER", "SUPABASE_META_DB_PASSWORD",
     ),

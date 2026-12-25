@@ -182,37 +182,12 @@ jobs:
           }
           trap cleanup_loaded_image EXIT
           image_index=0
-          for spec in \
-            "services/airflow/build|Dockerfile" \
-            "services/asset-worker/app|Dockerfile" \
-            "services/asset-baker/app|Dockerfile" \
-            "services/backup/init|Dockerfile" \
-            "services/backend/app|Dockerfile" \
-            "services/comfyui/build|Dockerfile" \
-            "services/comfyui/init|Dockerfile" \
-            "services/docling/provider|adapter/Dockerfile" \
-            "services/hermes/init|Dockerfile" \
-            "services/iceberg-rest/build|Dockerfile" \
-            "services/jenkins/build|Dockerfile" \
-            "services/jupyterhub/build|Dockerfile" \
-            "services/lightrag/init|Dockerfile" \
-            "services/local-deep-researcher/build|Dockerfile" \
-            "services/mcp-servers/runtime|../build/Dockerfile" \
-            "services/neo4j/build|Dockerfile" \
-            "services/speech-gate|Dockerfile" \
-            "services/spark/build|Dockerfile" \
-            "services/zeppelin/build|Dockerfile" \
-            "services/label-studio/init|Dockerfile" \
-            "services/langfuse/init|Dockerfile" \
-            "services/litellm/init|Dockerfile" \
-            "services/mlflow|build/Dockerfile" \
-            "services/mlflow/init|Dockerfile" \
-            "services/ollama/pull|Dockerfile" \
-            "services/openclaw/init|Dockerfile" \
-            "services/open-webui/init|Dockerfile"
-          do
+          failed_images=()
+          mapfile -t specs < .github/local-build-contexts.txt
+          for spec in "${specs[@]}"; do
             IFS='|' read -r context dockerfile <<< "$spec"
-            dockerfile_path="$context/$dockerfile"
+            dockerfile_path="$(cd "$context" && realpath "$dockerfile")"
+            dockerfile_path="${dockerfile_path#"$GITHUB_WORKSPACE"/}"
             platforms="linux/amd64 linux/arm64"
             if [ "$context|$dockerfile" = "services/asset-baker/app|Dockerfile" ]; then
               platforms="linux/amd64"
@@ -229,16 +204,27 @@ jobs:
                 image_tag=""
                 continue
               fi
+              # Findings exit 3 and are collected, so one run reports every
+              # image that fails (#1177). Any other non-zero status is Trivy
+              # itself failing, which still stops the job at once.
+              scan_status=0
               trivy image \
                 --image-src docker \
                 --scanners vuln \
                 --severity HIGH,CRITICAL \
                 --ignore-unfixed \
                 --ignorefile .trivyignore.yaml \
-                --exit-code 1 \
+                --exit-code 3 \
                 --no-progress \
                 --timeout 30m \
-                "$image_tag"
+                "$image_tag" || scan_status=$?
+              if [ "$scan_status" -eq 3 ]; then
+                failed_images+=("$context ($platform_tag)")
+                echo "::error title=Local-image findings::$context ($platform_tag) has unexcepted HIGH or CRITICAL findings"
+              elif [ "$scan_status" -ne 0 ]; then
+                echo "::error title=Trivy failed::$context ($platform_tag): trivy exited $scan_status"
+                exit "$scan_status"
+              fi
               echo "::group::Unfixed High/Critical findings (informational)"
               trivy image \
                 --image-src docker \
@@ -259,4 +245,11 @@ jobs:
           if [ "$COVERAGE" = true ]; then
             echo "== COVERAGE summary (local images) =="
             cat "$coverage_lines"
+          fi
+          if [ "${#failed_images[@]}" -gt 0 ]; then
+            {
+              echo "### Local-image findings in ${#failed_images[@]} image(s)"
+              printf -- '- %s\n' "${failed_images[@]}"
+            } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 1
           fi

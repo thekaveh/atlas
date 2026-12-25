@@ -94,7 +94,7 @@ services:
       # Pinning 0.0.0.0 is the standard Next.js-standalone-in-Docker fix and
       # keeps any future in-container or sidecar probe working too.
       HOSTNAME: "0.0.0.0"
-      NEXTAUTH_URL: http://langfuse.localhost:${KONG_HTTP_PORT}
+      NEXTAUTH_URL: ${LANGFUSE_PUBLIC_URL:-http://langfuse.localhost:${KONG_HTTP_PORT}}
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
       # connection_limit caps each Prisma pool. Its default is 2 x CPUs + 1 per
       # process, which took 98 of supabase-db's 100 slots on 24 CPUs (#2435).

@@ -21,8 +21,11 @@ LABEL_STUDIO_SOURCE=disabled
 LABEL_STUDIO_DB_NAME=label_studio
 LABEL_STUDIO_DB_USER=label_studio
 LABEL_STUDIO_USERNAME=admin@atlas.local
+LABEL_STUDIO_PUBLIC_URL=
 MINIO_BUCKET_LABEL_STUDIO=label-studio
 ```
+
+Set `LABEL_STUDIO_PUBLIC_URL` to use Label Studio through a tunnel or LAN hostname, for example `https://label.example.com` (no trailing slash). Without it, a login from that hostname fails the CSRF check.
 
 Track: `ml-eng` (not `data-eng`). Category: `apps`.
 
@@ -32,7 +35,7 @@ When the service is enabled, `supabase-db-init` creates the dedicated Postgres d
 
 - Postgres metadata settings via `DJANGO_DB=default` and `POSTGRE_*`.
 - S3-compatible storage settings via `STORAGE_TYPE=s3`, `STORAGE_AWS_ENDPOINT_URL=http://minio:9000`, and the scoped `MINIO_LABEL_STUDIO_*` credentials.
-- `LABEL_STUDIO_HOST` and `CSRF_TRUSTED_ORIGINS` for the Kong alias.
+- `LABEL_STUDIO_HOST` and `CSRF_TRUSTED_ORIGINS` for the Kong alias, or for `LABEL_STUDIO_PUBLIC_URL` when it is set. The alias stays trusted.
 - `LABEL_STUDIO_USER_TOKEN`, exposed as upstream `USER_TOKEN`, for API/notebook smoke paths.
 
 `SSRF_PROTECTION_ENABLED=true` is set, so a task import from a URL cannot fetch private or internal addresses (other Atlas services, cloud metadata endpoints). Upstream Label Studio 1.23 turns it off by default. The setting does not cover ML backend URLs.

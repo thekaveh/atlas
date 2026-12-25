@@ -421,6 +421,12 @@ sections:
       number: 5.2.63
       title: speech-gate test set
       source: services/speech-gate/testdata/README.md
+    - id: service-local-llm-attach
+      number: 5.2.64
+      title: local-llm-attach
+      source: services/local-llm-attach/README.md
+      diagrams:
+      - service-local-llm-attach
   - id: provider-guides
     number: '5.3'
     title: Provider And Extension Guides
@@ -816,6 +822,8 @@ diagrams:
   master: services/verba/architecture.html
 - id: service-vllm-metal
   master: services/vllm-metal/architecture.html
+- id: service-local-llm-attach
+  master: services/local-llm-attach/architecture.html
 - id: service-weaviate
   master: services/weaviate/architecture.html
 - id: service-zeppelin

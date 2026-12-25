@@ -19,6 +19,7 @@ from scripts.upstream_drift_watch import (
 
 
 ROOT = Path(__file__).resolve().parents[2]
+LOCAL_BUILD_CONTEXTS = ROOT / ".github/local-build-contexts.txt"
 # Anchor every expiry fixture and every validator call to one date. Building a
 # document at import time and comparing it against a fresh call-time value
 # silently shifts the horizon by a day when the suite spans UTC midnight, which
@@ -1352,9 +1353,7 @@ def test_october_advisory_exceptions_cover_only_what_cannot_be_patched() -> None
 
 
 def test_local_final_image_inventory_is_scanned_or_explicitly_excluded() -> None:
-    _, scheduled = _workflow_sources()
-    build_spec = re.compile(r'^\s+"(services/[^"|]+\|[^"|]+)"', re.MULTILINE)
-    scanned = set(build_spec.findall(scheduled))
+    scanned = set(_local_build_specs())
     excluded = set(
         container_security.load_build_exclusions(
             ROOT / ".container-scan-exclusions.yml", today=_TODAY
@@ -1584,16 +1583,19 @@ def test_local_final_image_scans_gate_every_fixable_high_or_critical_finding() -
                 "--severity HIGH,CRITICAL",
                 "--ignore-unfixed",
                 "--ignorefile .trivyignore.yaml",
+                # Both jobs collect findings (exit 3) and fail at the end; any
+                # other Trivy failure stops the job at once.
+                "--exit-code 3",
+                '"$image_tag" || scan_status=$?',
+                'failed_images+=("$context ($platform_tag)")',
+                'exit "$scan_status"',
+                'if [ "${#failed_images[@]}" -gt 0 ]; then',
             )
         )
         for build_scan in build_scans
     )
-    # The required job defers findings (exit 3) to report every image, while
-    # the scheduled fleet scan still stops at the first one.
-    assert ("--exit-code 3" in build_scans[0], "--exit-code 1" in build_scans[1]) == (
-        True,
-        True,
-    )
+    # A finding must not stop either job before the last image (#1177).
+    assert not any("--exit-code 1" in build_scan for build_scan in build_scans)
 
 
 def test_required_image_validation_reclaims_ephemeral_runner_storage() -> None:
@@ -1780,13 +1782,14 @@ def test_container_security_workflow_pins_scanner_and_failure_policy() -> None:
         scan_policy.count("--severity HIGH,CRITICAL"),
         scan_policy.count("--ignorefile .trivyignore.yaml"),
         scan_policy.count("--exit-code 1"),
+        scan_policy.count("--exit-code 3"),
         scan_policy.count("--exit-code 0"),
         local_build_scan.count("trivy image"),
         local_build_scan.count("--ignore-unfixed"),
         "Unfixed High/Critical findings (informational)" in local_build_scan,
     # The second --ignore-unfixed is the coverage dispatch mirroring this
     # gate's unfixed-finding policy (#1289); the gate itself still has one.
-    ) == (3, 3, 2, 1, 2, 2, True)
+    ) == (3, 3, 1, 1, 1, 2, 2, True)
     assert '--platform "$image_platform"' in remote_wrapper
 
 
@@ -1820,19 +1823,23 @@ def test_container_security_workflow_covers_both_image_inventories() -> None:
     assert "max-parallel: 4" in scheduled
 
 
+def _local_build_specs() -> list[str]:
+    """The ``context|dockerfile`` lines that both image workflows read."""
+    return LOCAL_BUILD_CONTEXTS.read_text(encoding="utf-8").splitlines()
+
+
 def test_scheduled_and_required_workflows_build_the_same_local_images() -> None:
-    services_lint, scheduled = _workflow_sources()
-    build_spec = re.compile(r'^\s+"(services/[^"|]+\|[^"|]+)"', re.MULTILINE)
-    assert build_spec.findall(scheduled) == build_spec.findall(services_lint)
+    for source in _workflow_sources():
+        assert source.count("mapfile -t specs < .github/local-build-contexts.txt") == 1
+        assert source.count('for spec in "${specs[@]}"; do') == 1
+        # No second, inline copy of the list.
+        assert re.findall(r'^\s+"services/[^"|]+\|[^"|]+"', source, re.MULTILINE) == []
 
 
-def _workflow_dockerfiles(source: str) -> set[str]:
-    build_spec = re.compile(
-        r'^\s+"(services/[^"|]+)\|([^"|]+)"', re.MULTILINE
-    )
+def _local_build_dockerfiles() -> set[str]:
     return {
         str((ROOT / context / dockerfile).resolve().relative_to(ROOT))
-        for context, dockerfile in build_spec.findall(source)
+        for context, dockerfile in (spec.split("|") for spec in _local_build_specs())
     }
 
 
@@ -1847,8 +1854,4 @@ def test_both_build_workflows_cover_every_tracked_non_gpu_dockerfile() -> None:
         ).stdout.splitlines()
     )
     assert GPU_DOCKERFILE_EXCLUSIONS <= tracked
-    expected = tracked - GPU_DOCKERFILE_EXCLUSIONS
-    services_lint, scheduled = _workflow_sources()
-
-    assert _workflow_dockerfiles(services_lint) == expected
-    assert _workflow_dockerfiles(scheduled) == expected
+    assert _local_build_dockerfiles() == tracked - GPU_DOCKERFILE_EXCLUSIONS
