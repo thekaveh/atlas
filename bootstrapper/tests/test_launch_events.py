@@ -1,12 +1,16 @@
-"""``core.launch_events`` and the Compose-executor seam (#2291)."""
+"""``core.launch_events`` and the Compose-executor seam (#2291, #2284)."""
 
 from __future__ import annotations
 
+import asyncio
 import io
+from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 
+from core import launch_events
 from core.docker_manager import DockerManager
 from core.launch_events import LaunchEvent, SinkWriter, route_prints
 
@@ -126,3 +130,113 @@ def test_a_tui_launch_logs_prints_and_gives_both_seams_back(monkeypatch):
     assert ("a helper printed this", "info") in logged and ("and warned", "warn") in logged
     assert (sys.stdout, sys.stderr) == before
     assert callable(executors[0]) and executors[1:] == [None]
+
+
+# ─── Observed service health (#2284) ─────────────────────────────────
+
+SERVICES = Path(__file__).resolve().parents[2] / "services"
+
+
+def _ps(service, state="running", health="", exit_code=0):
+    return {"Service": service, "State": state, "Health": health, "ExitCode": exit_code}
+
+
+@pytest.mark.parametrize(("ps_rows", "expected"), [
+    ([_ps("web")], "running"),
+    ([_ps("web", health="starting")], "running"),
+    ([_ps("web", health="healthy")], "healthy"),
+    ([_ps("web", health="unhealthy")], "unhealthy"),
+    ([_ps("web", state="restarting")], "unhealthy"),
+    ([_ps("web", state="exited", exit_code=1)], "unhealthy"),
+    ([_ps("web", state="created")], "pending"),
+    ([_ps("other", health="healthy")], "pending"),
+    # A finished one-shot counts for nothing; the worst container wins.
+    ([_ps("web", health="healthy"), _ps("web-init", state="exited")], "healthy"),
+    ([_ps("web", health="healthy"), _ps("web-init", state="exited", exit_code=2)], "unhealthy"),
+    ([_ps("web", health="healthy"), _ps("web-init")], "running"),
+])
+def test_a_row_shows_the_worst_health_of_its_containers(ps_rows, expected):
+    (event,) = launch_events.health_events(ps_rows, {"Web": ("web", "web-init")})
+    assert event == LaunchEvent("service-health", service="Web", health=expected)
+
+
+def test_an_event_changes_only_its_own_row():
+    rows = [SimpleNamespace(name="Web", health="unknown"), SimpleNamespace(name="DB", health="unknown")]
+    launch_events.apply_health_event(rows, LaunchEvent("service-health", service="Web", health="healthy"))
+    assert [row.health for row in rows] == ["healthy", "unknown"]
+
+
+def _poll(monkeypatch, answers, limit=1.0):
+    monkeypatch.setattr(launch_events, "POLL_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr(launch_events, "POLL_LIMIT_SECONDS", limit)
+    events, remaining = [], list(answers)
+
+    async def fetch():
+        return remaining.pop(0) if len(remaining) > 1 else remaining[0]
+
+    asyncio.run(launch_events.poll_service_health(fetch, {"Web": ("web",)}, events.append))
+    return [event.health for event in events], remaining
+
+
+def test_the_poll_reports_each_change_once_and_stops_when_all_are_healthy(monkeypatch):
+    healthy = ([_ps("web", health="healthy")], None)
+    seen, remaining = _poll(monkeypatch, [
+        ([], None), ([_ps("web")], None), ([_ps("web")], None),
+        ([], "docker compose ps failed"), healthy, ([], "polled again"),
+    ])
+    assert seen == ["pending", "running", "healthy"]  # the failed read changed nothing
+    assert remaining == [([], "polled again")]
+
+
+def test_the_poll_stops_at_its_limit(monkeypatch):
+    seen, _remaining = _poll(monkeypatch, [([_ps("web")], None)], limit=0.05)
+    assert seen == ["running"]
+
+
+def _row(name, source, off_track=False):
+    return SimpleNamespace(name=name, source=source, off_track=off_track)
+
+
+def test_rows_map_to_the_containers_that_serve_them():
+    result = launch_events.build_row_containers(SERVICES, [
+        _row("LLM Engine", "ollama-container-cpu"),
+        _row("Redis", "container"),
+        _row("STT Provider", "speaches-container-cpu"),  # not the row's own manifest
+        _row("TTS Provider", "speaches-container-cpu"),  # its manifest has no container
+        _row("ComfyUI", "localhost"),
+        _row("n8n", "disabled"),
+        _row("Weaviate", "container", off_track=True),
+        _row("No Such Row", "container"),
+    ])
+    assert "ollama" in result.pop("LLM Engine")
+    assert "redis" in result.pop("Redis")
+    assert result == {"STT Provider": ("speaches",), "TTS Provider": ("speaches",)}
+
+
+def test_a_health_error_is_a_warning_and_not_a_failed_launch(monkeypatch):
+    """A screen worker that raises marks the whole launch as failed."""
+    events: list[LaunchEvent] = []
+
+    async def run_in_thread(_fn):
+        raise RuntimeError("no daemon")
+
+    asyncio.run(launch_events.watch_service_health(
+        SimpleNamespace(root_dir=SERVICES.parent), [], run_in_thread, events.append,
+    ))
+    assert [(event.kind, event.level) for event in events] == [("log", "warn")]
+    assert "no daemon" in events[0].message
+
+
+def test_the_watch_reads_compose_and_reports_health():
+    events: list[LaunchEvent] = []
+    manager = SimpleNamespace(
+        root_dir=SERVICES.parent, compose_ps_json=lambda: ([_ps("redis", health="healthy")], None),
+    )
+
+    async def run_in_thread(fn):
+        return fn()
+
+    asyncio.run(launch_events.watch_service_health(
+        manager, [_row("Redis", "container")], run_in_thread, events.append,
+    ))
+    assert events == [LaunchEvent("service-health", service="Redis", health="healthy")]

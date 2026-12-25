@@ -221,6 +221,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Docs — a runbook for the `prod` profile (#2285).** [Production profile](operations/production-profile.md) states what `prod` changes, and what you must add for TLS, sign-up, email and administrative access.
 - **Bootstrapper — the pre-launch summary shows the login of each published port (#2286).** The `--no-tui` table has an `AUTH` column: `login`, `api-key`, `none` or `unknown`. The data is in `bootstrapper/services/port_auth.yml`. The access table is corrected too: Speaches needs its key.
 - **Langfuse — ClickHouse no longer writes `system.trace_log` (#2452).** The memory profiler filled it with about 3 GB a day on a consumer stack. An existing table gets no new rows, and its old rows expire within 7 days. `services/langfuse/README.md` has the statement that frees the space at once.
+- **Wizard — the service table shows observed health during a launch (#2284).** Once the containers start, a new column reads `docker compose ps` every 5 seconds and shows `pending`, `running`, `healthy` or `unhealthy`. `—` means not observed. The value never comes from the configured source, and an error in the column does not change the launch result.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
