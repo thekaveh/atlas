@@ -72,6 +72,10 @@ spec.loader.exec_module(init)
 mr = init._load_catalog_module("model_resolver")
 actives = mr.active_models({})
 assert actives, "active_models({}) returned empty"
+# The price reader (#2437) loads the same way, and only when a price is set.
+os.environ["OLLAMA_CUSTOM_MODEL_PRICES"] = (
+    '{"m:1": {"input_cost_per_token": 1, "output_cost_per_token": 2}}')
+assert init._ollama_price_lookup()("m:1") == {"input_cost_per_token": 1, "output_cost_per_token": 2}
 print("OK", len(actives))
 """
 

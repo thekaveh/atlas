@@ -144,7 +144,7 @@ Three limits apply:
 
 Docling and Parakeet calls need a bearer token (§4.2). Runnable examples are in the sample notebooks (§5): `01_litellm_basics.ipynb`, `02_langchain_rag.ipynb`, `03_neo4j_graphs.ipynb` and `09_spark_connect.ipynb`.
 
-For the advanced Iceberg/Spark validation flow (`MERGE INTO`, `VERSION AS OF`, Structured Streaming, table maintenance), see `12_iceberg_advanced_sql.ipynb`. You can also run `scripts/smoke-iceberg-advanced-sql.sh spark-connect` from the repository root. The [Iceberg advanced smoke](../../docs/operations/iceberg-advanced-smoke.md) page has the full contract.
+For the advanced Iceberg/Spark validation flow (`MERGE INTO`, `VERSION AS OF`, Structured Streaming, table maintenance), see `12_iceberg_advanced_sql.ipynb`. You can also run `scripts/smoke-iceberg-advanced-sql.sh spark-connect` from the repository root. The notebook drops its tables at the end. A MinIO expiry rule removes its streaming files after a day (`MINIO_ICEBERG_SMOKE_RETENTION_DAYS`). The [Iceberg advanced smoke](../../docs/operations/iceberg-advanced-smoke.md) page has the full contract.
 
 For a small local JSON ingestion example, use the optional [dlt and DuckDB recipe](../../docs/operations/dlt-duckdb.md). It demonstrates incremental updates, schema evolution and load recovery in a separate Python 3.12 environment.
 

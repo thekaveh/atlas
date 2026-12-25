@@ -114,9 +114,11 @@ services:
       ADMIN_NAME: ${OPEN_WEB_UI_ADMIN_NAME:-Admin}
       TOOLS_DIR: /tools
       FUNCTIONS_DIR: /functions
+      OPEN_WEB_UI_ENABLE_IMAGE_GENERATION: ${OPEN_WEB_UI_ENABLE_IMAGE_GENERATION:-false}
     volumes:
       - ./extras/tools:/tools:ro
       - ./extras/functions:/functions:ro
+      - ./extras/workflows:/workflows:ro
     networks:
       - backend-network
 

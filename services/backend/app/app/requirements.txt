@@ -43,7 +43,7 @@ PyJWT>=2.15.1
 passlib>=1.7.4
 
 # AI/ML
-chonkie>=1.7.0,<2
+chonkie[model2vec]>=1.7.0,<2
 # GHSA-95ww-475f-pr4f / PYSEC-2026-3046 affect Ragas' multimodal URL/file helper
 # (SSRF). Ragas 0.4.4 (final) carries the fix; pip-audit reports 0.4.3 vulnerable
 # and 0.4.4 clean. Atlas exposes only the four text collection metrics guarded by

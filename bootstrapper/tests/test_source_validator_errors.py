@@ -66,6 +66,15 @@ def test_vllm_metal_only_is_a_valid_litellm_upstream(env_with_overrides):
     assert any("no upstream" in e for e in v.validation_errors)
 
 
+def test_an_attached_host_server_is_a_valid_litellm_upstream(env_with_overrides):
+    """LM Studio or llama-server alone is an upstream too (#1211)."""
+    v = _validator(env_with_overrides({}))
+    assert v._validate_litellm_has_upstream({
+        "LLM_PROVIDER_SOURCE": "none",
+        "LOCAL_LLM_ATTACH_SOURCE": "localhost",
+    }) is True
+
+
 def test_cloud_key_auto_disable_write_failure_is_validation_error(tmp_path, monkeypatch):
     from utils.source_override_manager import SourceOverrideManager
 

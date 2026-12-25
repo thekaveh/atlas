@@ -73,7 +73,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 
@@ -459,7 +459,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 
@@ -508,7 +508,7 @@ jobs:
           # deliberately. This uv renders the committed lock exports that the
           # lock checks compare, and matches the backend builder's `uv==` pin
           # in services/backend/app/Dockerfile. The Local Deep Researcher
-          # image pins uv 0.11.33 on purpose (GHSA-4w2j-m93h-cj5j, #1002);
+          # image pins uv 0.13.4 on purpose (GHSA-hq85-5cpj-mr62, #1002);
           # do not sync that pin with this one.
           version: "0.11.19"
 
@@ -755,35 +755,8 @@ jobs:
           trap cleanup_loaded_image EXIT
           image_index=0
           failed_images=()
-          for spec in \
-            "services/airflow/build|Dockerfile" \
-            "services/asset-worker/app|Dockerfile" \
-            "services/asset-baker/app|Dockerfile" \
-            "services/backup/init|Dockerfile" \
-            "services/backend/app|Dockerfile" \
-            "services/comfyui/build|Dockerfile" \
-            "services/comfyui/init|Dockerfile" \
-            "services/docling/provider|adapter/Dockerfile" \
-            "services/hermes/init|Dockerfile" \
-            "services/iceberg-rest/build|Dockerfile" \
-            "services/jenkins/build|Dockerfile" \
-            "services/jupyterhub/build|Dockerfile" \
-            "services/lightrag/init|Dockerfile" \
-            "services/local-deep-researcher/build|Dockerfile" \
-            "services/mcp-servers/runtime|../build/Dockerfile" \
-            "services/neo4j/build|Dockerfile" \
-            "services/speech-gate|Dockerfile" \
-            "services/spark/build|Dockerfile" \
-            "services/zeppelin/build|Dockerfile" \
-            "services/label-studio/init|Dockerfile" \
-            "services/langfuse/init|Dockerfile" \
-            "services/litellm/init|Dockerfile" \
-            "services/mlflow|build/Dockerfile" \
-            "services/mlflow/init|Dockerfile" \
-            "services/ollama/pull|Dockerfile" \
-            "services/openclaw/init|Dockerfile" \
-            "services/open-webui/init|Dockerfile"
-          do
+          mapfile -t specs < .github/local-build-contexts.txt
+          for spec in "${specs[@]}"; do
             IFS='|' read -r context dockerfile <<< "$spec"
             dockerfile_path="$(cd "$context" && realpath "$dockerfile")"
             dockerfile_path="${dockerfile_path#"$GITHUB_WORKSPACE"/}"

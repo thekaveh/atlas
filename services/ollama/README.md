@@ -134,6 +134,7 @@ The `unpullable-models` doctor check names any declared tag that is missing.
 |---|---|---|
 | `OLLAMA_USER_MODELS` | Single unified Ollama models multi-select. | `model_resolver` (active set from YAML catalogs + env, used by `litellm-init`); `ollama-pull` for container sources; the bootstrapper's host pull for `ollama-localhost`. |
 | `OLLAMA_CUSTOM_MODELS` | Wizard "additional models to pull" text step. | `model_resolver` (merged into active set); `ollama-pull` for container sources; the bootstrapper's host pull for `ollama-localhost`. |
+| `OLLAMA_CUSTOM_MODEL_PRICES` | Prices in a consumer's `model_sidecars.ollama` ([Consumer Manifest Reference §6.1](../../docs/reference/consumer-manifest.md#61-prices-for-local-models)). | `litellm-init`, for the cost that LiteLLM reports. Model pulls do not read it. |
 
 ## 6. Capabilities & limitations
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -516,8 +519,6 @@ def test_lakehouse_spark_submit_smoke_dag_prepares_assets_and_submits_s3a_jar() 
     assert "ATLAS_LAKEHOUSE_SMOKE_JAR_PATH" in body
     assert "java_class=LAKEHOUSE_SMOKE_CLASS" in body
     assert "deploy_mode=DEPLOY_MODE" in body
-    assert 'os.environ.get("MINIO_SPARK_ACCESS_KEY", "")' in body
-    assert '"MINIO_ICEBERG_ACCESS_KEY", ""' in body
     # Event logs go to the configurable history bucket, not a literal.
     assert 'os.environ.get("MINIO_BUCKET_SPARK_HISTORY", "spark-history")' in body
     assert '"s3a://spark-history/"' not in body
@@ -525,14 +526,53 @@ def test_lakehouse_spark_submit_smoke_dag_prepares_assets_and_submits_s3a_jar() 
         "spark.eventLog.enabled",
         "spark.eventLog.dir",
         "spark.hadoop.fs.s3a.endpoint",
-        "spark.driverEnv.AWS_ACCESS_KEY_ID",
+        "spark.driverEnv.AWS_ENDPOINT_URL_S3",
         "spark.executorEnv.AWS_ENDPOINT_URL_S3",
         "spark.sql.catalog.lakehouse.uri",
         "spark.sql.catalog.lakehouse.warehouse",
-        "spark.sql.catalog.lakehouse.s3.access-key-id",
-        "spark.sql.catalog.lakehouse.s3.secret-access-key",
     ]:
         assert expected in body
+
+
+def _smoke_spark_conf(supplied: dict[str, str]) -> dict[str, str]:
+    """Evaluate the DAG's real spark_conf without importing Airflow."""
+    body = ast.parse(DAG.read_text(encoding="utf-8")).body
+    end = next(
+        i for i, node in enumerate(body)
+        if isinstance(node, ast.Assign) and node.targets[0].id == "spark_conf"
+    )
+    settings = [node for node in body[: end + 1] if isinstance(node, ast.Assign)]
+    namespace = {
+        "os": SimpleNamespace(environ=supplied), "Path": Path, "timedelta": timedelta,
+    }
+    exec(compile(ast.Module(settings, []), str(DAG), "exec"), namespace)
+    return namespace["spark_conf"]
+
+
+def test_smoke_dag_conf_holds_no_secret_keys() -> None:
+    # Every conf entry reaches the spark-submit and driver command lines, which
+    # any host user can read with `docker top` (#2307).
+    text = DAG.read_text(encoding="utf-8")
+    block = text.split("\nspark_conf = {\n", 1)[1].split("\n}\n", 1)[0]
+    # AWS_REGION and AWS_ENDPOINT_URL_S3 stay: they are not credentials.
+    for marker in ("secret", "access.key", "access-key", "AWS_ACCESS", "AWS_SECRET"):
+        assert marker not in block
+
+    supplied = {
+        f"MINIO_{owner}_{kind}_KEY": f"canary-{owner}-{kind}"
+        for owner in ("SPARK", "ICEBERG") for kind in ("ACCESS", "SECRET")
+    }
+    conf = _smoke_spark_conf(supplied)
+    assert conf["spark.sql.catalog.lakehouse.s3.endpoint"] == "http://minio:9000"
+    assert not [item for item in conf.items() if "canary-" in "".join(item)]
+
+
+def test_spark_key_reaches_every_bucket_the_smoke_dag_uses() -> None:
+    # The driver and executors use the worker's MINIO_SPARK_* key (#2307).
+    init = (ROOT / "services" / "minio" / "init" / "scripts" / "init-minio.sh").read_text()
+    spark_entry = next(line for line in init.splitlines() if line.startswith("spark:"))
+    for bucket in ("SPARK_HISTORY", "ICEBERG_LAKEHOUSE", "ICEBERG_JARS", "ICEBERG_LANDING"):
+        assert f"MINIO_BUCKET_{bucket}" in spark_entry
 
 
 def test_airflow_docs_describe_s3a_spark_submit_validation_path() -> None:

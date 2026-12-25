@@ -249,13 +249,14 @@ Realtime connects as `SUPABASE_REALTIME_DB_USER` (`atlas_realtime`). That role o
 
 Streaming reads the replication slot. RLS checks run as the subscriber role, so a subscribed table is granted to that role, not to Realtime. Atlas grants Realtime no membership in `anon`, `authenticated` or `service_role`, so `SET ROLE` to them is refused (checked 2026-11-27). RLS-checked subscriptions need that decided separately.
 
-`05-scoped-roles.sh` revokes the bulk `SELECT` on `public` that earlier installs hold, on every run. The `studio_role` and `anon`/`authenticated` grants are not part of this change.
+`05-scoped-roles.sh` revokes the bulk `SELECT` on `public` that earlier installs hold, on every run. The `anon`/`authenticated` grants are not part of this change.
 
 ### 4.6. Studio Dashboard
 
 - **Protected access**: `http://supabase-studio.localhost:${KONG_HTTP_PORT}`
 - **Direct access**: none. Studio has no application authentication. Its pg-meta proxy accepts form-encoded POSTs that a web page can send cross-site. A loopback port would let any page open in your browser run SQL, so Studio is not published on the host. `SUPABASE_STUDIO_PORT` stays reserved but is not bound.
 - **Purpose**: Web-based database management interface
+- **Database identities**: the SQL editor, the table editor and the Authentication page run as `SUPABASE_META_DB_USER` (`atlas_meta`). `SUPABASE_STUDIO_DB_USER` (`atlas_studio_readonly`) runs only the read-only queries of Studio's MCP endpoint (`/api/mcp?read_only=true`). It reads `public`, `realtime`, `storage`, `n8n` and `lightrag`. It cannot read `auth`, which holds password hashes and refresh tokens. `05-scoped-roles.sh` revokes the `auth` grants of earlier installs on every run.
 - **Credentials**: `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` protect the Kong `supabase-studio.localhost` route (default user `kong_admin`; the password is auto-generated on first `./start.sh`). Studio is reached only through that route.
 - **Features**:
   - Database schema visualization

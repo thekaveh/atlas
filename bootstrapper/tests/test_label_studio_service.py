@@ -178,8 +178,11 @@ def test_label_studio_compose_contract() -> None:
     assert env["POSTGRE_PASSWORD"] == "${LABEL_STUDIO_DB_PASSWORD:?LABEL_STUDIO_DB_PASSWORD is required}"
     assert env["POSTGRE_HOST"] == "supabase-db"
     assert env["POSTGRE_PORT"] == "5432"
-    assert env["LABEL_STUDIO_HOST"] == "http://label-studio.localhost:${KONG_HTTP_PORT:-63000}"
-    assert env["CSRF_TRUSTED_ORIGINS"] == "http://label-studio.localhost:${KONG_HTTP_PORT:-63000}"
+    alias = "http://label-studio.localhost:${KONG_HTTP_PORT:-63000}"
+    assert env["LABEL_STUDIO_HOST"] == f"${{LABEL_STUDIO_PUBLIC_URL:-{alias}}}"
+    assert env["CSRF_TRUSTED_ORIGINS"] == (
+        alias + "${LABEL_STUDIO_PUBLIC_URL:+,${LABEL_STUDIO_PUBLIC_URL}}"
+    )
     assert env["USERNAME"] == "${LABEL_STUDIO_USERNAME:-admin@atlas.local}"
     assert env["PASSWORD"] == "${LABEL_STUDIO_PASSWORD}"
     assert env["USER_TOKEN"] == "${LABEL_STUDIO_USER_TOKEN}"

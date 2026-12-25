@@ -88,6 +88,9 @@ env:
     default: ""
     secret: true
     description: "n8n public-API key (n8n CE issues these only via the UI: Settings → n8n API). Consumed by the backend's /workflows endpoints; while empty those endpoints currently return backend errors from failed upstream n8n calls."
+  - name: N8N_PUBLIC_URL
+    default: ""
+    description: "Public URL of n8n behind a tunnel or LAN hostname; n8n builds editor, webhook, form and approval links from it. One URL without a trailing slash. Empty uses the n8n.localhost Kong alias."
   - name: N8N_HOST
     description: "Not interpolated: the n8n compose fragment sets N8N_HOST=n8n.localhost directly."
     default: "n8n.localhost"

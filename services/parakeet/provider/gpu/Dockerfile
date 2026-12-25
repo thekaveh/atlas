@@ -5,8 +5,18 @@ WORKDIR /app
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/*
+
+# The emSign ECC Root CA - G3 root is distrusted (GHSA-6q48-6c7w-9gw2, #1905).
+# Newer ca-certificates already disable it. Disable it here for older ones, and
+# fail the build if it stays enabled (#2111).
+RUN if grep -q '^mozilla/emSign_ECC_Root_CA_-_G3.crt$' /etc/ca-certificates.conf; then \
+      sed -i 's|^mozilla/emSign_ECC_Root_CA_-_G3.crt$|!mozilla/emSign_ECC_Root_CA_-_G3.crt|' /etc/ca-certificates.conf; \
+    fi \
+    && update-ca-certificates --fresh \
+    && ! grep -q '^mozilla/emSign_ECC_Root_CA_-_G3.crt$' /etc/ca-certificates.conf
 
 # Copy requirements
 COPY gpu/requirements.txt /app/requirements.txt

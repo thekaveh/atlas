@@ -10,6 +10,7 @@ import importlib.util
 import io
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -129,11 +130,20 @@ def test_the_winner_line_names_an_existing_env_variable(compare):
 
 
 def test_command_writes_the_record_and_prints_the_env_line(compare, monkeypatch, tmp_path, capsys):
+    # Equal scores leave latency as the tie-break, so the clock must be fixed:
+    # a scheduler stall of 1 ms on a real clock changes the winner.
+    clock, gateway = SimpleNamespace(now=0.0), Gateway()
+
+    def timed_gateway(method, path, body=None):
+        clock.now += {"slow": 0.02, "fast": 0.01}[body["model"]]
+        return gateway(method, path, body)
+
+    monkeypatch.setattr(compare.regress, "time", SimpleNamespace(perf_counter=lambda: clock.now))
     monkeypatch.setenv("ATLAS_LITELLM_HOST_ENDPOINT", "http://localhost:63040")
-    monkeypatch.setattr(compare.regress, "http_client", lambda *_args: Gateway())
+    monkeypatch.setattr(compare.regress, "http_client", lambda *_args: timed_gateway)
     out = tmp_path / "compare.json"
-    assert compare.main(["--models", "a", "b", "--max-requests", "40", "--out", str(out)]) == 0
+    assert compare.main(["--models", "slow", "fast", "--max-requests", "40", "--out", str(out)]) == 0
     record = compare.json.loads(out.read_text(encoding="utf-8"))
     assert record["gateway"] == "http://localhost:63040" and record["evaluator"] is None
-    assert len(record["rows"]) == 20 and record["winner"] == "a"
-    assert "LITELLM_DEFAULT_MODEL=a" in capsys.readouterr().out
+    assert len(record["rows"]) == 20 and record["winner"] == "fast"
+    assert "LITELLM_DEFAULT_MODEL=fast" in capsys.readouterr().out

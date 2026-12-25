@@ -45,6 +45,7 @@ services:
       LLM_PROVIDER_SOURCE: ${LLM_PROVIDER_SOURCE:-ollama-container-cpu}
       OLLAMA_USER_MODELS: ${OLLAMA_USER_MODELS:-}
       OLLAMA_CUSTOM_MODELS: ${OLLAMA_CUSTOM_MODELS:-}
+      OLLAMA_CUSTOM_MODEL_PRICES: ${OLLAMA_CUSTOM_MODEL_PRICES:-}
       OLLAMA_AUTO_IMPORT_LOCAL_MODELS: ${OLLAMA_AUTO_IMPORT_LOCAL_MODELS:-true}
       LITELLM_OPENAI_ENABLED: ${LITELLM_OPENAI_ENABLED:-false}
       LITELLM_ANTHROPIC_ENABLED: ${LITELLM_ANTHROPIC_ENABLED:-false}
@@ -74,6 +75,13 @@ services:
       VLLM_METAL_SOURCE: ${VLLM_METAL_SOURCE:-disabled}
       VLLM_METAL_ENDPOINT: ${VLLM_METAL_ENDPOINT:-}
       VLLM_METAL_MODEL: ${VLLM_METAL_MODEL:-}
+      # Attached host LLM server (#1211) — init.py registers it only when
+      # LOCAL_LLM_ATTACH_SOURCE=localhost and a model is set. init reads only
+      # whether the key is set; the litellm server resolves its value.
+      LOCAL_LLM_ATTACH_SOURCE: ${LOCAL_LLM_ATTACH_SOURCE:-disabled}
+      LOCAL_LLM_ATTACH_ENDPOINT: ${LOCAL_LLM_ATTACH_ENDPOINT:-}
+      LOCAL_LLM_ATTACH_MODEL: ${LOCAL_LLM_ATTACH_MODEL:-}
+      LOCAL_LLM_ATTACH_API_KEY: ${LOCAL_LLM_ATTACH_API_KEY:-}
       # fal.ai text→image passthrough (#515) — init.py's fal_model_entry()
       # returns None unless FAL_SOURCE=enabled with FAL_API_KEY + FAL_MODEL set,
       # so litellm-init needs these to decide whether to register the `fal-image`
@@ -170,6 +178,9 @@ services:
       # which the proxy resolves at request time. Sourced from the operator's
       # FAL_API_KEY; harmless (unused) when fal is disabled.
       FAL_AI_API_KEY: ${FAL_API_KEY:-}
+      # Attached host LLM server (#1211) — its row references
+      # ``os.environ/LOCAL_LLM_ATTACH_API_KEY`` when the key is set.
+      LOCAL_LLM_ATTACH_API_KEY: ${LOCAL_LLM_ATTACH_API_KEY:-}
       # Langfuse gateway tracing — litellm-init adds success_callback and
       # failure_callback: ["langfuse"] only when LANGFUSE_SOURCE=container. These env vars are
       # harmless when the callback is absent.

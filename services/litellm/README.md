@@ -30,6 +30,9 @@ Consumers ──► litellm:4000 ──► Ollama / vLLM Metal / Cloud providers
 - **vLLM Metal** is an independent managed-host choice:
   - `VLLM_METAL_SOURCE=managed-localhost` — native Apple-silicon vLLM upstream
   - `VLLM_METAL_SOURCE=disabled` — default
+- **Local LLM (attach)** registers a host server that you run yourself:
+  - `LOCAL_LLM_ATTACH_SOURCE=localhost` — for example LM Studio or `llama-server`
+  - `LOCAL_LLM_ATTACH_SOURCE=disabled` — default
 - **Cloud providers** are independent toggles (each `enabled` / `disabled`):
   - `CLOUD_OPENAI_SOURCE` (requires `OPENAI_API_KEY`)
   - `CLOUD_ANTHROPIC_SOURCE` (requires `ANTHROPIC_API_KEY`)
@@ -115,7 +118,7 @@ At selection and warm repair, memory dimensions use the first active alias from 
 
 `volumes/litellm/config.yaml` is rebuilt on every run, so direct edits there are overwritten. Per-provider routing rules baked into `litellm-init`:
 
-- **Ollama** rows: `model: ollama/<name>`, `api_base: $LITELLM_OLLAMA_UPSTREAM`. `render_model_list` registers **two** aliases per Ollama model: `ollama/<name>` and the bare `<name>`. Chat models use the `ollama_chat/` adapter and embeddings use `ollama/` (§7).
+- **Ollama** rows: `model: ollama/<name>`, `api_base: $LITELLM_OLLAMA_UPSTREAM`. `render_model_list` registers **two** aliases per Ollama model: `ollama/<name>` and the bare `<name>`. Chat models use the `ollama_chat/` adapter and embeddings use `ollama/` (§7). When a consumer sets a price for the model, both aliases carry it in `model_info`.
 - **OpenAI** rows: `model: openai/<name>`, `api_key: $OPENAI_API_KEY`.
 - **Anthropic** rows: `model: anthropic/<name>`, `api_key: $ANTHROPIC_API_KEY`.
 - **OpenRouter** rows: `model: openrouter/<name>`, `api_key: $OPENROUTER_API_KEY`.
@@ -130,6 +133,7 @@ The wizard's multiselect choices persist as comma-separated lists in `.env` so t
 |---|---|---|
 | `OLLAMA_USER_MODELS` | The Ollama models multiselect ([Ollama §5](../ollama/README.md)). | `model_resolver` computes the active set (every source); `ollama-pull` then pulls those models for container sources. |
 | `OLLAMA_CUSTOM_MODELS` | Ollama "additional models to pull" free-text step. | Merged into the active set by `model_resolver` for every Ollama source. `ollama-pull` fetches them for container sources. For `ollama-localhost`, the bootstrapper pulls `OLLAMA_USER_MODELS` ∪ `OLLAMA_CUSTOM_MODELS` onto the host daemon at every start. |
+| `OLLAMA_CUSTOM_MODEL_PRICES` | Prices in a consumer's `model_sidecars.ollama` ([Consumer Manifest Reference §6.1](../../docs/reference/consumer-manifest.md#61-prices-for-local-models)). | JSON with a per-token input and output price for each model. `litellm-init` ignores an invalid entry and logs a warning. Blank means that local models report no cost. |
 | `OPENAI_USER_MODELS` | OpenAI multiselect (after live `/v1/models` fetch). | `model_resolver` activates matching catalog entries; names not in the curated catalog are synthesized with generic capability defaults. |
 | `ANTHROPIC_USER_MODELS` | Anthropic multiselect (after live `/v1/models` fetch). | Same synthesize-on-missing handling as OpenAI. |
 | `OPENROUTER_USER_MODELS` | OpenRouter multiselect (after live `/api/v1/models` fetch). | Same synthesize-on-missing handling. |
@@ -336,6 +340,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 | redis | data |
 | supabase | data |
 | cloud-providers | llm |
+| local-llm-attach | llm |
 | ollama | llm |
 | tei-reranker | llm |
 | vllm-metal | llm |

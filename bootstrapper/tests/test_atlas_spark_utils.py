@@ -10,7 +10,7 @@ Tests three functions:
 
 The mock hook faithfully represents the shipped SparkSubmitHook API (#876, #880):
 - ``__init__`` does NOT accept ``application``.
-- ``submit(application)`` returns None.
+- ``submit(application, **kwargs)`` returns None and passes kwargs to Popen.
 - ``_process_spark_submit_log(lines)`` is called during submit.
 - ``_driver_id`` stays None when ``_should_track_driver_status`` is False.
 - ``_should_track_driver_status`` is an attribute (overridable).
@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 import pytest
+import yaml
 
 _MOD_PATH = (
     Path(__file__).resolve().parents[2]
@@ -61,7 +63,7 @@ def _make_mock_hook(
 ):
     """Mock SparkSubmitHook matching the shipped API (#876, #880):
     _should_track_driver_status starts True; _driver_id stays None (the provider
-    only sets it on the tracking path, which we disable); submit(application)
+    only sets it on the tracking path, which we disable); submit(application, env=...)
     calls _process_spark_submit_log then returns None."""
     hook = MagicMock()
     hook._should_track_driver_status = True
@@ -70,7 +72,7 @@ def _make_mock_hook(
 
     lines = log_lines if log_lines is not None else _LOG_LINES
 
-    def _submit(app):
+    def _submit(app, **popen_kwargs):
         hook._process_spark_submit_log(iter(lines))
         if submit_raises:
             raise submit_raises
@@ -194,6 +196,70 @@ def test_submit_falls_back_to_hook_driver_id_if_log_misses():
     assert "driver-fallback-0000" in m.call_args[0][0]
 
 
+# ─── environment of spark-submit (#2441) ───────────────────────────────
+
+_SCHEDULER_ENV = yaml.safe_load(
+    (_MOD_PATH.parents[1] / "compose.yml").read_text(encoding="utf-8")
+)["services"]["airflow-scheduler"]["environment"]
+
+
+def _submitted_env(environ: dict[str, str]) -> dict[str, str]:
+    hook = _make_mock_hook()
+    with patch.dict(os.environ, environ, clear=True), patch(
+        "urllib.request.urlopen", return_value=_mock_response(_FINISHED)
+    ):
+        submit_and_confirm_via_rest(hook, "app.jar")
+    return hook.submit.call_args.kwargs["env"]
+
+
+def test_submit_passes_only_the_listed_variables():
+    listed = {
+        "PATH": "/bin", "JAVA_HOME": "/java", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+        "SPARK_HOME": "/spark", "HADOOP_CONF_DIR": "/hadoop",
+    }
+    task = {"AIRFLOW_CTX_DAG_ID": "x", "_AIRFLOW_PROCESS_CONTEXT": "client", "HOME": "/home/airflow",
+            "AWS_SECRET_ACCESS_KEY": "x", "MY_SPARK_TOKEN": "x"}
+    scheduler = {name: "x" for name in _SCHEDULER_ENV if not name.startswith("SPARK_")}
+    assert _submitted_env({**scheduler, **task, **listed}) == listed
+
+
+def test_no_compose_secret_of_the_scheduler_reaches_the_driver():
+    # A new SPARK_* or HADOOP_* variable reaches every driver, so review it here.
+    assert "AIRFLOW__CORE__FERNET_KEY" in _SCHEDULER_ENV
+    passed = _submitted_env({name: "x" for name in _SCHEDULER_ENV})
+    assert set(passed) == {"SPARK_MASTER_URL", "SPARK_KAFKA_BOOTSTRAP_SERVERS"}
+
+
+class _ProviderEnvHook:
+    """The env handling of the provider's SparkSubmitHook 5.6.0, nothing else."""
+
+    def __init__(self, env_vars: dict[str, str], deploy_mode: str):
+        self._env_vars, self._deploy_mode, self._env = env_vars, deploy_mode, None
+        self._driver_id, self.popen_env = _DRIVER_ID, None
+
+    def submit(self, application="", **kwargs):
+        if self._env_vars and self._deploy_mode == "cluster":
+            raise ValueError("SparkSubmitHook env_vars is not supported in standalone-cluster mode.")
+        self._env = self._env_vars
+        if self._env:
+            kwargs["env"] = {**os.environ, **self._env}
+        self.popen_env = kwargs["env"]
+
+
+def test_env_vars_still_win_in_client_mode():
+    hook = _ProviderEnvHook({"JOB": "1"}, "client")
+    with patch.dict(os.environ, {"PATH": "/bin", "OTHER": "2"}, clear=True), patch(
+        "urllib.request.urlopen", return_value=_mock_response(_FINISHED)
+    ):
+        submit_and_confirm_via_rest(hook, "app.jar")
+    assert hook.popen_env == {"PATH": "/bin", "OTHER": "2", "JOB": "1"}
+
+
+def test_env_vars_are_still_refused_in_cluster_mode():
+    with pytest.raises(ValueError, match="not supported in standalone-cluster mode"):
+        submit_and_confirm_via_rest(_ProviderEnvHook({"JOB": "1"}, "cluster"), "app.jar")
+
+
 def test_rest_confirming_hook_routes_submit_and_kill(monkeypatch):
     assert RestConfirmingSparkHook is not None
     inner = MagicMock()
@@ -294,7 +360,7 @@ def test_reused_wrapper_failure_does_not_kill_previous_submission(monkeypatch):
     wrapped = RestConfirmingSparkHook(hook)
     assert wrapped.submit("first.jar") == _DRIVER_ID
 
-    def fail_before_driver(application):
+    def fail_before_driver(application, **popen_kwargs):
         hook._process_spark_submit_log(iter(["failed before driver registration"]))
         raise RuntimeError("owned pre-driver failure")
 

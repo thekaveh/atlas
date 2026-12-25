@@ -1889,7 +1889,7 @@ services:
       CLICKHOUSE_PASSWORD: ''
       CLICKHOUSE_URL: http://langfuse-clickhouse:8123
       CLICKHOUSE_USER: clickhouse
-      DATABASE_URL: postgresql://langfuse:atlas-db-password@supabase-db:5432/langfuse
+      DATABASE_URL: postgresql://langfuse:atlas-db-password@supabase-db:5432/langfuse?connection_limit=5
       ENCRYPTION_KEY: ''
       HOSTNAME: 0.0.0.0
       LANGFUSE_INIT_ORG_ID: atlas
@@ -1975,7 +1975,7 @@ services:
       CLICKHOUSE_PASSWORD: ''
       CLICKHOUSE_URL: http://langfuse-clickhouse:8123
       CLICKHOUSE_USER: clickhouse
-      DATABASE_URL: postgresql://langfuse:atlas-db-password@supabase-db:5432/langfuse
+      DATABASE_URL: postgresql://langfuse:atlas-db-password@supabase-db:5432/langfuse?connection_limit=5
       ENCRYPTION_KEY: ''
       HOSTNAME: 0.0.0.0
       LANGFUSE_INIT_ORG_ID: atlas
@@ -2227,6 +2227,7 @@ services:
       LANGFUSE_SECRET_KEY: ''
       LIGHTRAG_API_KEY: ''
       LITELLM_MASTER_KEY: ''
+      LOCAL_LLM_ATTACH_API_KEY: ''
       OPENAI_API_KEY: ''
       OPENROUTER_API_KEY: ''
       OTEL_ENDPOINT: ''
@@ -2315,8 +2316,13 @@ services:
       LITELLM_OPENAI_ENABLED: 'false'
       LITELLM_OPENROUTER_ENABLED: 'false'
       LLM_PROVIDER_SOURCE: ollama-container-cpu
+      LOCAL_LLM_ATTACH_API_KEY: ''
+      LOCAL_LLM_ATTACH_ENDPOINT: ''
+      LOCAL_LLM_ATTACH_MODEL: ''
+      LOCAL_LLM_ATTACH_SOURCE: disabled
       OLLAMA_AUTO_IMPORT_LOCAL_MODELS: 'true'
       OLLAMA_CUSTOM_MODELS: ''
+      OLLAMA_CUSTOM_MODEL_PRICES: ''
       OLLAMA_USER_MODELS: qwen3.8:latest,nomic-embed-text,qwen3-embedding:0.6b
       OPENAI_API_KEY: ''
       OPENAI_USER_MODELS: ''
@@ -3359,6 +3365,7 @@ services:
       ADMIN_PASSWORD: admin
       DATABASE_URL: postgresql://atlas_open_webui:atlas-db-password@supabase-db:5432/postgres
       FUNCTIONS_DIR: /functions
+      OPEN_WEB_UI_ENABLE_IMAGE_GENERATION: 'true'
       TOOLS_DIR: /tools
       WEBUI_SECRET_KEY: secret
       WEBUI_URL: http://open-web-ui:8080
@@ -3374,6 +3381,11 @@ services:
     - type: bind
       source: '{REPO_ROOT}/services/open-webui/extras/functions'
       target: /functions
+      read_only: true
+      bind: {}
+    - type: bind
+      source: '{REPO_ROOT}/services/open-webui/extras/workflows'
+      target: /workflows
       read_only: true
       bind: {}
   openclaw-gateway:

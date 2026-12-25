@@ -58,6 +58,16 @@ def is_host_alias_route(route: Dict[str, Any]) -> bool:
     )
 
 
+def _served_hosts(services: list[Dict[str, Any]]) -> frozenset[str]:
+    """Every host that some route of these services names."""
+    return frozenset(
+        host
+        for service in services
+        for route in service.get('routes') or []
+        for host in route.get('hosts') or []
+    )
+
+
 def _basic_auth_hosts(services: list[Dict[str, Any]]) -> frozenset[str]:
     """Hosts whose route or service requires the dashboard-user basic-auth."""
     hosts: set[str] = set()
@@ -606,6 +616,9 @@ class KongConfigGenerator:
         # to swallow every unaliased `*.localhost` request.
         services.extend(self.get_alias_only_services())
 
+        # Consumer-declared routes come last, so they cannot take a built-in host.
+        services.extend(self.generate_consumer_gateway_services(services))
+
         # Atlas product entrypoint at http://localhost:${KONG_HTTP_PORT}/,
         # emitted first as before. It is BUILT last so its per-card auth note
         # reads which hosts these routes actually gate with the dashboard-user
@@ -695,6 +708,39 @@ class KongConfigGenerator:
     # Streaming LLM upstreams. Kong buffers each route's response, which
     # batches SSE tokens, unless the route sets response_buffering: false.
     _UNBUFFERED_ALIAS_SERVICES = frozenset({"ollama-api"})
+
+    def generate_consumer_gateway_services(
+        self, built: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Kong routes for the consumer manifests' ``gateway_routes`` (#2164).
+
+        Every route carries the dashboard-user basic-auth and ACL; a manifest
+        has no way to drop them."""
+        taken = _served_hosts(built)
+        services = []
+        for route in self.config_parser.load_consumer_config().gateway_routes:
+            if route.host in taken:
+                raise ValueError(
+                    f"gateway_routes name {route.name!r} is taken: Kong already serves {route.host}"
+                )
+            services.append({
+                'name': f'consumer-{route.name}',
+                'url': f'http://{route.upstream_host}:{route.upstream_port}/',
+                'routes': [
+                    {
+                        'name': f'consumer-{route.name}-all',
+                        'strip_path': False,
+                        'preserve_host': True,
+                        'hosts': [route.host],
+                    }
+                ],
+                'plugins': [
+                    {'name': 'cors'},
+                    _dashboard_basic_auth(),
+                    {'name': 'acl', 'config': {'allow': ['dashboard_user']}},
+                ],
+            })
+        return services
 
     def get_alias_only_services(self) -> List[Dict[str, Any]]:
         """Kong routes for the 7 aliases added in the topology rework

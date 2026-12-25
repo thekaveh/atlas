@@ -339,7 +339,8 @@ def _run_hermes_init_fixture(tmp_path, overrides, serializer_status=0):
     return result, data, requests
 
 
-_FULL_SCOPE = ["gpt-5", "ollama/qwen3.8:latest", "openrouter/openai/gpt-5"]
+# Hermes strips `ollama/` before it calls LiteLLM, so the key needs the bare name too (#2190).
+_FULL_SCOPE = ["gpt-5", "ollama/qwen3.8:latest", "openrouter/openai/gpt-5", "qwen3.8:latest"]
 
 
 def _litellm_path(record):
@@ -430,6 +431,12 @@ def test_hermes_full_init_generates_the_scoped_key_when_the_update_is_refused(tm
     assert requests[2]["body"] == {"key_aliases": ["atlas-hermes"]}
     assert requests[3]["body"] == {"key": "synthetic-scoped-key", "key_alias": "atlas-hermes",
                                    "models": _FULL_SCOPE}
+
+
+def test_hermes_key_covers_both_names_of_the_default_without_a_catalog(tmp_path):
+    result, _data, requests = _run_hermes_init_fixture(tmp_path, {"INIT_CATALOG": ""})
+    assert result.returncode == 0, result.stderr
+    assert requests[1]["body"]["models"] == ["ollama/qwen3.8:latest", "qwen3.8:latest"]
 
 
 def test_hermes_full_init_stops_rather_than_falling_back_to_the_master_key(tmp_path):
