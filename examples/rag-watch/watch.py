@@ -22,6 +22,8 @@ import urllib.request
 
 INGESTIONS_PATH = "/api/rag/ingestions"
 MAX_PAGES = 25
+# Without the Celery tier the Backend answers a submit when the ingestion ends.
+TIMEOUTS = {"GET": 60, "POST": 7200}
 STATE_NAME = ".rag-watch-state.json"
 DEFAULT_EXCLUDES = (".git/", ".env*", "*.pem", "*.key", "id_rsa*", "node_modules/", "__pycache__/",
                     "*.tmp", "*.swp", ".DS_Store", STATE_NAME + "*")
@@ -212,7 +214,7 @@ def apply_plan(plan, config, state):
 # ─── Backend ─────────────────────────────────────────────────────────
 
 
-def http_client(base_url, token=None, timeout=60):
+def http_client(base_url, token=None):
     """``call(method, path, body) -> (status | None, payload, headers)``."""
 
     def call(method, path, body=None):
@@ -222,7 +224,7 @@ def http_client(base_url, token=None, timeout=60):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(base_url.rstrip("/") + path, data, headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=TIMEOUTS[method]) as response:
                 return response.status, _json(response.read()), dict(response.headers)
         except urllib.error.HTTPError as exc:
             return exc.code, _json(exc.read()), dict(exc.headers)

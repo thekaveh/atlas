@@ -732,7 +732,7 @@ python3 watch.py watch --source ~/notes --corpus-dir ~/corpus/notes --profile no
 - **Cost of a change.** An unchanged folder makes no submit. Any change embeds the whole corpus again.
 - **Timing.** A change must be stable for `--debounce` seconds (10) before it is copied. Submits are at least `--min-submit-interval` seconds (60) apart. While an ingestion of the same profile waits or runs, the script prints `busy` and tries again later.
 - **State.** `.rag-watch-state.json` in the current directory records the mirrored files and the last submit. Keep it outside the corpus folder. A restart with the same content submits nothing.
-- **Failed ingestions.** The script knows only that the Backend accepted the job. Read the outcome from `GET /api/rag/ingestions/<id>`. It does not retry a job that failed later; submit the profile again through the API, or change a file.
+- **Failed ingestions.** Without the Celery tier, a submit waits until the ingestion ends, and the script tries a failed one again. With Celery, it knows only that the Backend accepted the job. Read that outcome from `GET /api/rag/ingestions/<id>`, and submit the profile again if it failed.
 
 ### 6.11. Explaining a RAG answer (`examples/rag-evidence`)
 
@@ -746,6 +746,7 @@ python3 explain.py compare "How long does the battery last?" --a enable_rerank=o
 
 - **`explain`** takes `--mode`, `--top-k`, `--chunk-top-k` and `--rerank on|off`. `--final-prompt` also records the prompt that LightRAG would send to the model. That prompt is not shortened.
 - **`compare`** runs one question under two groups of settings and prints each chunk's rank in both. The keys are `mode`, `top_k`, `chunk_top_k` and `enable_rerank`.
+- **Source names.** Atlas uploads its documents to LightRAG under a hash, so their source reads `atlas-<hash>.txt`. Recognise the file by the chunk's text.
 - **Missing values.** LightRAG returns no score and no page number, so both read `unavailable`. A chunk whose reference does not resolve has the source `unavailable`. The script never estimates a value.
 - **Reranking** needs `LIGHTRAG_RERANK_ADAPTER_ENABLED=true` and the TEI reranker. Without them LightRAG keeps the original order and only logs a warning. Equal orders can therefore mean that no reranker is active, and `compare` says so.
 - **Output limits.** `--max-chunks` (20) and `--max-chars` (500 for each chunk) limit the output, and the record says when it was cut. `--json` prints the record for other tools.
