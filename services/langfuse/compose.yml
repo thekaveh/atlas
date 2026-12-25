@@ -48,7 +48,8 @@ services:
       - langfuse-clickhouse-logs:/var/log/clickhouse-server
     # The image's system log tables (metric_log, text_log, trace_log, …) have
     # no TTL and its file log runs at trace level: ~126 MB/day while idle
-    # until the disk fills (2026-10-08 run, cycle 32).
+    # until the disk fills (2026-10-08 run, cycle 32). trace_log is off: memory
+    # profiler samples took about 3 GB a day near the memory limit (#2452).
     configs:
       - source: langfuse-clickhouse-retention
         target: /etc/clickhouse-server/config.d/atlas-retention.xml
@@ -191,7 +192,7 @@ configs:
         <query_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_log>
         <metric_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></metric_log>
         <asynchronous_metric_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></asynchronous_metric_log>
-        <trace_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></trace_log>
+        <trace_log remove="1"/>
         <part_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></part_log>
         <error_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></error_log>
         <query_metric_log><ttl>event_date + INTERVAL 7 DAY DELETE</ttl></query_metric_log>
