@@ -24,6 +24,7 @@ import pytest
 from services import blender_mcp_manager as blender_mod
 from services import comfyui_mps_manager as comfy_mod
 from services import vllm_metal_manager as vllm_mod
+from services import KILL_WAIT_DEFAULT_SECONDS, KILL_WAIT_ENV
 from services.managed_host import ManagedHostManager
 from tests.test_blender_mcp_manager import _manager as _blender_manager
 from tests.test_comfyui_mps_manager import _darwin_arm64 as _comfy_darwin
@@ -228,6 +229,56 @@ def test_stop_waits_for_group_after_sigkill(host, tmp_path, monkeypatch):
 
     assert mgr.stop() is True
     assert state["post_kill_probes"] >= 3
+
+
+# After the 10 s SIGINT window and the default wait, whatever that default is.
+SLOW_EXIT = 10.0 + KILL_WAIT_DEFAULT_SECONDS + 25.0
+
+
+def _slow_exit_manager(host, tmp_path, monkeypatch):
+    """A manager whose process group is gone SLOW_EXIT seconds after SIGINT."""
+    mgr = host.mgr(tmp_path)
+    mgr.state_dir.mkdir(parents=True, exist_ok=True)
+    mgr.pid_file.write_text("889")
+    clock = {"now": 0.0}
+
+    def alive(_pid):
+        return clock["now"] < SLOW_EXIT
+
+    monkeypatch.setattr(mgr, "_pid_alive", alive)
+    monkeypatch.setattr(mgr, "_managed_process_alive", alive)
+    monkeypatch.setattr(mgr, "_process_group_alive", lambda _pid: False)
+    monkeypatch.setattr(mgr, "_pid_is_stranger", lambda pid: False)
+    monkeypatch.setattr(host.mod.os, "killpg", lambda pid, sig: None)
+    monkeypatch.setattr(host.mod.os, "waitpid", lambda pid, flags: (pid, 0))
+    monkeypatch.setattr(host.mod.time, "sleep", lambda s: clock.__setitem__("now", clock["now"] + s))
+    monkeypatch.setattr(host.mod.time, "monotonic", lambda: clock["now"])
+    return mgr
+
+
+def test_stop_wait_env_covers_a_slow_exit(host, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv(KILL_WAIT_ENV, raising=False)
+    assert _slow_exit_manager(host, tmp_path, monkeypatch).stop() is False
+    assert "SIGKILL at 10" in (err := capsys.readouterr().err) and "group still alive" in err
+    monkeypatch.setenv(KILL_WAIT_ENV, str(KILL_WAIT_DEFAULT_SECONDS + 60))
+    assert _slow_exit_manager(host, tmp_path, monkeypatch).stop() is True
+    assert "group gone" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "601", "nan", ""])
+def test_stop_wait_env_ignores_invalid_values(host, tmp_path, monkeypatch, value):
+    monkeypatch.setenv(KILL_WAIT_ENV, value)
+    assert _slow_exit_manager(host, tmp_path, monkeypatch).stop() is False
+
+
+def test_later_stop_removes_pid_file_after_late_exit(host, tmp_path, monkeypatch):
+    monkeypatch.delenv(KILL_WAIT_ENV, raising=False)
+    mgr = _slow_exit_manager(host, tmp_path, monkeypatch)
+    assert mgr.stop() is False
+    assert mgr.pid_file.exists()
+    monkeypatch.setattr(mgr, "_pid_alive", lambda _pid: False)
+    mgr.stop()
+    assert not mgr.pid_file.exists()
 
 
 def test_stop_sweeps_current_launch_group_after_leader_exits(host, tmp_path, monkeypatch):
