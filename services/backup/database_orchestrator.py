@@ -2399,6 +2399,7 @@ def main(argv: list[str] | None = None) -> int:
             if not (plan.neo4j or plan.weaviate):
                 print("database restore orchestrator: both database sources are disabled; nothing to do")
                 return 0
+            require_restore_images(coordinator.runner, plan)
             retained = coordinator.restore(timestamp)
             print(f"database restore orchestrator: validated cutover complete for {timestamp}")
             for volume in sorted(retained):
@@ -2418,6 +2419,24 @@ def main(argv: list[str] | None = None) -> int:
             coordinator,
             retained=retained,
             raise_on_failure=sys.exc_info()[0] is None,
+        )
+
+
+def require_restore_images(runner: CommandRunner, plan: SourcePlan) -> None:
+    """Name every image to pull before any work: the helpers never pull.
+
+    Docker does not keep the base of a built image under its own name, so the
+    Neo4j image is missing on a normal install.
+    """
+    needed = [*([NEO4J_IMAGE] if plan.neo4j else []), *([WEAVIATE_IMAGE] if plan.weaviate else []), HELPER_IMAGE]
+    missing = [
+        image for image in needed
+        if runner.run(["docker", "image", "inspect", image], check=False, timeout=10).returncode != 0
+    ]
+    if missing:
+        raise ContractError(
+            "the restore needs images that are not on this host; run:\n"
+            + "\n".join(f"  docker pull {image}" for image in missing)
         )
 
 

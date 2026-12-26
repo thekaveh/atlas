@@ -236,6 +236,8 @@ This section covers the Neo4j and Weaviate restore. The PostgreSQL restore is in
 
 **Maintenance mode.** The database restore command refuses to start unless `BACKUP_RESTORE_MAINTENANCE_MODE=confirmed` is set. This is an operator acknowledgement, not an automatic maintenance switch. First stop or scale down every service and external client that writes to Neo4j or Weaviate. `localhost` sources fail before any database is touched; `disabled` sources are skipped. Keep writers quiesced until you have checked the restored databases and made the rollback decision.
 
+**Images.** The restore never downloads an image. It uses `neo4j:5.26.31`, `cr.weaviate.io/semitechnologies/weaviate:1.38.17` and `alpine:3.24.4`. Atlas builds its Neo4j image, so the base is often missing. The restore then stops before any change and prints the `docker pull` commands. Pull the images in advance if the host can be offline.
+
 **Accepted versions.** New backups always record Neo4j 5.26.31 and Weaviate 1.38.17.
 
 - A restore also accepts Neo4j snapshots from 5.26.30, the previous pinned release, because both use the 5.26 LTS dump format.

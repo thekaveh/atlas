@@ -236,3 +236,25 @@ def test_an_interrupted_backup_does_not_start_retention(host_backup_cli):
         state.module._cli()
     assert raised.value.code == 130
     assert ("prune",) not in state.events
+
+
+@pytest.mark.parametrize(("neo4j", "local", "missing"), [
+    (True, (), ["neo4j:5.26.31", "cr.weaviate.io/semitechnologies/weaviate:1.38.17", "alpine:3.24.4"]),
+    (True, ("alpine", "cr.weaviate.io"), ["neo4j:5.26.31"]),
+    (False, ("alpine", "cr.weaviate.io"), []),
+    (True, ("alpine", "cr.weaviate.io", "neo4j"), []),
+])
+def test_a_restore_names_the_images_to_pull_before_it_starts(neo4j, local, missing):
+    """The stack's Neo4j image is built, so its base is often not stored
+    locally, and every restore helper runs with --pull=never."""
+    module = _module()
+    runner = module.CommandRunner(token="d" * 32, timeout=5, scope="scope")
+    runner.run = lambda argv, **_kwargs: subprocess.CompletedProcess(
+        argv, 0 if argv[-1].startswith(local or ("none",)) else 1, "", "")
+    plan = module.source_plan("container" if neo4j else "disabled", "container")
+    if not missing:
+        module.require_restore_images(runner, plan)
+        return
+    with pytest.raises(module.ContractError) as failure:
+        module.require_restore_images(runner, plan)
+    assert [line.strip() for line in str(failure.value).splitlines()[1:]] == [f"docker pull {i}" for i in missing]
