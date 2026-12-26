@@ -66,8 +66,8 @@ Atlas pins MCP specification revision `2025-11-25`, the newest one that the pinn
 | Stateless transport | No `mcp-session-id`; `tools/list` works without one | Pass |
 | A call to an unknown tool | An error result | Pass |
 | `notifications/cancelled` | HTTP 202 | Pass |
-| Client: TrueForge `0.2.0-8b1d98e` | Lists the tools and calls `searxng_web_search` | Not run |
-| Client: MCP Inspector CLI | Lists the tools | Not run |
+| Client: TrueForge `0.2.0-8b1d98e` | Lists the tools and calls `searxng_web_search` | Pass (2026-12-25) |
+| Client: MCP Inspector CLI 2.20.0 | Lists the tools | Pass (2026-12-25) |
 
 #### 4.1.1. Upgrade checklist
 
