@@ -255,7 +255,7 @@ env -i PATH="$PATH" HOME="$RECIPE_WORK/home" TMPDIR="$RECIPE_WORK/tmp" \
   -r "$RECIPE/requirements-auth-macos-arm64-py312.lock"
 ```
 
-The npm step runs from inside the install directory: npm 11.20 rejects `npm ci --prefix` for this lock with `Missing: npm@0.0.0`. These installation commands contact public package registries. npm lifecycle scripts and Python source builds are disabled. The Python lock selects only the authorization module's eleven dependencies; it does not install the full Backend.
+The npm step runs from inside the install directory: npm 11.20 rejects `npm ci --prefix` for this lock with `Missing: npm@0.0.0`. These installation commands contact public package registries. npm lifecycle scripts and Python source builds are disabled. The Python lock selects only the authorization module's eleven dependencies; it does not install the full Backend. The npm lock was checked against npm 11.20.0 on 2026-12-25: `npm install --package-lock-only` leaves it unchanged.
 
 ### 6.2. Qualify and run
 
