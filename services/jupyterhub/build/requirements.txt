@@ -27,7 +27,7 @@ llama-index>=0.14.24
 # transformers 5.25.0 fixes CVE-2026-145808 (`transformers serve`). It needs
 # huggingface-hub 2.x, whose datasets releases need pyarrow>=24, above the pyarrow
 # pin below. scripts/audit_runtime_locks.py holds the exception until 2027-02-12.
-transformers>=4.40.0
+transformers>=5.25.0
 sentence-transformers>=3.0.0
 
 # Database Clients
