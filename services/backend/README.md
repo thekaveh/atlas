@@ -401,6 +401,30 @@ curl -H "Authorization: Bearer ${BACKEND_INTERNAL_API_TOKEN}" http://localhost:$
 - In `bind` mode (`code_mode`, the default), the bind-mounted code can differ from that revision.
 - `plugin_lock_sha256` is `null` until the image carries a plugin lock (#1042).
 
+### 3.10. Build variants
+
+`BACKEND_PACKS` selects what the local image build installs. It applies to the Backend and the Celery worker, and needs no `BACKEND_SOURCE` value.
+
+| Value | Contents |
+|---|---|
+| `full` (default) | Every package in `requirements.txt`. |
+| `core` | `requirements-core.txt`: the same set without Ray, Ragas, transformers and scikit-learn. |
+
+With `core`, `/api/ray/*` and `/api/rag/evaluate` answer `503`, because their packages are missing. Every other route works as before. A plugin that needs one of the four packages must list it in its own `requirements.txt`.
+
+- An existing install needs no action and keeps `full`.
+- To switch, set `BACKEND_PACKS=core` in `.env` and run `./start.sh` again. It rebuilds both images, because the value is a build argument. Set `full` and start again to switch back.
+- Any other value fails the build.
+
+The build checks its own result. You can repeat the check in a running container:
+
+```bash
+docker exec <PROJECT_NAME>-backend python -m pack_smoke
+# core: {"ray": "absent", "eval": "absent", "ml": "absent"}
+```
+
+`--require ray,eval,ml` or `--forbid ray,eval,ml` makes the command exit 1 on a mismatch.
+
 ## 4. Architecture & wiring
 
 **Request flow.** Open WebUI sends chat completions straight to LiteLLM (`http://litellm:4000/v1`); the Backend is not in that path. Open WebUI's bundled memory tool and filter call Backend memory routes, such as `POST /memory/recall`. Other callers, such as n8n, JupyterHub and downstream consumers, reach the Backend directly or through Kong at `api.localhost`.
@@ -524,6 +548,7 @@ Redis guards have no TTL and outlive ordinary job retention. Atlas enables AOF w
 **Source and local development.**
 
 - Runtime dependencies are in `services/backend/app/app/requirements.txt`. Test dependencies are in `requirements-dev.txt` in the same directory; only test environments install them.
+- `requirements-core.txt` repeats `requirements.txt` without the four packs of §3.10. Change both files and both locks together; `tests/test_pack_split.py` fails when they differ in anything else.
 - The Backend test suite is in `services/backend/app/app/tests/`. The `services-lint` job "Bootstrapper and Backend suites (with containers)" runs it.
 - Compose bind-mounts `./app/app` onto `/app`, so you edit the source in place. To apply a change, recreate the Backend.
 

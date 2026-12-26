@@ -76,6 +76,7 @@
 | BACKEND_DB_USER_URI | backend | atlas_backend | Bootstrapper-synchronized percent-encoded BACKEND_DB_USER for DSN userinfo. |
 | BACKEND_DB_PASSWORD_URI | backend | atlas-db-password | Bootstrapper-synchronized percent-encoded BACKEND_DB_PASSWORD for DSN userinfo. |
 | BACKEND_SOURCE | backend | container | Adaptive core service; always container. Single-option. |
+| BACKEND_PACKS | backend | full | Optional packs built into the Backend and Celery worker images: full (default) or core. core leaves out Ray, Ragas, transformers and scikit-learn; /api/ray/* and /api/rag/evaluate then answer 503. A change takes effect at the next ./start.sh, which rebuilds both images. |
 | BACKEND_PORT | backend | 63093 | Host port that publishes the Backend API (in-container port 8000). |
 | BACKEND_SCALE | backend |  | Always 1 (BACKEND_SOURCE is single-valued). |
 | MAX_UPLOAD_BYTES | backend | 104857600 | Maximum accepted /storage/upload body size in bytes before the backend returns 413. |

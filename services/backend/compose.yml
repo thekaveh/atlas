@@ -5,6 +5,7 @@ services:
       context: ./app
       args:
         ATLAS_REVISION: ${ATLAS_REVISION:-unknown}
+        BACKEND_PACKS: ${BACKEND_PACKS:-full}
         BASE_IMAGE: ${BACKEND_IMAGE}
     container_name: ${PROJECT_NAME}-backend
     restart: unless-stopped
