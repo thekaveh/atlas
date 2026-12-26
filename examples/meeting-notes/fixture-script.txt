@@ -1,0 +1,71 @@
+Synthetic text written for this repository, Apache-2.0. The people, companies and numbers are invented.
+
+ANNA: Good morning, Ben. This is the weekly planning call for the river sensor project. It is Tuesday the ninth of March. I would like to cover three things today. The battery test, the delivery date and the budget.
+
+BEN: Good morning, Anna. That works for me. Shall we begin with the battery test? The results arrived last night.
+
+ANNA: Yes, please. How did it go?
+
+BEN: Better than I expected. We ran twelve sensors in the cold room at minus ten degrees. Eleven of them were still sending data after thirty days. One stopped after nineteen days.
+
+ANNA: Do we know why that one stopped?
+
+BEN: Not yet. The battery still had charge, so I think the fault is in the radio board. I will open the unit on Thursday and send you photographs.
+
+ANNA: Good. Please also check whether that unit has the older firmware. We had two units with version four in the last batch.
+
+BEN: I will check the firmware first. That takes only five minutes.
+
+ANNA: Thank you. The second point is the delivery date. The city wants forty sensors on the river before the spring flood. They asked for the second of April.
+
+BEN: That is tight. The housings come from a supplier in Leeds, and they told me that the next batch leaves on the twentieth of March. We need about eight days to assemble and test forty units.
+
+ANNA: So we would finish on the twenty eighth, if nothing goes wrong.
+
+BEN: Yes, and that leaves only a few days for the installation. I would prefer to offer the city two steps. Twenty sensors on the second of April, and twenty more on the sixteenth.
+
+ANNA: I like that. The upper river floods first, so the first twenty should go there. Do you agree?
+
+BEN: I agree. The upper river also has the better mobile signal, so the first installation is easier.
+
+ANNA: Then that is our decision. Two deliveries, the upper river first. I will write to the city today and ask them to confirm by Friday.
+
+BEN: Good. If they say no, we need a second team for assembly, and I do not have the people for that.
+
+ANNA: Understood. I will explain that in the letter. The third point is the budget. We planned eighteen thousand pounds for this quarter. How much is left?
+
+BEN: We have spent eleven thousand four hundred. The housings will cost another three thousand two hundred. That leaves three thousand four hundred for the installation.
+
+ANNA: Is that enough?
+
+BEN: Only just. The boat costs six hundred pounds a day, and we need it for four days. That is two thousand four hundred. So we would keep about one thousand pounds as a reserve.
+
+ANNA: With two deliveries, do we need the boat twice?
+
+BEN: Yes, two days each time. The total is the same. The company charges nothing extra for a second booking, as long as we book two weeks ahead.
+
+ANNA: Then please book the boat today for both dates. We can still cancel the second one, can we not?
+
+BEN: We can cancel without a fee until seven days before.
+
+ANNA: Perfect. Is there anything else?
+
+BEN: One small thing. The new dashboard shows the water level in feet, and the city uses metres. A student noticed it last week.
+
+ANNA: That must be fixed before the first delivery. Who can do it?
+
+BEN: Priya can. It is a change of one setting, but she wants to test the alarms afterwards. She thinks it will take a day.
+
+ANNA: Please ask her to finish by the end of next week. A wrong alarm level would be dangerous.
+
+BEN: I will talk to her after this call.
+
+ANNA: Good. Let me repeat the actions. You check the firmware and open the failed unit on Thursday. You book the boat for both dates today. Priya changes the dashboard to metres by the end of next week. I write to the city today about the two deliveries.
+
+BEN: That is correct. And we still have to decide who trains the city staff.
+
+ANNA: True. Let us leave that open until the city answers. We will speak again next Tuesday at the same time.
+
+BEN: Next Tuesday it is. Thank you, Anna.
+
+ANNA: Thank you, Ben. Goodbye.
