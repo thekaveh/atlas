@@ -2,7 +2,7 @@
 # carry a concrete risk statement, and expire; scripts.container_security rejects
 # broad, undocumented, duplicate, or stale entries before a scan can run.
 #
-# Current status (2026-12-23, #2194): 536 rows; 529 expire 2027-02-12 and 7 expire 2027-03-08; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
+# Current status (2026-12-23, #2194, #2302): 531 rows; 524 expire 2027-02-12 and 7 expire 2027-03-08; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
 # 138 rows cover the apache/airflow:3.4.1 build base, accepted by the owner on 2026-12-23 (#2194).
 # 8 rows cover the Silo RELEASE.2026-11-12 server image, accepted by the owner on 2026-12-18 (#2300). The owner renewed the
 # rows that expired on 2026-11-30 on 2026-11-14 (#2043, #2047). The counts and dates in
@@ -102,12 +102,12 @@
 #                 and hermes-agent's own urllib3 2.7.0, which no path scope can
 #                 separate from pip's pathless entry; #2301 evaluates the image
 #                 upgrades that would clear them.
-#   Open       3  The three global-npm rows of #1312 match the same path in 13
-#                 Node images (brace-expansion 2.0.1 to 5.0.9), TrueForge's
-#                 among them. They, and the GHSA-r7wm-3cxj-wff9 rows, wait for
-#                 a coverage run that records suppressed paths (#2302).
-#                 `scripts/exception_coverage.py` now prints those paths as
-#                 SUPPRESSED and LOCATIONS lines.
+#   Settled    8  2026-12-25 (#2302, container-security run 51846605493, 198
+#                 image-platforms). The five GHSA-r7wm-3cxj-wff9 rows suppressed
+#                 nothing and are gone. The three global-npm rows of #1312 match
+#                 14 images, not only JupyterHub, and nothing else covers those
+#                 copies. They now list the exact versions found there, so a new
+#                 version surfaces.
 #
 # Blender 4.5.16 (asset-baker, #1002 criterion 3) ships CPython 3.11 under
 # /opt/blender/4.5/python. Its certifi 2026.10.19 drops the emSign ECC Root CA - G3
@@ -127,19 +127,6 @@ vulnerabilities:
       git-lfs-authenticate and never listens. Jenkins is disabled by default
       (JENKINS_SOURCE=disabled). Remove when git-lfs publishes a release built
       against x/crypto 0.55.0 or newer (#1002).
-      Renewed by the owner on 2026-11-14 for 90 days (#1972).
-  - id: GHSA-r7wm-3cxj-wff9
-    paths:
-      - "opt/jenkins-plugin-manager.jar"
-    expired_at: 2027-02-12
-    statement: >-
-      jackson 2.20.1 ships inside /opt/jenkins-plugin-manager.jar, the
-      plugin-installer CLI the upstream jenkins/jenkins:lts-jdk21 image bundles;
-      Atlas runs it only at image build time (jenkins-plugin-cli --plugin-file)
-      and the Jenkins runtime never loads that jar. Jenkins itself is disabled by
-      default (JENKINS_SOURCE=disabled) and sits behind its own login. Remove when
-      the upstream image ships a plugin manager built against jackson
-      2.18.8+/2.21.4+ (#1002).
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
   - id: CVE-2026-54512
     paths:
@@ -593,20 +580,6 @@ vulnerabilities:
   - id: CVE-2026-75595
     purls:
       - "pkg:maven/io.netty/netty-handler@4.1.124.Final"
-    expired_at: 2027-02-12
-    statement: >-
-      apache/iceberg-rest-fixture 1.10.1 is the newest published tag and bundles
-      this exact dependency inside its shaded iceberg-rest-adapter.jar; replacing
-      individual shaded classes would create an unsupported catalog server. Atlas
-      keeps the catalog disabled by default (ICEBERG_REST_SOURCE=disabled),
-      exposes it only on the Compose network, with no host port (#1455)
-      and no Kong route, and the lakehouse track is
-      operator-driven. Remove this exception when Apache publishes a fixture
-      release carrying the fix (#1002).
-      Renewed by the owner on 2026-11-14 for 90 days (#1972).
-  - id: GHSA-r7wm-3cxj-wff9
-    purls:
-      - "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.18.4.1"
     expired_at: 2027-02-12
     statement: >-
       apache/iceberg-rest-fixture 1.10.1 is the newest published tag and bundles
@@ -2019,30 +1992,6 @@ vulnerabilities:
       the gate (#1289). Remove this exception when a compatible upstream
       Spark/Hadoop/Iceberg release carries the patched component.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
-  - id: GHSA-r7wm-3cxj-wff9
-    paths:
-      - "home/airflow/.local/lib/python3.13/site-packages/pyspark/jars/hadoop-client-runtime-3.4.2.jar"
-      - "home/airflow/.local/lib/python3.13/site-packages/pyspark/jars/iceberg-spark-runtime-4.1_2.13-1.11.0.jar"
-      - "home/airflow/.local/lib/python3.13/site-packages/pyspark/jars/parquet-jackson-1.16.0.jar"
-      - "opt/spark/jars/hadoop-client-runtime-3.4.2.jar"
-      - "opt/spark/jars/iceberg-spark-runtime-4.1_2.13-1.11.0.jar"
-      - "opt/spark/jars/jackson-core-2.21.2.jar"
-      - "opt/spark/jars/parquet-jackson-1.16.0.jar"
-    expired_at: 2027-02-12
-    statement: >-
-      Apache Spark 4.1.2, PySpark 4.1.2, Hadoop 3.4.2, and Iceberg 1.11.0
-      are Atlas's tested lakehouse family and bundle this exact component; replacing
-      individual shaded or distribution JARs would create an unsupported binary mix.
-      The Spark control plane is private to the backend network and accepts only
-      trusted operator-authored jobs. Scoped to the jars that carry it in
-      /opt/spark/jars of the Spark image (services/spark) and of the Zeppelin
-      image (services/zeppelin), which copies that tree, and in the PySpark jars
-      of the Airflow image (services/airflow), where they load only in the
-      spark-submit client JVM that SparkSubmitOperator starts for
-      operator-authored jobs; the same component in any other image still fails
-      the gate (#1289). Remove this exception when a compatible upstream
-      Spark/Hadoop/Iceberg release carries the patched component.
-      Renewed by the owner on 2026-11-14 for 90 days (#1972).
   - id: CVE-2025-9086
     purls:
       - "pkg:julia/LibCURL_jll@8.15.0%2B0?uuid=deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
@@ -2587,16 +2536,6 @@ vulnerabilities:
       Zeppelin, Iceberg REST and Trino and exits. Drop each image from this
       statement when its pin moves to an Alpine 3.24.2 or later build, and
       remove the exception when none remains.
-      Renewed by the owner on 2026-11-14 for 90 days (#1972).
-  - id: GHSA-r7wm-3cxj-wff9
-    purls:
-      - "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.18.6"
-    expired_at: 2027-02-12
-    statement: >-
-      Ray 2.56.0 bundles this library only inside ray_dist.jar. Atlas exposes
-      no Ray port through public ingress; only trusted backend and notebook
-      clients can submit work. Upgrade the client and service images together
-      when upstream publishes a compatible patched release.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
   - id: CVE-2026-54512
     purls:
@@ -4579,18 +4518,6 @@ vulnerabilities:
       to a fixed loopback port with no Kong route, limiting access to local operators
       or explicit SSH tunnels. Remove this exception with a compatible upstream release.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
-  - id: GHSA-r7wm-3cxj-wff9
-    purls:
-      - "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.18.3"
-      - "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.9.8"
-    expired_at: 2027-02-12
-    statement: >-
-      Apache Zeppelin 0.12.1 bundles this exact dependency inside its tested
-      interpreter/runtime distribution; replacing individual transitive packages or
-      shaded JARs would create an unsupported interpreter mix. Atlas binds Zeppelin
-      to a fixed loopback port with no Kong route, limiting access to local operators
-      or explicit SSH tunnels. Remove this exception with a compatible upstream release.
-      Renewed by the owner on 2026-11-14 for 90 days (#1972).
   - id: GHSA-xpw8-rcwv-8f8p
     purls:
       - "pkg:maven/io.netty/netty-codec-http2@4.1.87.Final"
@@ -5415,6 +5342,13 @@ vulnerabilities:
   # 11.19.1, 11.20.0 and 12.1.0 all vendor brace-expansion 5.0.9 and undici
   # 6.28.0.
   - id: CVE-2026-102276
+    purls:
+      - "pkg:npm/brace-expansion@2.0.1"
+      - "pkg:npm/brace-expansion@2.0.2"
+      - "pkg:npm/brace-expansion@5.0.4"
+      - "pkg:npm/brace-expansion@5.0.5"
+      - "pkg:npm/brace-expansion@5.0.7"
+      - "pkg:npm/brace-expansion@5.0.9"
     paths:
       - "usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json"
     expired_at: 2027-02-12
@@ -5426,9 +5360,19 @@ vulnerabilities:
       notebook terminal; no JupyterHub, notebook or Atlas service code invokes
       npm. Remove when an npm release vendors brace-expansion 5.0.11 or newer
       (#1312).
+      Upstream images carry the same npm copy (#2302): LiteLLM, OpenClaw,
+      Langfuse web and worker, n8n, Hermes, TrueForge, three Supabase images and three
+      node build bases. The versions listed are the only ones accepted.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   - id: CVE-2026-102278
+    purls:
+      - "pkg:npm/brace-expansion@2.0.1"
+      - "pkg:npm/brace-expansion@2.0.2"
+      - "pkg:npm/brace-expansion@5.0.4"
+      - "pkg:npm/brace-expansion@5.0.5"
+      - "pkg:npm/brace-expansion@5.0.7"
+      - "pkg:npm/brace-expansion@5.0.9"
     paths:
       - "usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json"
     expired_at: 2027-02-12
@@ -5438,9 +5382,16 @@ vulnerabilities:
       only through npm's minimatch on operator-supplied patterns; no JupyterHub,
       notebook or Atlas service code invokes npm. Remove when an npm release
       vendors brace-expansion 5.0.11 or newer (#1312).
+      Upstream images carry the same npm copy (#2302): LiteLLM, OpenClaw,
+      Langfuse web and worker, n8n, Hermes, TrueForge, three Supabase images and three
+      node build bases. The versions listed are the only ones accepted.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   - id: CVE-2026-19534
+    purls:
+      - "pkg:npm/undici@6.25.0"
+      - "pkg:npm/undici@6.27.0"
+      - "pkg:npm/undici@6.28.0"
     paths:
       - "usr/local/lib/node_modules/npm/node_modules/undici/package.json"
     expired_at: 2027-02-12
@@ -5452,6 +5403,8 @@ vulnerabilities:
       unrequested-frame denial of service requires, and no JupyterHub, notebook
       or Atlas service code invokes npm. Remove when an npm release vendors
       undici 6.28.1 or newer (#1312).
+      Upstream images carry the same npm copy (#2302): n8n, OpenClaw and
+      TrueForge. The versions listed are the only ones accepted.
       Renewed by the owner on 2026-11-14 for 90 days (#1972).
 
   # Advisories published on 2026-10-01 against Jackson, urllib3 and tornado

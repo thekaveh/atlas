@@ -1249,7 +1249,8 @@ def test_airflow_jar_exceptions_stay_scoped_to_the_airflow_image() -> None:
 
 
 def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
-    """#1312: each fleet row names exact paths in one image family, never a PURL."""
+    """#1312: each fleet row names exact paths. The global-npm rows match many
+    images, so they also pin the versions found there (#2302)."""
     rows = [
         row
         for row in container_security.load_exceptions(
@@ -1258,7 +1259,7 @@ def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
         if "#1312)" in row.statement
     ]
     spark_jars = "opt/spark/jars/"
-    # Only the JupyterHub image's global npm CLI, never an app's node_modules.
+    # Only a global npm CLI, never an app's node_modules.
     npm_vendored = "usr/local/lib/node_modules/npm/node_modules/"
 
     assert {(row.vulnerability_id, tuple(sorted(row.paths))) for row in rows} == {
@@ -1280,7 +1281,11 @@ def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
         ("CVE-2026-102278", (npm_vendored + "brace-expansion/package.json",)),
         ("CVE-2026-19534", (npm_vendored + "undici/package.json",)),
     }
-    assert {row.purls for row in rows} == {()}
+    brace = tuple(f"pkg:npm/brace-expansion@{v}" for v in ("2.0.1", "2.0.2", "5.0.4", "5.0.5", "5.0.7", "5.0.9"))
+    undici = tuple(f"pkg:npm/undici@{v}" for v in ("6.25.0", "6.27.0", "6.28.0"))
+    assert {row.vulnerability_id: row.purls for row in rows if row.purls} == {
+        "CVE-2026-102276": brace, "CVE-2026-102278": brace, "CVE-2026-19534": undici,
+    }
 
 
 def _october_expected_rows() -> set[tuple]:
