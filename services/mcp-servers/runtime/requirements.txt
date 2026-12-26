@@ -1,9 +1,9 @@
-# Standalone FastMCP 3 (pinned exactly — FastMCP permits breaking changes in
-# minor releases). fastmcp==3.4.10 transitively pins fastmcp-slim[client,server]
-# ==3.4.10; mcp is pinned explicitly and the committed compiled constraint
+# Standalone FastMCP 4 (pinned exactly — FastMCP permits breaking changes in
+# minor releases). fastmcp==4.2.11 transitively pins fastmcp-slim[client,server]
+# ==4.2.11; mcp is pinned explicitly and the committed compiled constraint
 # freezes the full transitive image graph.
-fastmcp==3.4.10
-mcp==1.30.0
+fastmcp==4.2.11
+mcp==2.4.1
 neo4j==5.28.2
 psycopg[binary]==3.2.9
 requests==2.34.2

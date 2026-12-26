@@ -152,7 +152,7 @@ The stack orchestrates repository-defined containerized and virtual service fami
 
 **MCP gateway and curated server set** — shipped
 
-The shipped Atlas MCP runtime is one direct, stateless **FastMCP 3 composite** at `services/mcp-servers/`. It exposes the curated Postgres, Neo4j, and SearXNG tools over Streamable HTTP at `/mcp`; it does not deploy MetaMCP, Docker MCP Gateway, `mcpo`, or one sidecar per tool. Consumers that support MCP connect directly through service DNS or the protected Kong route.
+The shipped Atlas MCP runtime is one direct, stateless **FastMCP 4 composite** at `services/mcp-servers/`. It exposes the curated Postgres, Neo4j, and SearXNG tools over Streamable HTTP at `/mcp`; it does not deploy MetaMCP, Docker MCP Gateway, `mcpo`, or one sidecar per tool. Consumers that support MCP connect directly through service DNS or the protected Kong route.
 
 The following three-layer topology is retained as a possible future expansion, not the current deployment:
 
@@ -1437,7 +1437,7 @@ Consumed by (services that would call LiveKit):
 ### 3.10. MCP gateway
 
 - **`mcpo` vs MetaMCP vs IBM ContextForge**: `mcpo` is the lowest-friction MCP→OpenAPI wrapper (from the Open WebUI org); MetaMCP adds namespace and RBAC aggregation; IBM ContextForge has the broadest transport support
-- **Recommended path**: keep the shipped direct FastMCP 3 composite; consider MetaMCP only when distinct consumer namespaces or policy require aggregation, and use `mcpo` only for a protocol-translation case
+- **Recommended path**: keep the shipped direct FastMCP 4 composite; consider MetaMCP only when distinct consumer namespaces or policy require aggregation, and use `mcpo` only for a protocol-translation case
 
 ### 3.11. Personal-knowledge surfaces
 
@@ -1529,7 +1529,7 @@ The following candidates were evaluated and explicitly *not* recommended at this
 - **`hwdsl2/docker-mcp-gateway`** — Caddy + MCPHub community wrapper with a handful of MCP servers bundled. Only ~4 GitHub stars at time of evaluation; insufficient community trust for production roadmap. The underlying engine (MCPHub) is fine on its own.
 - **Pure MCPHub** (samanhappy/mcphub) as the aggregator — Apache-2.0 and active, but **MetaMCP is strictly more capable for the same operational cost** (MetaMCP also has native OpenAPI, namespacing, RBAC, OAuth, and an inspector; MCPHub lacks OpenAPI). Pick MCPHub only if a deployment specifically needs its lighter footprint and accepts MCP-only protocol exposure.
 - **Klavis "Strata" aggregator** (Apache-2.0, 100+ pre-built vendor server images) — defer; smaller ecosystem than MetaMCP and Docker MCP Gateway, and the "one Compose service per server" model is operationally heavier than MetaMCP for our scale. Worth revisiting if vendor-blessed OAuth-shaped SaaS connectors become a hard requirement.
-- **Anthropic reference MCP servers as a standalone offering (no aggregator)** — usable as sources of individual servers, as in the future option A starter set (§2.3.1). Atlas ships none of them. The shipped FastMCP 3 composite needs no aggregator; add one only under the conditions in §3.10.
+- **Anthropic reference MCP servers as a standalone offering (no aggregator)** — usable as sources of individual servers, as in the future option A starter set (§2.3.1). Atlas ships none of them. The shipped FastMCP 4 composite needs no aggregator; add one only under the conditions in §3.10.
 
 ## 4. Implementation strategy
 

@@ -543,7 +543,7 @@ validate_comfyui_media_config()
 validate_rerank_adapter_config()
 ingestion_execution_lease_seconds()
 
-from observability import configure_otel  # noqa: E402
+from observability import configure_otel, current_trace_id  # noqa: E402
 configure_otel(app)
 
 # Prometheus metrics — emits standard HTTP server metrics
@@ -1610,7 +1610,11 @@ async def list_rag_ingestions(
     )
     response.headers["X-Atlas-Page-Limit"] = str(limit)
     response.headers["X-Atlas-Next-Cursor"] = page.next_cursor or ""
-    return [RagIngestionRecordResponse(**r.to_dict()) for r in page.records]
+    # A page holds up to 200 jobs, so it leaves out their file lists.
+    return [
+        RagIngestionRecordResponse(**{**r.to_dict(), "files": None})
+        for r in page.records
+    ]
 
 
 @app.get(
@@ -2099,6 +2103,11 @@ class MediaOperationResponse(BaseModel):
     license: Optional[str] = None
     provenance: Dict[str, Any] = Field(default_factory=dict)
     raw: Optional[Dict[str, Any]] = None
+    # None: an operation from an older release, or a value the provider hides.
+    created_at: Optional[str] = None
+    trace_id: Optional[str] = None
+    seed: Optional[int] = None
+    steps: Optional[int] = None
 
 
 MEDIA_OPERATION_STORE = build_media_operation_store()
@@ -2710,8 +2719,32 @@ def _media_input_uploader(data: bytes, content_type: str, key: str) -> str:
     return bucket_ref.get_public_url(key)
 
 
+#: Provenance key for the submission facts; every transition keeps provenance.
+_MEDIA_RUN_KEY = "atlas_run"
+
+
+def _record_media_run(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Return ``payload`` with its submission facts and without its prompt (#2465)."""
+    recorded = dict(payload)
+    parameters = recorded.pop("parameters", None) or {}
+    seed = parameters.get("seed")
+    recorded["provenance"] = {
+        **dict(recorded.get("provenance") or {}),
+        _MEDIA_RUN_KEY: {
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "trace_id": current_trace_id(),
+            # Text: the store's Lua scripts keep only 14 digits of a number.
+            "seed": None if seed is None else str(seed),
+            "steps": parameters.get("steps"),
+        },
+    }
+    return recorded
+
+
 def _media_response(payload: Dict[str, Any]) -> MediaOperationResponse:
     operation_id = str(payload["operation_id"])
+    provenance = dict(payload.get("provenance") or {})
+    run = provenance.pop(_MEDIA_RUN_KEY, None) or {}
     return MediaOperationResponse(
         operation_id=operation_id,
         status=str(payload.get("status", "unknown")),
@@ -2723,8 +2756,12 @@ def _media_response(payload: Dict[str, Any]) -> MediaOperationResponse:
         artifacts=list(payload.get("artifacts") or []),
         cost_usd=payload.get("cost_usd"),
         license=payload.get("license"),
-        provenance=dict(payload.get("provenance") or {}),
+        provenance=provenance,
         raw=payload.get("raw"),
+        created_at=run.get("created_at"),
+        trace_id=run.get("trace_id"),
+        seed=run.get("seed"),
+        steps=run.get("steps"),
     )
 
 
@@ -3065,6 +3102,7 @@ async def submit_media_generation(
                 },
                 "raw": None,
             }
+            unknown_payload = _record_media_run(unknown_payload)
             unknown_operation = {
                 "operation_id": reservation_id,
                 "provider": provider,
@@ -3186,7 +3224,7 @@ async def submit_media_generation(
                     operation_id,
                     protection_exc,
                 )
-        operation_payload = dict(payload)
+        operation_payload = _record_media_run(payload)
         if ledger_attach_pending:
             cleanup_provenance = dict(operation_payload.get("provenance") or {})
             cleanup_provenance["ledger_attach_pending"] = True
@@ -3661,6 +3699,24 @@ async def _owned_media_operation(operation_id: str, principal: BackendPrincipal)
     return operation
 
 
+async def _record_artifact_hash(
+    operation_id: str, index: int, artifact: Dict[str, Any], content: bytes
+) -> None:
+    """Record the hash of a file served for the first time; never fail the request."""
+    if artifact.get("sha256"):
+        return
+    try:
+        await MEDIA_OPERATION_STORE.record_artifact_sha256(
+            operation_id, (index, str(artifact["filename"])),
+            hashlib.sha256(content).hexdigest(),
+        )
+    except Exception:  # noqa: BLE001 - the file matters more than its hash
+        logger.warning(
+            "Media operation %s: artifact hash not recorded", operation_id,
+            exc_info=True,
+        )
+
+
 @app.get("/media/operations/{operation_id}/artifacts/{index}")
 async def get_media_operation_artifact(
     operation_id: str,
@@ -3683,7 +3739,9 @@ async def get_media_operation_artifact(
     subfolder = str(artifact.get("subfolder") or "")
     folder_type = str(artifact.get("folder_type") or "output")
     _validate_comfy_view_params(subfolder, folder_type, filename)
-    return await _comfyui_image_response(filename, subfolder, folder_type)
+    response = await _comfyui_image_response(filename, subfolder, folder_type)
+    await _record_artifact_hash(operation_id, index, artifact, response.body)
+    return response
 
 
 # Terminal media-operation statuses — once reached, polls return the stored

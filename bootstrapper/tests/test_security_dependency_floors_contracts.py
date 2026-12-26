@@ -618,7 +618,7 @@ def _exported_bootstrapper_pillow_versions(environment):
 @pytest.mark.parametrize(
     ("name", "fixed"),
     (
-        ('fastmcp', '3.4.10'),
+        ('fastmcp', '4.2.11'),
         ('brotli', '1.2.1'),
         ('pillow', '13.0.0'),
         ('setuptools', '84.1.0'),
@@ -641,7 +641,7 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
     selected = [item for item in requirements if item.name.lower() == name]
     assert len(selected) == 1
     assert Version(fixed) in selected[0].specifier
-    previous = {"fastmcp": "3.4.4", "brotli": "1.2.0", "pillow": "12.3.0",
+    previous = {"fastmcp": "3.4.10", "brotli": "1.2.0", "pillow": "12.3.0",
                 "setuptools": "84.0.0", "gitpython": "3.1.62", "mlflow": "3.17.2",
                 "aiohttp": "3.14.3", "authlib": "1.8.0", "banks": "2.5.0",
                 "dnspython": "2.8.0", "filelock": "4.2.1", "msgpack": "1.2.2",
@@ -658,8 +658,8 @@ def test_jupyter_repaired_dependencies_have_security_floors(name, fixed):
         ('banks', '2.5.1'),
         ('brotli', '1.2.1'),
         ('dnspython', '2.9.2'),
-        ('fastmcp', '3.4.10'),
-        ('fastmcp-slim', '3.4.10'),
+        ('fastmcp', '4.2.11'),
+        ('fastmcp-slim', '4.2.11'),
         ('filelock', '4.3.3'),
         ('gitpython', '3.2.1'),
         ('msgpack', '1.2.3'),
