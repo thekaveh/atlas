@@ -237,7 +237,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Docs — n8n and Langfuse through a public hostname (#2303).** Both READMEs state what was measured. The n8n editor needs a proxy that sends the `Forwarded` header. Langfuse media links name `minio:9000`, which no browser can open.
 - **Backup — every per-service database is dumped and restored (#1363).** The backup now covers the LiteLLM, Airflow, Langfuse, TrueForge, MLflow, Label Studio, Iceberg and Supavisor databases. `restore-postgres.sh` restores all of them or none; `BACKUP_RESTORE_DATABASES` limits a restore to named databases. `postgres.manifest` is now format 4, so older Atlas versions cannot restore new backups. Older backups still restore.
 - **Backup — failed runs cannot delete the last good snapshot (#1363).** Local retention counts only published sets, and it also runs after a failed backup.
-- **Backup — a young rollback volume is kept (#1362).** A restore keeps a rollback volume younger than `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7, 0 disables).
+- **Backup — a young rollback volume is kept (#1362).** A restore keeps a rollback volume younger than `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7, 0 disables). It also names missing images before it starts.
 - **Backup — a restore download no longer hangs (#1363).** It could stop or fail with "Interrupted system call".
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
