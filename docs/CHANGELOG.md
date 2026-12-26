@@ -251,6 +251,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Run provenance prototype (#2294).** `docs/research/evaluations/run-provenance.md` section 8 shows a run record for one real ingestion and one real image, with a repeat of each.
 - **MCP SDK 2 evaluated (#2297).** `docs/research/evaluations/mcp-sdk-2.md` records a PASS for `mcp` 2.4.1 with `fastmcp` 4.2.11, including protocol revision `2026-07-28`. No pin changed.
 - **Curated MCP server and JupyterHub client on FastMCP 4 (#2466).** The pins move from `fastmcp` 3.4.10 with `mcp` 1.30.0 to 4.2.11 with 2.4.1. The server now also speaks MCP revision `2026-07-28`; older clients still get `2025-11-25`. In your own notebooks, use `tool.input_schema`; `tool.inputSchema` now gives a deprecation warning. Rebuild both images.
+- **Provenance in run records (#2465).** An ingestion record has `trace_id`, `embedding_model` and the SHA-256 of each source file. A media operation has `created_at`, `trace_id`, `seed` and `steps`, and a ComfyUI artifact gets a `sha256` when it is first served. Older records return `null`. The stored record of a ComfyUI operation no longer holds the prompt.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

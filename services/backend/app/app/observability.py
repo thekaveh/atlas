@@ -15,6 +15,16 @@ def _traces_endpoint(base: str) -> str:
     return f"{base}/v1/traces"
 
 
+def current_trace_id() -> str | None:
+    """The active trace id as 32 hex digits, or None when nothing is traced."""
+    try:
+        from opentelemetry import trace
+    except ImportError:
+        return None
+    context = trace.get_current_span().get_span_context()
+    return f"{context.trace_id:032x}" if context.is_valid else None
+
+
 def _create_tracer_provider(service_name: str) -> Any:
     endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
     if not endpoint:

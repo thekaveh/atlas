@@ -292,6 +292,22 @@ class InMemoryMediaOperationStore:
             self._sync_pending_index_locked(operation)
             return deepcopy(operation), True
 
+    async def record_artifact_sha256(
+        self, operation_id: str, artifact_ref: tuple[int, str], sha256: str
+    ) -> bool:
+        """Set one artifact's hash once; False when it is absent or already set.
+
+        ``artifact_ref`` is the index and the file name expected there."""
+        index, filename = artifact_ref
+        async with self._lock:
+            payload = (self._records.get(operation_id) or {}).get("last_payload") or {}
+            artifacts = payload.get("artifacts") or []
+            artifact = artifacts[index] if 0 <= index < len(artifacts) else {}
+            if artifact.get("filename") != filename or artifact.get("sha256"):
+                return False
+            artifact["sha256"] = sha256
+            return True
+
     async def mark_reconciled(self, operation_id: str) -> bool:
         async with self._lock:
             operation = self._records.get(operation_id)
@@ -600,6 +616,19 @@ else
     redis.call('ZREM', KEYS[3], operation.operation_id)
 end
 return {1, blob}
+"""
+
+    # Touches one field, so it cannot undo a concurrent ledger write.
+    _ARTIFACT_SHA256_SCRIPT = """
+local blob = redis.call('GET', KEYS[1])
+if not blob then return 0 end
+local operation = cjson.decode(blob)
+local artifact = ((operation.last_payload or {}).artifacts or {})[tonumber(ARGV[1])]
+if type(artifact) ~= 'table' or artifact.filename ~= ARGV[2] then return 0 end
+if type(artifact.sha256) == 'string' then return 0 end
+artifact.sha256 = ARGV[3]
+redis.call('SET', KEYS[1], cjson.encode(operation), 'KEEPTTL')
+return 1
 """
 
     _REPLACE_TERMINAL_SCRIPT = _SCORE_RESERVATION_SCRIPT + """
@@ -972,6 +1001,15 @@ return 1
             self._ttl,
         )
         return _from_lua_json(blob), bool(changed)
+
+    async def record_artifact_sha256(
+        self, operation_id: str, artifact_ref: tuple[int, str], sha256: str
+    ) -> bool:
+        index, filename = artifact_ref
+        return bool(await self._redis.eval(
+            self._ARTIFACT_SHA256_SCRIPT, 1, _KEY_PREFIX + operation_id,
+            index + 1, filename, sha256,
+        ))
 
     async def mark_reconciled(self, operation_id: str) -> bool:
         result = await self._redis.eval(
