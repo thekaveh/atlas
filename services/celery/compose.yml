@@ -4,6 +4,7 @@ services:
     build:
       context: ../backend/app
       args:
+        BACKEND_PACKS: ${BACKEND_PACKS:-full}
         BASE_IMAGE: ${BACKEND_IMAGE}
     image: ${PROJECT_NAME}-backend-celery:local
     container_name: ${PROJECT_NAME}-celery-worker

@@ -9,11 +9,11 @@ capabilities:
   - name: "User-composable saved agents over LiteLLM models"
     status: supported
     verification: documented
-    note: "trueforge-init seeds a single `custom` model provider pointed at the in-stack LiteLLM gateway. Every enabled Ollama and cloud model is therefore available to agents. Keys never live in agent configs. Live qualification run pending (#1159)."
+    note: "trueforge-init seeds a single `custom` model provider pointed at the in-stack LiteLLM gateway. Every enabled Ollama and cloud model is therefore available to agents. Keys never live in agent configs. Streaming and tool calls ran live on 2026-12-25 (#1159)."
   - name: "MCP tool calling with per-call human approvals"
     status: supported
     verification: documented
-    note: "Remote streamable-HTTP MCP connectors with per-tool-call approvals and @write/@destructive gating. trueforge-init registers the in-stack mcp-servers endpoint when that family is enabled; other connectors are user-added."
+    note: "Remote streamable-HTTP MCP connectors with per-tool-call approvals. By default a tool marked destructive waits for approval. The rule `@write` alone does not cover such a tool. trueforge-init registers the in-stack mcp-servers endpoint when that family is enabled; other connectors are user-added."
   - name: "Scheduled unattended agent runs"
     status: supported
     verification: documented
@@ -171,6 +171,9 @@ data_flow:
 # until a cited cold-start, workflow, and upgrade qualification run promotes it.
 support:
   tier: experimental
-  evidence: "Capability contract declared for upstream v0.2.0; no cited cold-start, workflow, or upgrade qualification run yet"
+  evidence: "Live run on 2026-12-25 with image 0.2.0-8b1d98e (#1159). It covered chat, tools, approvals, a schedule and restarts. No upgrade run yet"
   evidence_revision: v0.1.0
   owner: Atlas maintainers
+  limitations:
+    - "TrueForge records no cost for the seeded LiteLLM provider; read it in Langfuse."
+    - "A session whose server is killed during an approved tool call accepts no further message."

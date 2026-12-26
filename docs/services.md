@@ -88,7 +88,7 @@ The *Support* column comes from each family's manifest `support:` block. Tiers a
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [asset-baker](../services/asset-baker/README.md) | Asset Baker (Blender HP→LP bake) | experimental | all, gen-ai-creative | ASSET_BAKER_SOURCE | disabled | container-cpu, disabled | minio |
 | [asset-worker](../services/asset-worker/README.md) | Asset Worker (glTF post-processing) | experimental | all, gen-ai-creative | ASSET_WORKER_SOURCE | disabled | container, disabled | minio |
-| [blender-mcp](../services/blender-mcp/README.md) | Blender MCP | experimental | all, gen-ai-creative | BLENDER_MCP_SOURCE | disabled | localhost, managed-localhost, disabled | - |
+| [blender-mcp](../services/blender-mcp/README.md) | Blender MCP | experimental | all, gen-ai-creative | BLENDER_MCP_SOURCE | disabled | localhost, managed-localhost, managed-localhost-official, disabled | - |
 | [chatterbox](../services/chatterbox/README.md) | Chatterbox (voice-cloning TTS, GPU) | experimental | all, gen-ai-creative, gen-ai-eng | - | - | - | tts-provider |
 | [comfyui](../services/comfyui/README.md) | ComfyUI (image generation) | experimental | all, gen-ai-creative, gen-ai-eng | COMFYUI_SOURCE, COMFYUI_INIT_SOURCE | container-cpu, container | container-cpu, container-gpu, localhost, managed-localhost-mps, disabled, container | supabase, litellm, ollama |
 | [crawl4ai](../services/crawl4ai/README.md) | Crawl4AI (JS-capable web extraction) | experimental | all, gen-ai-rag | CRAWL4AI_SOURCE | disabled | container, disabled | - |

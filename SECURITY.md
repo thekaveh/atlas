@@ -170,7 +170,8 @@ A scheduled workflow scans the whole fleet:
   by a different `${VAR}`. Local Dockerfile builds run in the Final-image scan
   below.
 - **`Final-image scan (local Compose and init images)`** builds each local
-  Compose and init image. It fails on any fixable HIGH or CRITICAL finding
+  Compose and init image, and both `BACKEND_PACKS` variants of the Backend
+  image. It fails on any fixable HIGH or CRITICAL finding
   that `.trivyignore.yaml` does not except. Trivy runs with
   `--ignore-unfixed`, so a finding with no released fix does not fail it.
   A finding does not stop the run: the job fails at the end with the list of

@@ -459,6 +459,8 @@ At startup the backend mounts each package in `$BACKEND_PLUGINS_DIR` (default `/
 
 **Apply plugin changes by recreating the backend.** Run `./start.sh --consumer <manifest>` again. A bare `docker compose up -d --force-recreate backend` targets the wrong Compose project and drops the overlay that mounts the plugins. The backend's auto-reloader is off by default, so git churn in a bind-mounted plugin tree does not restart it. Set `BACKEND_DEV_RELOAD=true` only while you edit plugin source.
 
+For production, `BACKEND_CODE_MODE=image` builds your plugin root and its requirements into the Backend image. Startup then runs no `pip`, and host edits do not reach the container. Rules: [Consumer Manifest Reference §8.3](../reference/consumer-manifest.md#83-image-mode-plugins-built-into-the-backend-image).
+
 Atlas does not bind plugin directories into the backend, with or without a manifest. Extend Atlas's `backend` service from your parent Compose. With a manifest, list that file under `compose_overlays`. Compose resolves its relative paths from the Atlas checkout, so mount the absolute `${BACKEND_PLUGINS_DIR}` path that `backend_plugins` sets. Several roots: [Consumer Manifest Reference §8](../reference/consumer-manifest.md#8-backend_plugins-and-pluginyml).
 
 ```yaml
@@ -712,6 +714,46 @@ python3 compare.py --models <local-alias> <cloud-alias> --max-requests 40 --scor
 
 Tasks, judge policy, selection and rankings stay in your project. Atlas provides only the aliases and the scoring route.
 
+### 6.10. Watching a local corpus (`examples/rag-watch`)
+
+`watch.py` mirrors a folder that you edit every day into a profile's corpus folder, and submits an ingestion when the content changes. The Backend reads every file under a corpus path and has no exclude rule. The filtered mirror is therefore what keeps `.git` and secrets out of it.
+
+Declare the profile first, as in [Consumer manifest §11](../reference/consumer-manifest.md#11-rag_ingestion_profiles). `--corpus-dir` is that profile's own folder under the host directory mounted as the corpus root. It must be empty on the first run.
+
+```bash
+export ATLAS_BACKEND_HOST_ENDPOINT=... ATLAS_BACKEND_TOKEN=...   # the token needs service scope
+python3 watch.py plan  --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+python3 watch.py sync  --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+python3 watch.py watch --source ~/notes --corpus-dir ~/corpus/notes --profile notes
+```
+
+- **Commands.** `plan` prints the changes, writes nothing and calls no service. `sync` runs one pass. `watch` repeats until you press Ctrl+C.
+- **Token.** `ATLAS_BACKEND_TOKEN` is the service token (`BACKEND_INTERNAL_API_TOKEN`). It is a strong credential. The script reads it from the environment only and never prints it.
+- **Excluded files.** These never reach the mirror: `.git`, `.env*`, `*.pem`, `*.key`, `id_rsa*`, `node_modules`, `__pycache__`, `*.tmp`, `*.swp`, `.DS_Store` and every symlink. The list matches file names, not content. Add your own with `--exclude GLOB`, or limit the files with `--include GLOB`. A file that you exclude later leaves the mirror.
+- **Deleted files.** By default (`--on-delete keep`) a deleted file stays in the mirror and stays searchable. With `--on-delete apply` it leaves the mirror, and the next ingestion removes it from Weaviate and LightRAG.
+- **Cost of a change.** An unchanged folder makes no submit. Any change embeds the whole corpus again.
+- **Timing.** A change must be stable for `--debounce` seconds (10) before it is copied. Submits are at least `--min-submit-interval` seconds (60) apart. While an ingestion of the same profile waits or runs, the script prints `busy` and tries again later.
+- **State.** `.rag-watch-state.json` in the current directory records the mirrored files and the last submit. Keep it outside the corpus folder. A restart with the same content submits nothing.
+- **Failed ingestions.** Without the Celery tier, a submit waits until the ingestion ends, and the script tries a failed one again. With Celery, it knows only that the Backend accepted the job. Read that outcome from `GET /api/rag/ingestions/<id>`, and submit the profile again if it failed.
+
+### 6.11. Explaining a RAG answer (`examples/rag-evidence`)
+
+`explain.py` shows which text chunks LightRAG retrieved for a question, in order, with the source of each one. It reads LightRAG's own `POST /query/data` route and changes nothing.
+
+```bash
+export LIGHTRAG_URL=http://localhost:<LIGHTRAG_API_PORT> LIGHTRAG_API_KEY=...
+python3 explain.py explain "How long does the battery last?"
+python3 explain.py compare "How long does the battery last?" --a enable_rerank=off --b enable_rerank=on
+```
+
+- **`explain`** takes `--mode`, `--top-k`, `--chunk-top-k` and `--rerank on|off`. `--final-prompt` also records the prompt that LightRAG would send to the model. That prompt is not shortened.
+- **`compare`** runs one question under two groups of settings and prints each chunk's rank in both. The keys are `mode`, `top_k`, `chunk_top_k` and `enable_rerank`.
+- **Source names.** Atlas uploads its documents to LightRAG under a hash, so their source reads `atlas-<hash>.txt`. Recognise the file by the chunk's text.
+- **Missing values.** LightRAG returns no score and no page number, so both read `unavailable`. A chunk whose reference does not resolve has the source `unavailable`. The script never estimates a value.
+- **Reranking** needs `LIGHTRAG_RERANK_ADAPTER_ENABLED=true` and the TEI reranker. Without them LightRAG keeps the original order and only logs a warning. Equal orders can therefore mean that no reranker is active, and `compare` says so.
+- **Output limits.** `--max-chunks` (20) and `--max-chars` (500 for each chunk) limit the output, and the record says when it was cut. `--json` prints the record for other tools.
+- **API key.** The script reads `LIGHTRAG_API_KEY` from the environment only. The same key can also delete documents, so treat it as a secret.
+
 ---
 
 ## 7. Consumer adoption runbook (the full journey)
@@ -759,7 +801,7 @@ Atlas saves every `--<svc>-source` flag to `.env`. When the flag changes a saved
 
 `managed-localhost-mps` is a valid `--comfyui-source` value. Its lifecycle (preflight, install, provision, start, status, stop) and `COMFYUI_MPS_*` variables are in [ComfyUI §9](../../services/comfyui/README.md). Atlas downloads declared `COMFYUI_USER_MODELS` into `COMFYUI_MPS_MODELS_PATH` on start. The `unpullable-models` doctor lint passes when the host tree matches the declared catalog.
 
-`BLENDER_MCP_SOURCE=managed-localhost` works the same way: it provisions the pinned add-on and runs headless Blender, on loopback only. Lifecycle: `./start.sh blender-mcp …`; see [Blender MCP](../../services/blender-mcp/README.md).
+`BLENDER_MCP_SOURCE=managed-localhost` works the same way: it provisions the pinned add-on and runs headless Blender, on loopback only. `managed-localhost-official` uses the official Blender Foundation add-on instead and needs Blender 5.1 or newer. Lifecycle: `./start.sh blender-mcp …`; see [Blender MCP](../../services/blender-mcp/README.md).
 
 ### 7.4. Run multiple Atlas instances on one host
 
@@ -801,7 +843,7 @@ When the host already runs Ollama, ComfyUI or Blender, point Atlas at it instead
 
 **Warning:** the default `--llm-provider-source ollama-container-cpu` starts a containerized Ollama **next to** the host's Ollama. The two load models twice and compete for GPU and RAM. On a host that runs Ollama, use `ollama-localhost`.
 
-**Shared managed-host runtimes.** Three sources run a native host-global process, not a container: ComfyUI-MPS (`COMFYUI_SOURCE=managed-localhost-mps`), vLLM Metal (`VLLM_METAL_SOURCE=managed-localhost`) and headless Blender MCP (`BLENDER_MCP_SOURCE=managed-localhost`). They listen on fixed loopback ports and serve every Atlas consumer on the machine. They are not Compose resources, so `docker compose down` never touches them.
+**Shared managed-host runtimes.** Three sources run a native host-global process, not a container: ComfyUI-MPS (`COMFYUI_SOURCE=managed-localhost-mps`), vLLM Metal (`VLLM_METAL_SOURCE=managed-localhost`) and headless Blender MCP (`BLENDER_MCP_SOURCE=managed-localhost` or `managed-localhost-official`). They listen on fixed loopback ports and serve every Atlas consumer on the machine. They are not Compose resources, so `docker compose down` never touches them.
 
 A project-scoped stop therefore leaves them running:
 

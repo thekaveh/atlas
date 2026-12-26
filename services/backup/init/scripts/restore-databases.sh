@@ -153,8 +153,10 @@ download_bounded() {
   backup_s3_stream_command "${TIMEOUT_SECONDS}" mc cat "${object}" \
     >"${DOWNLOAD_FIFO}" &
   DOWNLOAD_PID=$!
+  # head opens the pipe itself. As PID 1 this shell gets SIGCHLD from orphans,
+  # and that breaks a blocked redirection in BusyBox ash.
   if ! run_bounded head -c "$((maximum + 1))" \
-      <"${DOWNLOAD_FIFO}" >"${destination}"; then
+      "${DOWNLOAD_FIFO}" >"${destination}"; then
     stop_download
     return 1
   fi

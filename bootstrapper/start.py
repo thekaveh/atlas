@@ -3227,23 +3227,23 @@ class AtlasStarter(PortConfigurationMixin, AutoBasePortMixin, ReadinessTargetsMi
         """Bring up the Atlas-managed headless Blender + MCP bridge (#759).
 
         ``BLENDER_MCP_SOURCE=managed-localhost`` provisions the pinned add-on
-        + launcher and runs `blender --background` with the main-thread queue
-        shim, so composition automation needs no GUI and no manual Connect
-        click. Fatal on failure (the user explicitly chose this source);
+        + launcher (``managed-localhost-official``: the Blender Foundation
+        add-on, #830) and runs `blender --background`, so no GUI or Connect
+        click is needed. Fatal on failure (the user explicitly chose this source);
         no-op for localhost (user-run GUI) and disabled. With
         BLENDER_MCP_INSTANCES=N (#851) every pool instance is started and
         health-gated on its own allocated port, and instances left above N by
         a smaller pool are stopped first.
         """
-        from services.blender_mcp_manager import pool_from_env, pool_moves, share_verified_addon
+        from services.blender_mcp_manager import MANAGED_SOURCES, pool_from_env, pool_moves, share_verified_addon
 
         env = self.config_parser.parse_env_file()
-        if (env.get("BLENDER_MCP_SOURCE", "") or "").strip() != "managed-localhost":
+        if (source := (env.get("BLENDER_MCP_SOURCE", "") or "").strip()) not in MANAGED_SOURCES:
             return True
         pool = pool_from_env(env)
         count = f" ({len(pool)} instances)" if len(pool) > 1 else ""
         self.banner.show_status_message(
-            "  • BLENDER_MCP_SOURCE=managed-localhost — provisioning the pinned "
+            f"  • BLENDER_MCP_SOURCE={source} — provisioning the pinned "
             f"blender-mcp add-on and launching headless Blender{count}…",
             "info",
         )
@@ -5243,6 +5243,7 @@ _MANAGED_HOST_SOURCES = (
     ("COMFYUI_SOURCE", "managed-localhost-mps", "ComfyUI (MPS)", "services.comfyui_mps_manager"),
     ("VLLM_METAL_SOURCE", "managed-localhost", "vLLM (Metal)", "services.vllm_metal_manager"),
     ("BLENDER_MCP_SOURCE", "managed-localhost", "Blender MCP", "services.blender_mcp_manager"),
+    ("BLENDER_MCP_SOURCE", "managed-localhost-official", "Blender MCP", "services.blender_mcp_manager"),
 )
 
 
@@ -6856,13 +6857,13 @@ def _doctor_check_profile(starter: "AtlasStarter") -> dict:
 
 def _doctor_check_blender_mcp(starter: "AtlasStarter") -> dict:
     """Preflight the managed Blender MCP bridge (#759) when selected."""
-    env = starter.config_parser.parse_env_file()
-    if (env.get("BLENDER_MCP_SOURCE", "") or "").strip() != "managed-localhost":
-        return _doctor_result(
-            "blender-mcp", "pass", "BLENDER_MCP_SOURCE is not managed-localhost."
-        )
-    from services.blender_mcp_manager import manager_from_env, pool_problems
+    from services.blender_mcp_manager import MANAGED_SOURCES, manager_from_env, pool_problems
 
+    env = starter.config_parser.parse_env_file()
+    if (env.get("BLENDER_MCP_SOURCE", "") or "").strip() not in MANAGED_SOURCES:
+        return _doctor_result(
+            "blender-mcp", "pass", "BLENDER_MCP_SOURCE is not a managed source."
+        )
     try:
         result = manager_from_env(env).preflight()
         problems = pool_problems(env)
@@ -7454,10 +7455,10 @@ def _key_from_option(value, key_file, flag):
               type=click.Choice(['container', 'disabled'], case_sensitive=False),
               help='Override MCP_SERVERS_SOURCE')
 @click.option('--blender-mcp-source',
-              type=click.Choice(['localhost', 'managed-localhost', 'disabled'], case_sensitive=False),
-              help='Override BLENDER_MCP_SOURCE — host Blender MCP bridge: '
-                   'localhost (user-run GUI) or managed-localhost '
-                   '(Atlas-provisioned headless, #759).')
+              type=click.Choice(['localhost', 'managed-localhost', 'managed-localhost-official', 'disabled'], case_sensitive=False),
+              help='Override BLENDER_MCP_SOURCE — host Blender MCP bridge: localhost (user-run GUI), '
+                   'managed-localhost (Atlas-provisioned headless, #759) or managed-localhost-official '
+                   '(the same with the Blender Foundation add-on, Blender 5.1+, #830).')
 @click.option('--jupyterhub-source',
               type=click.Choice(['container', 'disabled'], case_sensitive=False),
               help='Override JUPYTERHUB_SOURCE')
@@ -9564,11 +9565,11 @@ def blender_mcp_group() -> None:
     """Manage the Atlas-managed headless Blender + MCP bridge (#759).
 
     BLENDER_MCP_SOURCE=managed-localhost provisions the pinned blender-mcp
-    add-on + a headless launcher and runs `blender --background` with a
-    main-thread pump, so MCP composition automation needs no GUI. A normal
-    ./start.sh with that source runs install+start automatically; these
-    commands are the manual lifecycle. Loopback-bound by default —
-    execute_code runs arbitrary Python inside Blender."""
+    add-on + a headless launcher; managed-localhost-official provisions the
+    Blender Foundation add-on (Blender 5.1+). Both run `blender --background`,
+    so no GUI is needed. A normal ./start.sh runs install+start; these commands
+    are the manual lifecycle. Loopback-bound by default — the bridge runs
+    arbitrary Python inside Blender."""
 
 
 def reap_stray_blender_mcp(base, report) -> None:
@@ -9614,7 +9615,7 @@ def _pool_json(rows: list) -> str:
 
 @blender_mcp_group.command("preflight")
 def blender_mcp_preflight() -> None:
-    """Read-only host probe (Blender binary, bind policy, add-on pin, port)."""
+    """Read-only host probe (Blender binary and version, bind policy, add-on pin, port)."""
     result = _blender_mcp_manager().preflight()
     print(json.dumps(result.to_dict(), indent=2))
     if not result.ok:
@@ -9623,7 +9624,7 @@ def blender_mcp_preflight() -> None:
 
 @blender_mcp_group.command("install")
 def blender_mcp_install() -> None:
-    """Provision the pinned add-on (sha256-verified) + headless launcher."""
+    """Provision the pinned add-on (sha256-verified) for the selected source."""
     from services.blender_mcp_manager import BlenderMcpError
 
     manager = _blender_mcp_manager()
@@ -9632,7 +9633,7 @@ def blender_mcp_install() -> None:
     except BlenderMcpError as exc:
         print(f"install failed: {exc}")
         sys.exit(1)
-    print(f"provisioned {manager.addon_path} + launcher (ref {manager.addon_ref[:12]})")
+    print(manager.install_summary())
 
 
 @blender_mcp_group.command("start")
@@ -9685,7 +9686,7 @@ def blender_mcp_status() -> None:
 
 @blender_mcp_group.command("health")
 def blender_mcp_health() -> None:
-    """Live JSON round-trip (get_scene_info) through the bridge socket of
+    """Live JSON round-trip (a scene query) through the bridge socket of
     every pool instance."""
     rows = [(m, m.health()) for m in _blender_mcp_pool()]
     print(_pool_json(rows))

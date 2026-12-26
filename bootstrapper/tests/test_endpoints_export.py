@@ -639,17 +639,16 @@ def test_comfyui_input_dir_absent_for_container_and_localhost_sources() -> None:
         )
 
 
-def test_blender_mcp_host_endpoint_emitted_with_tcp_scheme() -> None:
+@pytest.mark.parametrize("source", ["localhost", "managed-localhost", "managed-localhost-official"])
+def test_blender_mcp_host_endpoint_emitted_with_tcp_scheme(source) -> None:
     """#758: the Blender add-on serves a RAW TCP socket — the exported field
     must carry tcp:// (matching the manifest's BLENDER_MCP_ENDPOINT hint), not
     a misleading http:// no HTTP client could use."""
-    env = _base_env()
-    env["BLENDER_MCP_SOURCE"] = "localhost"
+    env = dict(_base_env(), BLENDER_MCP_SOURCE=source)
     d = _as_dict(build_export(env))
     assert d["ATLAS_BLENDER_MCP_HOST_ENDPOINT"] == "tcp://localhost:9876"
 
-    env["BLENDER_MCP_LOCALHOST_PORT"] = "7777"
-    d = _as_dict(build_export(env))
+    d = _as_dict(build_export(dict(env, BLENDER_MCP_LOCALHOST_PORT="7777")))
     assert d["ATLAS_BLENDER_MCP_HOST_ENDPOINT"] == "tcp://localhost:7777"
 
 

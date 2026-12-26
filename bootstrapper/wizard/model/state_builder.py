@@ -128,6 +128,7 @@ LOCALHOST_PORT_WIRING: dict[tuple[str, str], tuple[str, int]] = {
     ("TEI Reranker",       "localhost"):             ("TEI_RERANKER_LOCALHOST_PORT", 63049),
     ("Blender MCP",        "localhost"):             ("BLENDER_MCP_LOCALHOST_PORT", 9876),
     ("Blender MCP",        "managed-localhost"):     ("BLENDER_MCP_LOCALHOST_PORT", 9876),
+    ("Blender MCP",        "managed-localhost-official"): ("BLENDER_MCP_LOCALHOST_PORT", 9876),
 }
 
 #: `http://host:8188`, `http://host:${VAR}` and `http://host:${VAR:-8188}`.

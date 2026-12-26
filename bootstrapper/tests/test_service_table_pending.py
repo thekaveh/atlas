@@ -88,3 +88,34 @@ def test_off_track_label_is_never_truncated_by_shorter_stored_sources():
     off_row = rows[-1]
     text = table._slot_text(off_row, is_cursor=False, widths=table._raw_widths(rows))
     assert "disabled (off-track)" in text.plain
+
+
+def test_health_is_observed_and_never_taken_from_the_source():
+    """`container` alone says nothing about health (#2284)."""
+    from ui.textual.widgets.service_table import ServiceRow, ServiceTable
+    row = ServiceRow(name="Redis", source="container", port="63001", alias="redis.localhost")
+    table = ServiceTable([row], columns=1)
+    before = _render(table)
+
+    table.show_health = True
+    assert _render(table) == before + "  " + "—".ljust(ServiceTable.HEALTH_W)
+    row.health = "healthy"
+    assert _render(table) == before + "  " + "healthy".ljust(ServiceTable.HEALTH_W)
+    row.health = "unhealthy"
+    assert _render(table).endswith("unhealthy")  # the longest value is not cut off
+
+    table.show_health = False
+    assert _render(table) == before
+
+
+def test_the_health_column_keeps_both_halves_aligned():
+    """Hover lookup and the row beside the table use the slot width."""
+    from ui.textual.widgets.service_table import ServiceRow, ServiceTable
+    rows = [ServiceRow(name=n, source="container", category=c)
+            for n, c in (("A", "data"), ("B", "data"), ("C", "apps"))]
+    table = ServiceTable(rows, columns=2)
+    table.show_health = True
+    lines = _render(table).split("\n")
+    assert len(lines) == 2 and len({len(line) for line in lines}) == 1
+    assert lines[0][table._col2_start:].lstrip(" ●").startswith("—")
+    assert table._row_at(table._col2_start, 0) is rows[2]

@@ -911,7 +911,7 @@ This track composes a full pipeline: **ComfyUI** (concept image, exists) → **H
 
 **Blender (headless + Python API)** — **Partly shipped**
 
-- Shipped: `asset-baker` (CPU Cycles bake worker) and `blender-mcp` `managed-localhost` (headless Blender host). No scene-assembly service exists yet.
+- Shipped: `asset-baker` (CPU Cycles bake worker) and `blender-mcp` `managed-localhost` and `managed-localhost-official` (headless Blender host). No scene-assembly service exists yet.
 - Long-established open-source 3D suite (GPL-2.0+); headless mode plus the `bpy` Python API make Blender scriptable as a backend service for rendering, mesh manipulation, scene assembly, and asset format conversion (FBX, GLB, USD, OBJ)
 - The mature foundation for the 3D / game-generation track: ComfyUI generates concept images or textures, image-to-3D models (Hunyuan3D-2 / TRELLIS) produce meshes, Blender assembles them into scenes and exports to game-engine-friendly formats
 - Single GPU container handles both production rendering and AI-assisted asset cleanup

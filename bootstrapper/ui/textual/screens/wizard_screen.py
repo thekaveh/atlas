@@ -77,7 +77,7 @@ from ..widgets import (
 )
 from ..widgets.command_summary import SECRET_MASK
 from core import launch_plan
-from core.launch_events import route_prints
+from core.launch_events import apply_health_event, route_prints, watch_service_health
 from core.launch_plan import LaunchInputs, LaunchStage
 from core.post_up import VERIFY_INIT, run_post_up
 from core.launch_outcome import (
@@ -3886,9 +3886,7 @@ class WizardScreen(Screen):
         # Capture any stray ``print()`` calls from starter helpers
         # (port_manager, key_generator, etc.) and route them to the LogPane.
         stack = contextlib.ExitStack()
-        stack.enter_context(route_prints(
-            lambda event: self._safe_log(event.message, source=event.source, level=event.level)
-        ))
+        stack.enter_context(route_prints(self._on_launch_event))
 
         # The starter's helpers use a synchronous Compose seam from worker
         # threads. Bridge that seam back to the screen's bounded async runner
@@ -3994,8 +3992,7 @@ class WizardScreen(Screen):
             # Compose plans builds for the WHOLE graph when `up` has no
             # service list, so a broken build for a disabled service would
             # abort the launch. None (projection failure) → full graph.
-            import asyncio as _asyncio
-            targets = await _asyncio.to_thread(
+            targets = await asyncio.to_thread(
                 self._starter.docker_manager.enabled_service_targets
             )
 
@@ -4087,13 +4084,9 @@ class WizardScreen(Screen):
                 self._safe_log(msg, source="verify", level=level)
 
             async def _post_up_checks() -> None:
-                # Each probe reports its own outcome. Both were wrapped in
-                # a blanket ``contextlib.suppress(Exception)``, and this
-                # worker is dispatched AFTER the success line above — so a
-                # failing port check or model check was discarded with no
-                # log line, no status change and no effect on the reported
-                # result. The user was told everything started while the
-                # evidence to the contrary was thrown away (#1032).
+                # Each probe reports its own outcome. This worker starts after
+                # the success line above, so a blanket suppress here would hide
+                # a failing probe from the reported result (#1032).
                 outcomes = [
                     await self._run_probe(
                         "ports", starter.show_container_status_and_verify_ports,
@@ -4107,6 +4100,10 @@ class WizardScreen(Screen):
                 self._report_verification(outcomes, skipped_builds)
 
             self.run_worker(_post_up_checks(), exclusive=False, exit_on_error=False)
+            self._service_table.show_health = True
+            self.run_worker(watch_service_health(
+                starter.docker_manager, self._services, compose_executor.run_in_thread, self._on_launch_event,
+            ), exclusive=False, exit_on_error=False)
 
             self._write_status(
                 "📋 Streaming docker logs · ctrl+q to detach",
@@ -4163,17 +4160,17 @@ class WizardScreen(Screen):
             stack.close()
             self._close_launch_log_tee()
 
+    def _on_launch_event(self, event) -> None:
+        if event.kind != "service-health":
+            self._safe_log(event.message, source=event.source, level=event.level)
+            return
+        apply_health_event(self._services, event)
+        self._service_table.refresh()
+
     async def _run_compose(self, args: list[str]) -> int:
-        # IMPORTANT: stdout is a pipe (no TTY). Don't pass
-        # --ansi=always — it tells compose "I have a TTY, use the
-        # animated progress display". Buildkit then tries to attach
-        # a console to the pipe and fails with
-        #   "failed to get console: provided file is not a console"
-        # → compose up exits 1 with no containers created.
-        # Default ``--ansi=auto`` correctly picks no-ANSI when piped,
-        # which also picks plain progress automatically. We lose
-        # Docker's own coloring in the log pane, but our level-based
-        # coloring still works via _classify_compose_line.
+        # stdout is a pipe. --ansi=always makes BuildKit attach a console to it
+        # and `up` exits 1 with no containers ("provided file is not a console").
+        # --ansi=never loses Docker's colours; _classify_compose_line adds ours.
         full_cmd = self._starter.docker_manager._build_compose_command(
             args, top_level_flags=["--ansi=never"],
         )

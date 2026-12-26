@@ -67,6 +67,25 @@ This is the evidence for the two library GOs: the MIT-core stack is importable, 
 - **DeepAgents — DEFER.** MIT but **beta** (0.6.x, churning API, a yanked alpha) with a **≥3.11 floor**, and as a second LangGraph agent harness it overlaps LDR's slot. Revisit when (a) the API stabilizes at ≥1.0 **and** (b) a concrete backend agent use-case emerges that plain LangGraph-core doesn't cover.
 - **openwiki — NO-GO as a service (identity confirmed).** A TypeScript **docs CLI** (`npm i -g openwiki`) that generates/maintains repo documentation (`AGENTS.md`-style) — no server, no runtime surface, nothing to compose. At most a separately-evaluated optional repo-docs CI helper adjacent to Atlas's regen tooling; off the research shortlist.
 
+### 5.1. open_deep_research gate (#2270)
+
+Desk check on 2026-12-25, at commit [`1b7d2e80`](https://github.com/langchain-ai/open_deep_research/tree/1b7d2e80db9faa586165c60e09096dbbfd483a64) of `langchain-ai/open_deep_research` (MIT). The repository is archived. Its last commit is from 2026-08-10, so nobody fixes new advisories upstream.
+
+- **Search wiring: MCP route.** `SearchAPI` has no SearXNG value. With `search_api: none`, `load_mcp_tools` connects to `<mcp_config.url>/mcp` without a login when `auth_required` is `false`. It keeps only the tools that `mcp_config.tools` names. `http://mcp-servers:8000` with `["searxng_web_search"]` therefore reaches Atlas's search without a patch.
+- **Failure mode.** If the MCP server cannot be reached, the function returns an empty list and reports no error. The run then has no search tool.
+- **Login.** `langgraph.json` registers an auth handler that answers 401 without a Supabase token. A test build needs a copy of that file without the `auth` key.
+
+The gate passes only when all four limits hold: a report that is not empty; no hosted API key; at most 3 times the model calls of Local Deep Researcher; at most 3 times its time and at most 30 minutes.
+
+| Run on `vector database trade-offs 2026` | Model calls | Time | Report |
+|---|---|---|---|
+| Local Deep Researcher | Not run | Not run | Not run |
+| open_deep_research | Not run | Not run | Not run |
+
+The live run needs a SearXNG that returns results. On 2026-12-25 every search from the test machine returned zero results, and the log showed a CAPTCHA from DuckDuckGo.
+
+Verdict: pending owner run
+
 ## 6. Scoped follow-up tickets (for the GO items)
 
 1. **"Bump backend + JupyterHub LangChain floors to 1.x"** — raise `langchain`/`langchain-core`/`langchain-openai` floors; audit `langchain-classic` imports; resolve the `langchain-community<0.4` cap (Ragas 0.4.4 no longer requires it; lift it or document the hold). Effort S–M; CI-provable (backend unit venv). Tracked in #2268.

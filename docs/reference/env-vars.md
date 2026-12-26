@@ -76,6 +76,8 @@
 | BACKEND_DB_USER_URI | backend | atlas_backend | Bootstrapper-synchronized percent-encoded BACKEND_DB_USER for DSN userinfo. |
 | BACKEND_DB_PASSWORD_URI | backend | atlas-db-password | Bootstrapper-synchronized percent-encoded BACKEND_DB_PASSWORD for DSN userinfo. |
 | BACKEND_SOURCE | backend | container | Adaptive core service; always container. Single-option. |
+| BACKEND_PACKS | backend | full | Optional packs built into the Backend and Celery worker images: full (default) or core. core leaves out Ray, Ragas, transformers and scikit-learn; /api/ray/* and /api/rag/evaluate then answer 503. A change takes effect at the next ./start.sh, which rebuilds both images. |
+| BACKEND_CODE_MODE | backend | bind | Where the Backend and the Celery worker get their code: bind (default) mounts the host source and installs plugin requirements at startup. image runs the code, plugins and requirements built into the image from the one root in BACKEND_PLUGINS_DIR. |
 | BACKEND_PORT | backend | 63093 | Host port that publishes the Backend API (in-container port 8000). |
 | BACKEND_SCALE | backend |  | Always 1 (BACKEND_SOURCE is single-valued). |
 | MAX_UPLOAD_BYTES | backend | 104857600 | Maximum accepted /storage/upload body size in bytes before the backend returns 413. |
@@ -166,23 +168,26 @@
 | BACKUP_DATABASES | backup | true | Capture Neo4j and Weaviate using their consistency-safe contracts. Run through services/backup/run-consistent-backup.sh so Neo4j is quiesced first. |
 | BACKUP_DATABASE_QUIESCE_TIMEOUT_SECONDS | backup | 120 | Bounded host-side stop, start, and database snapshot status deadline. |
 | BACKUP_MAX_DATABASE_ARCHIVE_BYTES | backup | 53687091200 | Maximum bytes accepted for each Neo4j or Weaviate snapshot archive during backup and restore. |
-| BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT | backup | 3 | Completed local Neo4j/Weaviate native snapshot sets retained after authenticated publication (1-100); pruning runs only while the database services are quiesced. |
+| BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT | backup | 3 | Newest published local Neo4j/Weaviate snapshot sets to keep (1-100). A directory from a failed run does not count, and stays only while it is one of the newest N directories. Pruning runs only while the database services are quiesced. |
 | BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT | backup | 1 | Validated offline rollback volumes retained per database after a successful restore cutover (1-20). |
+| BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS | backup | 7 | Days a rollback volume must exist before a later restore may prune it (0-365). 0 disables the guard. The retention count still applies. |
 | BACKUP_SCALE | backup |  | 0 (never long-running); the runner is invoked on demand via docker compose run. |
 | BACKUP_IMAGE | backup | postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24 | Digest-pinned build base for pg_dump/pg_restore; its major version must be &gt;= the supabase-db server (17.x), or pg_dump aborts. The image bakes exact OpenSSL and the pgsty mc RELEASE.2026-09-16T00-00-00Z, copied from the digest-pinned pgsty/mc image. The entrypoint verifies its checksum and version for amd64/arm64. |
 | BLENDER_MCP_SOURCE | blender-mcp | disabled | Host-installed Blender MCP bridge source. Disabled by default because Blender MCP can execute generated Python code inside Blender. |
 | BLENDER_MCP_HOST | blender-mcp | localhost | Hostname written into the BLENDER_MCP_ENDPOINT hint for MCP clients. It does not change where the socket binds; BLENDER_MCP_BIND and BLENDER_MCP_ALLOW_REMOTE set the managed bind. |
 | BLENDER_MCP_LOCALHOST_PORT | blender-mcp | 9876 | Host port for the Blender MCP add-on socket. This is a host-tool port hint, not a Kong or container port. |
-| BLENDER_MCP_ENDPOINT | blender-mcp |  | Resolved endpoint hint for MCP clients when BLENDER_MCP_SOURCE is a host source (localhost / managed-localhost). |
-| BLENDER_MCP_STATE_DIR | blender-mcp | ~/.atlas/blender-mcp | State directory for the managed-localhost source: pinned add-on, generated headless launcher, pid and log files. `./start.sh blender-mcp remove` deletes it. |
-| BLENDER_MCP_INSTANCES | blender-mcp | 1 | Size of the managed-localhost pool, 1 to 16 (consumer manifest blender_mcp.instances). Instance 0 uses BLENDER_MCP_STATE_DIR and BLENDER_MCP_LOCALHOST_PORT; instance i uses &lt;state dir&gt;/instances/i and port BLENDER_MCP_LOCALHOST_PORT+i. Excess instances stop at the next start. |
+| BLENDER_MCP_ENDPOINT | blender-mcp |  | Resolved endpoint hint for MCP clients when BLENDER_MCP_SOURCE is a host source (localhost / managed-localhost / managed-localhost-official). |
+| BLENDER_MCP_STATE_DIR | blender-mcp | ~/.atlas/blender-mcp | State directory for both managed sources: pinned add-on, pid and log files, plus the generated headless launcher (managed-localhost) or an own Blender user profile (managed-localhost-official). `./start.sh blender-mcp remove` deletes it. |
+| BLENDER_MCP_INSTANCES | blender-mcp | 1 | Size of the managed pool, 1 to 16 (consumer manifest blender_mcp.instances). Instance 0 uses BLENDER_MCP_STATE_DIR and BLENDER_MCP_LOCALHOST_PORT; instance i uses &lt;state dir&gt;/instances/i and port BLENDER_MCP_LOCALHOST_PORT+i. Excess instances stop at the next start. |
 | BLENDER_MCP_BIND | blender-mcp | 127.0.0.1 | Bind address for the managed headless bridge. Loopback-only by default — execute_code runs arbitrary Python inside Blender; any other value is refused unless BLENDER_MCP_ALLOW_REMOTE=true. |
 | BLENDER_MCP_ALLOW_REMOTE | blender-mcp | false | Explicit second opt-in required to bind the managed bridge beyond loopback. Leave false unless you own the network boundary. |
 | BLENDER_MCP_ALLOW_CONTAINER_REACH | blender-mcp | false | Lets the managed bridge start while JupyterHub or n8n is enabled. Their containers can reach the unauthenticated bridge through host.docker.internal and run arbitrary Python on the host. Leave false unless you accept that. |
-| BLENDER_MCP_BLENDER_PATH | blender-mcp |  | Explicit Blender binary for the managed source. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself. |
+| BLENDER_MCP_BLENDER_PATH | blender-mcp |  | Explicit Blender binary for the managed sources. managed-localhost-official needs Blender 5.1 or newer. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself. |
 | BLENDER_MCP_ADDON_REF | blender-mcp | 6641189231caf3752302ae20591bc87fda85fc4e | Pinned ahujasid/blender-mcp ref whose addon.py the managed source provisions. Move together with BLENDER_MCP_ADDON_SHA256. |
 | BLENDER_MCP_ADDON_SHA256 | blender-mcp | bba60831f5f89a74deda0294b131668a086cf46eb35a6a01abbd0d21d9e92630 | sha256 of the pinned addon.py; the manager refuses to install a mismatching download (it will later execute arbitrary Python). |
-| BLENDER_MCP_ADDON_FILE | blender-mcp |  | Escape hatch: use a local add-on file instead of the pinned download (no sha verification; preflight warns). |
+| BLENDER_MCP_ADDON_FILE | blender-mcp |  | Escape hatch for managed-localhost: use a local add-on file instead of the pinned download (no sha verification; preflight warns). managed-localhost-official ignores it. |
+| BLENDER_MCP_OFFICIAL_ADDON_URL | blender-mcp | https://projects.blender.org/lab/blender_mcp/releases/download/v1.0.3/mcp-1.0.3.zip | Pinned release zip of the official Blender Foundation MCP add-on (GPL-3.0-or-later) that managed-localhost-official installs. Move together with BLENDER_MCP_OFFICIAL_ADDON_SHA256. |
+| BLENDER_MCP_OFFICIAL_ADDON_SHA256 | blender-mcp | a7a9da816192502e5a0a202a396444e266b47d8fc4f74ad4698048bd43040707 | sha256 of the pinned official add-on zip; the manager refuses to install a mismatching download. |
 | CELERY_SOURCE | celery | disabled | Deployment mode: container (backend worker + Flower) or disabled. |
 | CELERY_WORKER_SCALE | celery |  | Set by ./start.sh from CELERY_SOURCE; do not edit. 1 runs celery-worker, 0 does not. |
 | FLOWER_SCALE | celery |  | Set by ./start.sh from CELERY_SOURCE; do not edit. 1 runs the Flower monitoring UI, 0 does not. |

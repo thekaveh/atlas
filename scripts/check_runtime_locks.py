@@ -46,6 +46,11 @@ RUNTIME_LOCKS = (
         "3.12",
     ),
     RuntimeLock(
+        "services/backend/app/app/requirements-core.txt",
+        "services/backend/app/app/requirements-core-locked.txt",
+        "3.12",
+    ),
+    RuntimeLock(
         "services/airflow/build/requirements.txt",
         "services/airflow/build/requirements-locked.txt",
         "3.13",

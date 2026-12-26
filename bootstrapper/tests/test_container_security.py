@@ -1249,7 +1249,8 @@ def test_airflow_jar_exceptions_stay_scoped_to_the_airflow_image() -> None:
 
 
 def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
-    """#1312: each fleet row names exact paths in one image family, never a PURL."""
+    """#1312: each fleet row names exact paths. The global-npm rows match many
+    images, so they also pin the versions found there (#2302)."""
     rows = [
         row
         for row in container_security.load_exceptions(
@@ -1258,7 +1259,7 @@ def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
         if "#1312)" in row.statement
     ]
     spark_jars = "opt/spark/jars/"
-    # Only the JupyterHub image's global npm CLI, never an app's node_modules.
+    # Only a global npm CLI, never an app's node_modules.
     npm_vendored = "usr/local/lib/node_modules/npm/node_modules/"
 
     assert {(row.vulnerability_id, tuple(sorted(row.paths))) for row in rows} == {
@@ -1280,7 +1281,15 @@ def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
         ("CVE-2026-102278", (npm_vendored + "brace-expansion/package.json",)),
         ("CVE-2026-19534", (npm_vendored + "undici/package.json",)),
     }
-    assert {row.purls for row in rows} == {()}
+    brace, undici = (
+        tuple(f"pkg:npm/{package}@{version}" for version in versions) for package, versions in (
+            ("brace-expansion", ("2.0.1", "2.0.2", "5.0.4", "5.0.5", "5.0.7", "5.0.9")),
+            ("undici", ("6.25.0", "6.27.0", "6.28.0")),
+        )
+    )
+    assert {row.vulnerability_id: row.purls for row in rows if row.purls} == {
+        "CVE-2026-102276": brace, "CVE-2026-102278": brace, "CVE-2026-19534": undici,
+    }
 
 
 def _october_expected_rows() -> set[tuple]:
@@ -1353,7 +1362,7 @@ def test_october_advisory_exceptions_cover_only_what_cannot_be_patched() -> None
 
 
 def test_local_final_image_inventory_is_scanned_or_explicitly_excluded() -> None:
-    scanned = set(_local_build_specs())
+    scanned = {"|".join(spec.split("|")[:2]) for spec in _local_build_specs()}
     excluded = set(
         container_security.load_build_exclusions(
             ROOT / ".container-scan-exclusions.yml", today=_TODAY
@@ -1368,13 +1377,16 @@ def test_local_final_image_inventory_is_scanned_or_explicitly_excluded() -> None
     assert composed == scanned | excluded
 
 
-def test_local_image_workflow_does_not_override_reviewed_dockerfile_defaults() -> None:
-    required, scheduled = _workflow_sources()
+def test_local_image_workflow_overrides_only_the_build_argument_in_the_list() -> None:
+    for source in _workflow_sources():
+        assert "extra_args" not in source
+        assert source.count("--build-arg") == 1
+        assert '${build_args:+--build-arg "$build_args"}' in source
 
-    assert "extra_args" not in required
-    assert "extra_args" not in scheduled
-    assert "--build-arg" not in required
-    assert "--build-arg" not in scheduled
+    # The one override selects the core Backend variant (#2288). No entry may
+    # replace a reviewed base image.
+    overrides = [spec for spec in _local_build_specs() if spec.count("|") == 2]
+    assert overrides == ["services/backend/app|Dockerfile|BACKEND_PACKS=core"]
 
 
 def test_remote_build_exclusions_have_executable_drift_watch_controls() -> None:
@@ -1587,7 +1599,7 @@ def test_local_final_image_scans_gate_every_fixable_high_or_critical_finding() -
                 # other Trivy failure stops the job at once.
                 "--exit-code 3",
                 '"$image_tag" || scan_status=$?',
-                'failed_images+=("$context ($platform_tag)")',
+                'failed_images+=("$label ($platform_tag)")',
                 'exit "$scan_status"',
                 'if [ "${#failed_images[@]}" -gt 0 ]; then',
             )
@@ -1824,7 +1836,7 @@ def test_container_security_workflow_covers_both_image_inventories() -> None:
 
 
 def _local_build_specs() -> list[str]:
-    """The ``context|dockerfile`` lines that both image workflows read."""
+    """The ``context|dockerfile[|build argument]`` lines that both image workflows read."""
     return LOCAL_BUILD_CONTEXTS.read_text(encoding="utf-8").splitlines()
 
 
@@ -1839,7 +1851,7 @@ def test_scheduled_and_required_workflows_build_the_same_local_images() -> None:
 def _local_build_dockerfiles() -> set[str]:
     return {
         str((ROOT / context / dockerfile).resolve().relative_to(ROOT))
-        for context, dockerfile in (spec.split("|") for spec in _local_build_specs())
+        for context, dockerfile, *_ in (spec.split("|") for spec in _local_build_specs())
     }
 
 

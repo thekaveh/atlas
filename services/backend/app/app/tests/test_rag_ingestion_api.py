@@ -72,14 +72,6 @@ class _FakeWeaviate(_FakeDestination):
         return 0
 
 
-class _FakeLightrag(_FakeDestination):
-    async def upload(self, documents):
-        return len(documents)
-
-    async def pipeline_busy(self):
-        return False
-
-
 def _age_dispatch_claim(store, ingestion_id: str) -> None:
     """Simulate an abandoned dispatch claim. `save()` deliberately keeps the
     stored dispatch fields, so the test edits the in-memory record directly."""
@@ -93,6 +85,7 @@ def _age_dispatch_claim(store, ingestion_id: str) -> None:
 def _fake_service(tmp_path: Path, monkeypatch):
     from rag_ingestion.service import Deps, RagIngestionService
     from rag_ingestion.store import InMemoryIngestionStore
+    from tests.test_rag_ingestion import FakeLightrag  # imports this module
 
     root = tmp_path / "corpus-root"
     (root / "docs").mkdir(parents=True)
@@ -112,7 +105,7 @@ def _fake_service(tmp_path: Path, monkeypatch):
     pf = tmp_path / "profiles.json"
     pf.write_text(json.dumps({"version": 1, "profiles": [profile]}), encoding="utf-8")
 
-    deps = Deps(embedder=_FakeEmbedder(), weaviate=_FakeWeaviate(), lightrag=_FakeLightrag(), poll_interval=0.01)
+    deps = Deps(embedder=_FakeEmbedder(), weaviate=_FakeWeaviate(), lightrag=FakeLightrag(), poll_interval=0.01)
     return RagIngestionService(store=InMemoryIngestionStore(), deps=deps, profiles_path=str(pf))
 
 

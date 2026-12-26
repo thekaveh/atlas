@@ -980,10 +980,20 @@ exit 0
 """
 
 
+_FAKE_DOCKER = """#!/bin/sh
+echo "$*" >> "$DOCKER_CALLS"
+case "$*" in "run "*" -m pack_smoke $PACK_SMOKE_FAILS "*) exit 1 ;; esac
+exit 0
+"""
+
+
 def _run_final_image_scan(
-    tmp_path: Path, trivy_status: str
+    tmp_path: Path, trivy_status: str, pack_smoke_fails: str = "none"
 ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
     """Run the required scan step against stub docker, uv and trivy.
+
+    `pack_smoke_fails` names the smoke flag that the stub docker rejects.
+    Docker calls are logged to `docker.log`.
 
     `trivy_status` maps image tags to the stub's exit code, for example
     "runtime-0-amd64=3". Returns the step result, the images Trivy was asked
@@ -1003,7 +1013,7 @@ def _run_final_image_scan(
     contexts = (ROOT / ".github/local-build-contexts.txt").read_text(encoding="utf-8")
     (workspace / ".github").mkdir(parents=True)
     (workspace / ".github/local-build-contexts.txt").write_text(contexts, encoding="utf-8")
-    for context, dockerfile in (spec.split("|") for spec in contexts.splitlines()):
+    for context, dockerfile, *_ in (spec.split("|") for spec in contexts.splitlines()):
         (workspace / context).mkdir(parents=True, exist_ok=True)
         (workspace / context / dockerfile).parent.mkdir(parents=True, exist_ok=True)
         # BSD realpath, unlike GNU, fails on a missing final component.
@@ -1011,7 +1021,7 @@ def _run_final_image_scan(
     stubs.mkdir()
     (workspace / "scripts").mkdir()
     for path, body in (
-        (stubs / "docker", "#!/bin/sh\nexit 0\n"),
+        (stubs / "docker", _FAKE_DOCKER),
         (stubs / "uv", "#!/bin/sh\nexit 0\n"),
         (stubs / "trivy", _FAKE_TRIVY),
         (workspace / "scripts/smoke_spark_s3a.sh", "#!/bin/sh\nexit 0\n"),
@@ -1026,6 +1036,8 @@ def _run_final_image_scan(
         "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
         "CALLS": str(calls),
         "TRIVY_STATUS": trivy_status,
+        "DOCKER_CALLS": str(tmp_path / "docker.log"),
+        "PACK_SMOKE_FAILS": pack_smoke_fails,
         "GITHUB_WORKSPACE": str(workspace),
         "GITHUB_SHA": "0123abcd",
         "GITHUB_STEP_SUMMARY": str(summary),
@@ -1043,19 +1055,20 @@ def test_final_image_scan_reports_every_failing_image_before_failing(
 ) -> None:
     """#1308: a finding no longer hides the images after it."""
     result, scanned, summary = _run_final_image_scan(
-        tmp_path, "runtime-0-amd64=3 runtime-4-arm64=3"
+        tmp_path, "runtime-0-amd64=3 runtime-4-arm64=3 runtime-5-amd64=3"
     )
 
     assert result.returncode == 1, result.stderr
-    # 27 contexts on amd64 and arm64, except asset-baker (amd64 only): 27 * 2 - 1 = 53.
-    # services/speech-gate (#2148) is the 27th context.
-    assert len(scanned) == 53
+    # 28 entries on amd64 and arm64, except asset-baker (amd64 only): 28 * 2 - 1 = 55.
+    # The core Backend build (#2288) is the 28th entry.
+    assert len(scanned) == 55
     assert summary.splitlines() == [
-        "### Final-image findings in 2 image(s)",
+        "### Final-image findings in 3 image(s)",
         "- services/airflow/build (amd64)",
         "- services/backend/app (arm64)",
+        "- services/backend/app (BACKEND_PACKS=core) (amd64)",
     ]
-    assert result.stdout.count("::error title=Final-image findings::") == 2
+    assert result.stdout.count("::error title=Final-image findings::") == 3
 
 
 def test_final_image_scan_stops_at_once_when_trivy_itself_fails(
@@ -1071,7 +1084,32 @@ def test_final_image_scan_stops_at_once_when_trivy_itself_fails(
 def test_final_image_scan_passes_when_every_image_is_clean(tmp_path: Path) -> None:
     result, scanned, summary = _run_final_image_scan(tmp_path, "")
 
-    assert (result.returncode, len(scanned), summary) == (0, 53, ""), result.stderr
+    assert (result.returncode, len(scanned), summary) == (0, 55, ""), result.stderr
+
+
+def test_final_image_scan_builds_and_smokes_both_backend_variants(tmp_path: Path) -> None:
+    """#2288: the core image is built, checked for its missing packs and scanned."""
+    result, scanned, _ = _run_final_image_scan(tmp_path, "")
+
+    assert result.returncode == 0, result.stderr
+    calls = (tmp_path / "docker.log").read_text(encoding="utf-8").splitlines()
+    backend = [call for call in calls if call.startswith("buildx build") and "backend/app/Dockerfile" in call]
+    assert [" --build-arg BACKEND_PACKS=core " in call for call in backend] == [False, False, True, True]
+    assert sum("--build-arg" in call for call in calls) == 2
+    # The smoke runs on the runner's native platform only.
+    assert [call for call in calls if "pack_smoke" in call] == [
+        "run --rm --entrypoint python atlas-ci/runtime-4-amd64:0123abcd -m pack_smoke --require ray,eval,ml",
+        "run --rm --entrypoint python atlas-ci/runtime-5-amd64:0123abcd -m pack_smoke --forbid ray,eval,ml",
+    ]
+    assert "atlas-ci/runtime-5-arm64:0123abcd" in scanned
+
+
+@pytest.mark.parametrize("flag", ["--require", "--forbid"])
+def test_final_image_scan_fails_when_a_backend_smoke_fails(tmp_path: Path, flag: str) -> None:
+    result, scanned, _ = _run_final_image_scan(tmp_path, "", pack_smoke_fails=flag)
+
+    assert result.returncode == 1
+    assert len(scanned) < 55
 
 
 # --- compose dependency lint: .env.example only, derived edges (#1389) --------

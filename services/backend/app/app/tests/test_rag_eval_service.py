@@ -8,6 +8,7 @@ from rag_eval_service import (
     RagEvaluationResponse,
     evaluate_rag_records,
 )
+from tests.conftest import skip_without_distribution
 
 
 def test_rag_eval_builds_litellm_backed_runner_payload(monkeypatch):
@@ -193,6 +194,7 @@ def _suppress_ragas_warnings():
     import gc
     import warnings
 
+    skip_without_distribution("ragas")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         yield

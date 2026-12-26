@@ -668,7 +668,8 @@ def test_unsupported_lifecycle_primitives_fail_preflight_and_never_spawn(
         manager.state_dir.mkdir(parents=True)
         manager.addon_path.write_text("addon", encoding="utf-8")
         manager.launcher_path.write_text("launcher", encoding="utf-8")
-        monkeypatch.setattr(manager, "blender_binary", lambda: "/fake/blender")
+        # Preflight may ask the binary for its version; only a launch is refused.
+        vars(manager).update(blender_binary=lambda: "/fake/blender", blender_version=lambda: (4, 3, 2))
         monkeypatch.setattr(
             module.subprocess, "Popen",
             lambda *_args, **_kwargs: pytest.fail("unsupported host spawned"),

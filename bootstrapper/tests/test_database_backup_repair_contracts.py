@@ -111,7 +111,7 @@ def _shell_function(path: Path, name: str) -> str:
         (
             "restore-postgres.sh",
             "cleanup",
-            'CUTOVER_STARTED=0\nCUTOVER_COMPLETE=0\nTEMP_CREATED=0\nLOCK_PID=\n'
+            'CUTOVER_STARTED=0\nCUTOVER_COMPLETE=0\nSTAGED_DBS=\nLOCK_PID=\n'
             'WORK=/tmp/work\nstop_download() { return 0; }\n'
             'cleanup_backup_s3_config() { return 7; }\n',
         ),
@@ -176,8 +176,8 @@ def test_cutover_recovery_failure_is_recorded_without_masking_primary(
     harness.write_text(
         "#!/bin/sh\nset -eu\n"
         "SUPABASE_DB_PASSWORD=secret\nSUPABASE_DB_USER=admin\n"
-        "SUPABASE_DB_NAME=primary\nTEMP_DB=stage\nROLLBACK_DB=rollback\n"
-        "CUTOVER_STARTED=1\nCUTOVER_COMPLETE=0\nTEMP_CREATED=0\nLOCK_PID=\n"
+        "SUPABASE_DB_NAME=primary\nRESTORE_KEYS=\nRECOVERY_SQL=/dev/null\n"
+        "CUTOVER_STARTED=1\nCUTOVER_COMPLETE=0\nSTAGED_DBS=\nLOCK_PID=\n"
         "WORK=/tmp/work\nstop_download() { return 0; }\n"
         "cleanup_backup_s3_config() { return 0; }\nrm() { return 0; }\n"
         "run_bounded() { return 9; }\n"

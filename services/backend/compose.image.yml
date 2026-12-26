@@ -1,0 +1,21 @@
+# services/backend/compose.image.yml — added by BACKEND_CODE_MODE=image (#1042).
+# The Backend and the Celery worker run the code in their image. The bootstrapper
+# merges this file right after docker-compose.yml: `!override` drops every mount
+# that an earlier file declared, so later overlays keep theirs. Paths resolve from
+# the repository root, because Compose reads this file through `-f`.
+services:
+  backend:
+    build:
+      target: with-plugins
+      additional_contexts:
+        plugins: ${BACKEND_PLUGINS_DIR:?BACKEND_PLUGINS_DIR must name one plugin root in image mode}
+    environment:
+      BACKEND_CODE_MODE: image
+    volumes: !override
+      - backend-data:/app/data
+      - weaviate-shared-config:/shared
+      - ./volumes/comfyui:/comfyui-manifest:ro
+  celery-worker:
+    volumes: !override
+      - backend-data:/app/data
+      - weaviate-shared-config:/shared

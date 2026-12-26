@@ -6,6 +6,8 @@ Any host user can read process arguments. The maintainer accepted two kinds on
 `mc admin user svcacct --secret-key` (flag value only). On 2026-12-18 the owner
 accepted two more HMAC sites for the signed Storage manifest (#1033): its signing
 in `backup-all.sh` and its check in `restore-storage.sh`. A new site fails here.
+Since #1363 `database-snapshots.sh` has one site: its two signatures and the
+retention check of the publication marker share one function.
 """
 from pathlib import Path
 
@@ -13,14 +15,14 @@ REPO = Path(__file__).resolve().parents[2]
 
 _HMAC_ARGV_SITES = {
     "backup-all.sh": 3,
-    "database-snapshots.sh": 2,
+    "database-snapshots.sh": 1,
     "restore-databases.sh": 1,
     "restore-postgres.sh": 2,
     "restore-storage.sh": 1,
 }
 
 
-def test_backup_hmac_argv_sites_are_the_accepted_nine():
+def test_backup_hmac_argv_sites_are_the_accepted_eight():
     scripts = REPO / "services/backup/init/scripts"
     found = {}
     for script in sorted(scripts.glob("*.sh")):

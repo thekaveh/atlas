@@ -28,6 +28,7 @@ LOCALHOST_WIRING = [
     ("TEI Reranker",       "localhost",            "TEI_RERANKER_LOCALHOST_PORT","63049"),
     ("Blender MCP",        "localhost",            "BLENDER_MCP_LOCALHOST_PORT", "9876"),
     ("Blender MCP",        "managed-localhost",    "BLENDER_MCP_LOCALHOST_PORT", "9876"),
+    ("Blender MCP",        "managed-localhost-official", "BLENDER_MCP_LOCALHOST_PORT", "9876"),
 ]
 
 

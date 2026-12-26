@@ -617,9 +617,9 @@ def test_manifest_declares_managed_localhost_source():
         m for m in load_manifests(REPO_ROOT / "services") if m.name == "blender-mcp"
     )
     ids = [o.id for o in manifest.sources.options]
-    assert ids == ["localhost", "managed-localhost", "disabled"]
-    managed = next(o for o in manifest.sources.options if o.id == "managed-localhost")
-    assert managed.profiles == ["default"]  # dev-only, like other host sources
+    assert ids == ["localhost", *bm.MANAGED_SOURCES, "disabled"]
+    managed = [o for o in manifest.sources.options if o.id in bm.MANAGED_SOURCES]
+    assert [o.profiles for o in managed] == [["default"]] * 2  # dev-only, like other host sources
     env_names = {e.name for e in manifest.env}
     assert {
         "BLENDER_MCP_STATE_DIR", "BLENDER_MCP_BIND", "BLENDER_MCP_ALLOW_REMOTE",

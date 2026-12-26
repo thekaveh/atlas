@@ -49,7 +49,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
     as well. The repo-root fallback inside the scripts only fires when pytest is
     invoked from the repository root, which is not how CI runs the suite.
     """
-    for sibling in ("s3-client.sh", "database-snapshots.sh"):
+    for sibling in ("s3-client.sh", "database-snapshots.sh", "service-databases.sh"):
         destination = tmp_path / sibling
         if not destination.exists():
             destination.write_text(
@@ -61,6 +61,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
 RESTORE = REPO / "services/backup/init/scripts/restore-postgres.sh"
 BACKUP = REPO / "services/backup/init/scripts/backup-all.sh"
 S3_CLIENT = REPO / "services/backup/init/scripts/s3-client.sh"
+SERVICE_DATABASES = REPO / "services/backup/init/scripts/service-databases.sh"
 # The digest-pinned reference the backup manifest ships and CI pulls (#2210). A
 # digest pull leaves no bare `postgres:17.11-alpine` tag, so the tag cannot be probed.
 # Kept literal: test_seed_partition_layout fails on a manifest bump until this moves.
@@ -678,6 +679,7 @@ def _run_restore(
     restore_path: Path = RESTORE,
     client_name: str = "",
     deployment_id: str = DEPLOYMENT_ID,
+    environment: dict[str, str] | None = None,
 ):
     container_path = os.environ.get(
         "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -719,10 +721,13 @@ def _run_restore(
             f"BACKUP_COMMAND_TIMEOUT_SECONDS={command_timeout}",
             "-e",
             "BACKUP_RESTORE_MAINTENANCE_MODE=confirmed",
+            *(part for item in (environment or {}).items() for part in ("-e", "=".join(item))),
             "-v",
             f"{restore_path}:/scripts/restore-postgres.sh:ro",
             "-v",
             f"{S3_CLIENT}:/scripts/s3-client.sh:ro",
+            "-v",
+            f"{SERVICE_DATABASES}:/scripts/service-databases.sh:ro",
             "-v",
             f"{fixture_dir}:/fixture:ro",
             "--tmpfs",
@@ -2000,3 +2005,31 @@ def test_embedding_backfill_state_does_not_hide_another_not_valid_constraint(dis
     )
     assert result.returncode != 0
     assert _state(disposable_postgres, target) == "live"
+
+
+@pytest.mark.parametrize("script", ["restore-postgres.sh", "restore-databases.sh"])
+def test_a_child_exit_does_not_interrupt_a_restore_download(script):
+    """The restore shell is PID 1 of its container, so it adopts orphans, and
+    each one that exits sends it SIGCHLD. BusyBox ash then fails a blocked
+    `<fifo` open with EINTR: the download was lost, or the restore hung while it
+    waited for the writer (#1363)."""
+    source = (REPO / "services/backup/init/scripts" / script).read_text(encoding="utf-8")
+    function = re.search(r"^download_bounded\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
+    start = function.index("backup_s3_stream_command ")
+    end = function.index("&", start)
+    # The writer opens the pipe late, and an orphan exits while the reader waits.
+    late_writer = "{ sleep 0.3; " + function[start:end].strip() + "; } "
+    harness = f"""
+WORK=/tmp; work=/tmp; TIMEOUT_SECONDS=5
+mkfifo() {{ ( sleep 0.1 & ); command mkfifo "$1"; }}
+backup_s3_stream_command() {{ printf payload; }}
+run_bounded() {{ timeout -s TERM -k 1 5 "$@"; }}
+stop_download() {{ kill "$DOWNLOAD_PID"; return 0; }}
+{function[:start] + late_writer + function[end:]}
+download_bounded object /tmp/destination 100 && cat /tmp/destination
+"""
+    result = _run(
+        "docker", "run", "--rm", "--pull=never", "--network", "none",
+        POSTGRES_IMAGE, "sh", "-c", harness, check=False, timeout=60,
+    )
+    assert (result.returncode, result.stdout) == (0, "payload"), result.stderr
