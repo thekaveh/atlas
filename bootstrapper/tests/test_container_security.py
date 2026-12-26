@@ -1358,7 +1358,7 @@ def test_october_advisory_exceptions_cover_only_what_cannot_be_patched() -> None
 
 
 def test_local_final_image_inventory_is_scanned_or_explicitly_excluded() -> None:
-    scanned = set(_local_build_specs())
+    scanned = {"|".join(spec.split("|")[:2]) for spec in _local_build_specs()}
     excluded = set(
         container_security.load_build_exclusions(
             ROOT / ".container-scan-exclusions.yml", today=_TODAY
@@ -1373,13 +1373,16 @@ def test_local_final_image_inventory_is_scanned_or_explicitly_excluded() -> None
     assert composed == scanned | excluded
 
 
-def test_local_image_workflow_does_not_override_reviewed_dockerfile_defaults() -> None:
-    required, scheduled = _workflow_sources()
+def test_local_image_workflow_overrides_only_the_build_argument_in_the_list() -> None:
+    for source in _workflow_sources():
+        assert "extra_args" not in source
+        assert source.count("--build-arg") == 1
+        assert '${build_args:+--build-arg "$build_args"}' in source
 
-    assert "extra_args" not in required
-    assert "extra_args" not in scheduled
-    assert "--build-arg" not in required
-    assert "--build-arg" not in scheduled
+    # The one override selects the core Backend variant (#2288). No entry may
+    # replace a reviewed base image.
+    overrides = [spec for spec in _local_build_specs() if spec.count("|") == 2]
+    assert overrides == ["services/backend/app|Dockerfile|BACKEND_PACKS=core"]
 
 
 def test_remote_build_exclusions_have_executable_drift_watch_controls() -> None:
@@ -1592,7 +1595,7 @@ def test_local_final_image_scans_gate_every_fixable_high_or_critical_finding() -
                 # other Trivy failure stops the job at once.
                 "--exit-code 3",
                 '"$image_tag" || scan_status=$?',
-                'failed_images+=("$context ($platform_tag)")',
+                'failed_images+=("$label ($platform_tag)")',
                 'exit "$scan_status"',
                 'if [ "${#failed_images[@]}" -gt 0 ]; then',
             )
@@ -1829,7 +1832,7 @@ def test_container_security_workflow_covers_both_image_inventories() -> None:
 
 
 def _local_build_specs() -> list[str]:
-    """The ``context|dockerfile`` lines that both image workflows read."""
+    """The ``context|dockerfile[|build argument]`` lines that both image workflows read."""
     return LOCAL_BUILD_CONTEXTS.read_text(encoding="utf-8").splitlines()
 
 
@@ -1844,7 +1847,7 @@ def test_scheduled_and_required_workflows_build_the_same_local_images() -> None:
 def _local_build_dockerfiles() -> set[str]:
     return {
         str((ROOT / context / dockerfile).resolve().relative_to(ROOT))
-        for context, dockerfile in (spec.split("|") for spec in _local_build_specs())
+        for context, dockerfile, *_ in (spec.split("|") for spec in _local_build_specs())
     }
 
 

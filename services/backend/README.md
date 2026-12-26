@@ -416,6 +416,17 @@ With `core`, `/api/ray/*` and `/api/rag/evaluate` answer `503`, because their pa
 - To switch, set `BACKEND_PACKS=core` in `.env` and run `./start.sh` again. It rebuilds both images, because the value is a build argument. Set `full` and start again to switch back.
 - Any other value fails the build.
 
+Both variants, built from one commit on `linux/arm64` on 2026-12-25:
+
+| Measure | `full` | `core` |
+|---|---|---|
+| Installed Python packages (`site-packages`) | 980 MB | 478 MB |
+| Image, uncompressed | 2,245 MB | 1,750 MB |
+| Cold build, one run, base image present | 112 s | 64 s |
+| Peak memory after `import main` | 99 MiB | 95 MiB |
+
+The memory row is a proxy for idle memory. Ray and Ragas load only at their first request, so the variants start with nearly the same footprint.
+
 The build checks its own result. You can repeat the check in a running container:
 
 ```bash
