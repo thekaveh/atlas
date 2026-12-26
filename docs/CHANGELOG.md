@@ -247,6 +247,8 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Backend — opt-in image mode for production (#1042).** `BACKEND_CODE_MODE=image` builds the code, one plugin root and its requirements into the image. No host code is mounted and startup runs no `pip`. A pin that conflicts with the Backend lock fails the build. `bind` stays the default.
 - **ComfyUI side environments (#2168).** The AI-Dock `api`, `jupyter` and `python_310` environments run Python 3.11.15, with tornado 6.6.1 and soupsieve 4.1.3. Their three audit exceptions are gone. `serviceportal` stays on Python 3.10.
 - **Iceberg maintenance results (#2310).** `docs/operations/iceberg-advanced-smoke.md` records the live result of each maintenance procedure on Spark Connect, Zeppelin and notebook 12. All pass with `SparkCatalog`; `remove_orphan_files` ran as a dry run.
+- **Promptfoo recipe on macOS (#2314).** The setup uses the physical path of the temporary directory, and the qualifier refuses a path with a symlinked parent. The sandbox denied `realpath()` below `/var`.
+- **MCP SDK 2 evaluated (#2297).** `docs/research/evaluations/mcp-sdk-2.md` records a PASS for `mcp` 2.4.1 with `fastmcp` 4.2.11, including protocol revision `2026-07-28`. No pin changed.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
