@@ -1132,7 +1132,7 @@ def test_rows_that_matched_unreviewed_images_stay_on_reviewed_paths() -> None:
     )
     lakehouse = [row for row in rows if any(path.startswith(spark) for path in row.paths)]
 
-    assert (len(rows), len(lakehouse)) == (48, 42)
+    assert (len(rows), len(lakehouse)) == (47, 41)
     assert {row.purls for row in rows} == {()}
     assert not [p for row in rows for p in row.paths if not any(root in p for root in reviewed)]
     # Each lakehouse row covers the Airflow copy too, and names that image.
