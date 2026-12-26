@@ -24,6 +24,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from observability import current_trace_id
+
 from .clients import (
     ingestion_runtime_context,
     is_definitive_rejection,
@@ -47,6 +49,7 @@ from .models import (
     IngestionError,
     IngestionExecutionLeaseLost,
     IngestionRecord,
+    MAX_RECORDED_FILES,
     PhaseFatal,
 )
 from .profiles import LoadedProfile, get_profile
@@ -226,6 +229,7 @@ class RagIngestionService(LightRagPhases):
             profile_snapshot=profile.to_dict(corpus=corpus),
             corpus=dict(corpus),
             publication_targets=self._publication_targets(profile),
+            trace_id=current_trace_id(),
             created_at=_now_iso(),
             updated_at=_now_iso(),
         )
@@ -591,6 +595,11 @@ class RagIngestionService(LightRagPhases):
             json.dumps(manifest, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         record.content_digest = fingerprint[:16]
+        record.files = [
+            {"name": name, "sha256": digest}
+            for name, digest in manifest[:MAX_RECORDED_FILES]
+        ]
+        record.files_truncated = len(manifest) > MAX_RECORDED_FILES
         runtime_key = self._job_key(profile, corpus, fingerprint)
         if runtime_key != record.idempotency_key:
             record.counts["dedup_invalidated"] = 1
@@ -734,6 +743,7 @@ class RagIngestionService(LightRagPhases):
         for chunk, vector in zip(state["chunks"], vectors):
             chunk["vector"] = vector
         state["vectors"] = vectors
+        record.embedding_model = str(getattr(self.deps.embedder, "model", "") or "") or None
         record.phase("embed").counts = {"vectors": len(vectors)}
 
     def _target_unavailable(self, record: IngestionRecord, phase: str, backend: str, service: str, on_unavailable: str, detail: Optional[str] = None) -> None:

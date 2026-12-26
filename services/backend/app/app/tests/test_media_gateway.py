@@ -13,6 +13,10 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 
+# A stored operation without submission facts (#2465) answers null for each.
+_NO_RUN_FACTS = {"created_at": None, "trace_id": None, "seed": None, "steps": None}
+
+
 def _valid_png_data_uri() -> str:
     """A decodable PNG: hosted inputs are raster-validated before upload."""
     import base64
@@ -970,6 +974,7 @@ def test_media_read_and_cancel_preserve_owner_scope_decisions(
         assert read.status_code == 200
         assert read.json() == {
             **operation["last_payload"], "operation_url": path,
+            **_NO_RUN_FACTS,
         }
         assert cancelled.status_code == 409
         assert cancelled.json() == {
@@ -1096,6 +1101,7 @@ def test_media_cancel_retries_cas_after_concurrent_nonterminal_poll(monkeypatch)
             "provider_cancellation_requested": True,
         },
         "raw": {},
+        **_NO_RUN_FACTS,
     }
     assert racing_store.expected_statuses[:2] == ["in_progress", "queued"]
     assert _CancelFalClient.constructions == 1
@@ -1498,7 +1504,7 @@ def test_comfyui_confirmed_cancel_repeat_returns_current_operation(monkeypatch):
     expected["provenance"]["provider_observation"] = "cancellation confirmed"
     operation = asyncio.run(main.MEDIA_OPERATION_STORE.get(op_id))
     enriched = dict(operation["last_payload"])
-    enriched["provenance"] = dict(expected["provenance"])
+    enriched["provenance"] = {**enriched["provenance"], **expected["provenance"]}
     asyncio.run(main.MEDIA_OPERATION_STORE.transition_payload(
         op_id, enriched, expected_status="cancellation_requested"
     ))

@@ -254,6 +254,9 @@ A malformed `COMFYUI_MAX_IMAGE_BYTES` or `COMFYUI_INIT_IMAGE_TRUSTED_ORIGINS` va
 - `artifact_url` is an absolute CDN URL for FAL. For ComfyUI it is a gateway-relative Backend path, so resolve it against your own base URL before you fetch it.
 - `GET /media/operations/{operation_id}/artifacts/{index}` serves a ComfyUI file. It takes the poll's credentials and resolves the file from the stored operation, never from the request.
 - Only the operation's owner gets the file. Anyone else, or an out-of-range index, gets `404`. The internal-service token reads only service-created operations, never a user's. The n8n, notebook and Open WebUI tokens get `403` on every `/media/*` route.
+- A status response also has `created_at`, `trace_id`, `seed` and `steps`. `trace_id` is `null` with tracing off. `seed` and `steps` are `null` for FAL. All four are `null` for an operation from an older release.
+- A ComfyUI artifact gets a `sha256` the first time the Backend serves the file. Later requests do not change it. A FAL artifact has none, because the Backend does not download it.
+- Atlas does not store the prompt of a ComfyUI operation. The `raw` reply of a FAL model can repeat its prompt.
 - An artifact URL lives as long as its operation record: `MEDIA_OPERATION_TTL_SECONDS` with the Redis store, or until a restart with the in-memory store.
 - A budget-tracked record does not expire while the operation is in flight, in either store. This includes a record whose ledger attach failed at submit and was recovered later.
 - For a budget-tracked operation, `MEDIA_OPERATION_TTL_SECONDS` starts once it is terminal and its ledger row is settled. It also applies to operations that are not budget-tracked.
@@ -533,6 +536,7 @@ A disabled optional service degrades only its feature:
 - **Retention:** `RAG_INGESTION_TTL_SECONDS` starts when the job ends, so a Redis memory cap cannot evict the record of an unfinished job. A job whose worker is lost for good is removed after the same period without an update, plus one hour. A later ingestion request triggers that removal. Until then a resubmit can return the dead job; cancel it to start a new one.
 - **Bounds:** `RAG_INGESTION_MAX_FILE_BYTES`, `RAG_INGESTION_MAX_CORPUS_BYTES` and `RAG_INGESTION_MAX_FILES`.
 - **Listing:** `GET /api/rag/ingestions` returns at most 100 jobs by default (maximum 200). Pass `cursor` from `X-Atlas-Next-Cursor` and read `X-Atlas-Page-Limit` to page.
+- **Provenance:** a job record holds `trace_id`, `embedding_model` and `files`, with the name and SHA-256 of each source file. It lists at most 1,000 files, sorted by name, and sets `files_truncated` when it leaves some out. The listing returns `files` as `null`; read one job to get them. A field is `null` when it is not known, for example with tracing off or for a job from an older release.
 - **Leases:** an owner-fenced execution lease (`RAG_INGESTION_EXECUTION_LEASE_SECONDS`) protects each phase. Every Celery delivery uses a fresh owner. After an ambiguous Redis response, only an exact compare-and-set against the prior owner can transfer the claim.
 - **Lease loss:** a renewal that errors is retried until the lease would expire. A failed renewal carries the current owner into recovery. A lost lease counts against the same 20-attempt limit as a Redis outage.
 - **Redis failures:** an error reply that will not change (for example `WRONGTYPE`) fails the task and the job without retry. Other failures, including `READONLY` and `OOM` replies during recovery, retry with full-jitter backoff capped at 600 s.
