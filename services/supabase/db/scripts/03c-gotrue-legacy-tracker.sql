@@ -42,3 +42,15 @@ SELECT g.version
 FROM gotrue g JOIN public.schema_migrations p ON p.version::numeric = g.version::numeric
 WHERE EXISTS (SELECT 1 FROM legacy)
 ON CONFLICT (version) DO NOTHING;
+
+-- #2462: before #991, 03b recorded the four `seeded` versions in public without
+-- running them, and nothing else had. Without auth.identities.email every sign-up
+-- fails, while GoTrue looks healthy. Its absence proves that they never ran, so
+-- the records go and GoTrue runs them at its next start. This also repairs a
+-- volume that was upgraded before this statement existed.
+DELETE FROM auth.schema_migrations
+WHERE version IN ('20221208132122', '20221215195500', '20221215195800', '20221215195900')
+  AND EXISTS (SELECT 1 FROM information_schema.tables
+              WHERE table_schema = 'auth' AND table_name = 'identities')
+  AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'email');

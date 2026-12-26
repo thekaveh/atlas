@@ -574,7 +574,7 @@ PYTHON
 
 ### 10.3. Backup Before Reset
 
-Do **not** copy a running database's data directory as a backup. A file-by-file copy of a live PostgreSQL data directory is torn mid-write and is not known to restore. Use the consistency-safe backup service. It captures a `pg_dump -Fc` Postgres dump, bounded offline Neo4j dumps, a native Weaviate snapshot and a Supabase Storage archive. It pushes authenticated artifacts to the stack's S3 bucket.
+Do **not** copy a running database's data directory as a backup. A file-by-file copy of a live PostgreSQL data directory is torn mid-write and is not known to restore. Use the consistency-safe backup service. It captures a `pg_dump -Fc` dump of each Postgres database, bounded offline Neo4j dumps, a native Weaviate snapshot and a Supabase Storage archive. It pushes authenticated artifacts to the stack's S3 bucket.
 
 ```bash
 # One-time prerequisites: the backup runner and MinIO must be enabled, and
@@ -593,8 +593,8 @@ services/backup/run-consistent-backup.sh
 
 Coverage and limits:
 
-- Captured: the main Supabase database (`SUPABASE_DB_NAME`), Neo4j, Weaviate and Supabase Storage.
-- **Not** captured: the other databases on the same Postgres server (LiteLLM, Airflow, Langfuse, MLflow, Label Studio, the Iceberg catalog, Supavisor and similar). A reset loses their keys, spend, traces, registries and metadata.
+- Captured: the main Supabase database (`SUPABASE_DB_NAME`), the per-service databases, Neo4j, Weaviate and Supabase Storage. The per-service databases are LiteLLM, Airflow, Langfuse, TrueForge, MLflow, Label Studio, the Iceberg catalog and Supavisor.
+- **Not** captured: Langfuse traces in ClickHouse, and the MLflow, Label Studio and Iceberg files in MinIO. A reset loses them.
 - **Not** captured: `.env`. Keep your own copy; it holds the keys that decrypt what the databases store.
 - In local mode, artifacts are in this project's MinIO volume and do not survive `./stop.sh --cold` (§10.1).
 - Postgres and Storage are archived at slightly different times. Storage has no restore procedure yet (it is not in the signed manifest). After a Postgres restore, `storage.objects` rows may not match the files on disk.

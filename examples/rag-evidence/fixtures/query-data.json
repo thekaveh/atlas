@@ -1,0 +1,55 @@
+{
+  "status": "success",
+  "message": "Query processed successfully",
+  "data": {
+    "entities": [],
+    "relationships": [],
+    "chunks": [
+      {
+        "reference_id": "1",
+        "content": "The battery lasts nine hours when the screen is dimmed.",
+        "file_path": "notes/battery.md",
+        "chunk_id": "chunk-a1"
+      },
+      {
+        "reference_id": "2",
+        "content": "The warranty covers the battery for one year.",
+        "file_path": "notes/warranty.md",
+        "chunk_id": "chunk-b1"
+      },
+      {
+        "reference_id": "1",
+        "content": "Charging from empty takes two hours with the supplied adapter.",
+        "file_path": "notes/battery.md",
+        "chunk_id": "chunk-a2"
+      },
+      {
+        "reference_id": "",
+        "content": "A chunk that LightRAG stored without a file path.",
+        "file_path": "unknown_source",
+        "chunk_id": "chunk-c1"
+      }
+    ],
+    "references": [
+      {
+        "reference_id": "1",
+        "file_path": "notes/battery.md"
+      },
+      {
+        "reference_id": "2",
+        "file_path": "notes/warranty.md"
+      }
+    ]
+  },
+  "metadata": {
+    "query_mode": "mix",
+    "keywords": {
+      "high_level": [
+        "battery life"
+      ],
+      "low_level": [
+        "hours"
+      ]
+    }
+  }
+}

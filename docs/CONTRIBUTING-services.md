@@ -742,8 +742,9 @@ uv run --project bootstrapper python -m scripts.bounded_subprocess \
 uv run --project bootstrapper python -m scripts.audit_runtime_locks               # job 3 runtime vulnerability audit
 # Final-image scan (not required): docker buildx build over every local Compose
 # and init build context. The full, current list is
-# .github/local-build-contexts.txt, one context|dockerfile line per image. Add a
-# new Dockerfile there; the weekly container-security job reads the same file.
+# .github/local-build-contexts.txt, one context|dockerfile line per image. An
+# optional third field sets one build argument, for example BACKEND_PACKS=core.
+# Add a new Dockerfile there; the weekly container-security job reads the same file.
 # Do not add comments or blank lines to it. Build contexts validated
 # in CI include services/asset-worker/app, services/asset-baker/app,
 # services/backend/app, and others — representative example:

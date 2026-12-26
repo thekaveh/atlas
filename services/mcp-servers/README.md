@@ -53,6 +53,32 @@ Open WebUI and Hermes should consume the service directly as HTTP MCP clients wh
 
 MetaMCP, Docker MCP Gateway, and `mcpo` remain later or conditional tools. MetaMCP becomes attractive once Atlas needs namespaces and per-consumer policy across several MCP servers. Docker MCP Gateway fits broad vendor connector catalogs better than this internal-service-first slice. `mcpo` is a translator for stdio-only or OpenAPI-only cases, not the Atlas default architecture.
 
+### 4.1. Compatibility matrix
+
+Atlas pins MCP specification revision `2025-11-25`, the newest one that the pinned SDK supports. The pinned SDK cannot negotiate `2026-07-28`; that needs a major SDK upgrade (#2297). The probes run in CI, in `bootstrapper/tests/test_mcp_servers_framework.py` (`-k conformance`).
+
+| Item | Expected by the specification | Result |
+|---|---|---|
+| Server SDK | | `fastmcp==3.4.10`, `mcp==1.30.0` |
+| Revisions `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` | `initialize` answers with the same revision | Pass |
+| An unknown revision in `initialize` | The server answers with a revision that it supports | Pass |
+| An unknown `MCP-Protocol-Version` header | HTTP 400 | Pass |
+| Stateless transport | No `mcp-session-id`; `tools/list` works without one | Pass |
+| A call to an unknown tool | An error result | Pass |
+| `notifications/cancelled` | HTTP 202 | Pass |
+| Client: TrueForge `0.2.0-8b1d98e` | Lists the tools and calls `searxng_web_search` | Pass (2026-12-25) |
+| Client: MCP Inspector CLI 2.20.0 | Lists the tools | Pass (2026-12-25) |
+
+#### 4.1.1. Upgrade checklist
+
+When you change the `fastmcp` or `mcp` pin:
+
+1. Run the conformance probes and update the matrix. Mark a deviation from the specification as a strict `xfail` and give it a row.
+2. Compare the `tools/list` schemas before and after. A changed schema breaks clients that store it.
+3. Run the Host and Origin tests in the same file. They are the only guard on the direct port.
+4. Repeat the two client rows.
+5. To roll back, restore both pins and the lock files, and rebuild the image.
+
 ## 5. Capabilities & limitations
 
 <a id="8-capabilities-limitations"></a>

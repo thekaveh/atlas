@@ -299,6 +299,15 @@ AUDIT_SPECS = (
     ),
 )
 
+# Locks whose every pin also stands in an audited lock. The audit of that lock covers
+# them, with the same reviewed exceptions, so they need no AuditSpec of their own. A pin
+# that the audited lock does not hold fails the audit (#1041).
+SUBSET_LOCKS = {
+    "services/backend/app/app/requirements-core-locked.txt": (
+        "services/backend/app/app/requirements-locked.txt"
+    ),
+}
+
 UV_PROJECTS = (
     "bootstrapper",
     "services/docling/provider/localhost",
@@ -380,6 +389,8 @@ AUDITED_RUNTIME_MANIFESTS = frozenset(
         "services/asset-worker/app/requirements.txt",
         "services/asset-worker/app/requirements-locked.txt",
         "services/backend/app/app/requirements.txt",
+        "services/backend/app/app/requirements-core.txt",
+        "services/backend/app/app/requirements-core-locked.txt",
         "services/backend/app/app/requirements-dev.txt",
         "services/backend/app/app/requirements-locked.txt",
         "services/backend/app/app/requirements-test.txt",
@@ -878,6 +889,22 @@ def _npm_finding_failures(
     return failures
 
 
+def subset_lock_failures(lock: str, audited_lock: str, *, root: Path = ROOT) -> list[str]:
+    """Fail when a lock holds a pin that its audited lock does not."""
+    pins, audited = (
+        {line.strip() for line in (root / path).read_text(encoding="utf-8").splitlines()}
+        for path in (lock, audited_lock)
+    )
+    uncovered = sorted(pins - audited)
+    if uncovered:
+        return [
+            f"{lock}: pins that {audited_lock} does not hold, so no audit covers them: "
+            f"{', '.join(uncovered)}"
+        ]
+    print(f"PASS {lock} (every pin is audited in {audited_lock})")
+    return []
+
+
 def main() -> int:
     failures: list[str] = []
     missing = sorted(discover_runtime_manifests() - AUDITED_RUNTIME_MANIFESTS)
@@ -887,6 +914,7 @@ def main() -> int:
     if stale:
         failures.append(f"stale runtime manifest inventory: {', '.join(stale)}")
     failures.extend(f for spec in AUDIT_SPECS for f in audit_spec(spec))
+    failures.extend(f for pair in SUBSET_LOCKS.items() for f in subset_lock_failures(*pair))
     failures.extend(f for project in UV_PROJECTS for f in audit_uv_project(project))
     failures.extend(f for project in NPM_PROJECTS for f in audit_npm_project(project))
     if failures:

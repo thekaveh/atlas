@@ -757,7 +757,8 @@ jobs:
           failed_images=()
           mapfile -t specs < .github/local-build-contexts.txt
           for spec in "${specs[@]}"; do
-            IFS='|' read -r context dockerfile <<< "$spec"
+            IFS='|' read -r context dockerfile build_args <<< "$spec"
+            label="$context${build_args:+ ($build_args)}"
             dockerfile_path="$(cd "$context" && realpath "$dockerfile")"
             dockerfile_path="${dockerfile_path#"$GITHUB_WORKSPACE"/}"
             platforms="linux/amd64 linux/arm64"
@@ -767,7 +768,7 @@ jobs:
             for platform in $platforms; do
               platform_tag="${platform#linux/}"
               image_tag="atlas-ci/runtime-${image_index}-${platform_tag}:${GITHUB_SHA}"
-              docker buildx build --load --platform "$platform" -t "$image_tag" -f "$dockerfile_path" "$context/"
+              docker buildx build --load --platform "$platform" ${build_args:+--build-arg "$build_args"} -t "$image_tag" -f "$dockerfile_path" "$context/"
               # Functional smokes run only on the runner's native platform. The
               # arm64 images are still built and scanned below, but a JVM or a
               # Python server under QEMU user emulation cannot finish inside the
@@ -785,6 +786,11 @@ jobs:
                   -v "$GITHUB_WORKSPACE/scripts/smoke_airflow_spark_hook.py:/smoke.py:ro" \
                   -v "$GITHUB_WORKSPACE/services/airflow/dags:/opt/airflow/dags:ro" \
                   "$image_tag" /smoke.py
+              fi
+              if [ "$context|$dockerfile" = "services/backend/app|Dockerfile" ] && [ "$platform" = "linux/amd64" ]; then
+                pack_flag="--require"
+                if [ "$build_args" = "BACKEND_PACKS=core" ]; then pack_flag="--forbid"; fi
+                docker run --rm --entrypoint python "$image_tag" -m pack_smoke "$pack_flag" ray,eval,ml
               fi
               # 30m: the Zeppelin image (thousands of jars plus two conda
               # environments, read back through the Docker daemon) spends
@@ -806,10 +812,10 @@ jobs:
                 --timeout 30m \
                 "$image_tag" || scan_status=$?
               if [ "$scan_status" -eq 3 ]; then
-                failed_images+=("$context ($platform_tag)")
-                echo "::error title=Final-image findings::$context ($platform_tag) has unexcepted HIGH or CRITICAL findings"
+                failed_images+=("$label ($platform_tag)")
+                echo "::error title=Final-image findings::$label ($platform_tag) has unexcepted HIGH or CRITICAL findings"
               elif [ "$scan_status" -ne 0 ]; then
-                echo "::error title=Trivy failed::$context ($platform_tag): trivy exited $scan_status"
+                echo "::error title=Trivy failed::$label ($platform_tag): trivy exited $scan_status"
                 exit "$scan_status"
               fi
               docker image rm "$image_tag"

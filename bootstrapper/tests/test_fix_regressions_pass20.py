@@ -121,7 +121,7 @@ def test_the_port_wiring_table_covers_the_mps_variant():
 def test_the_port_wiring_table_covers_blender_mcp():
     from wizard.model.state_builder import LOCALHOST_PORT_WIRING
 
-    for source in ("localhost", "managed-localhost"):
+    for source in ("localhost", "managed-localhost", "managed-localhost-official"):
         assert LOCALHOST_PORT_WIRING[("Blender MCP", source)] == ("BLENDER_MCP_LOCALHOST_PORT", 9876)
 
 

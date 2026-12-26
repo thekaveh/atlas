@@ -31,12 +31,12 @@ This evaluation does not itself run Blender containers or report measured benchm
 
 | Field | Value |
 |---|---|
-| `BLENDER_MCP_SOURCE` | `localhost` (operator-run GUI) \| `managed-localhost` (Atlas-managed headless host process) \| `disabled` — **default `disabled`** |
+| `BLENDER_MCP_SOURCE` | `localhost` (operator-run GUI) \| `managed-localhost` (Atlas-managed headless host process) \| `managed-localhost-official` (the same with the official Blender Foundation add-on, #830) \| `disabled` — **default `disabled`** |
 | `BLENDER_MCP_HOST` | `localhost` |
 | `BLENDER_MCP_LOCALHOST_PORT` | `9876` — documented as "a host-tool port hint, **not** a Kong or container port" |
-| `BLENDER_MCP_ENDPOINT` (auto-managed) | `tcp://${BLENDER_MCP_HOST}:${BLENDER_MCP_LOCALHOST_PORT}` for either host source; blank for `disabled` |
+| `BLENDER_MCP_ENDPOINT` (auto-managed) | `tcp://${BLENDER_MCP_HOST}:${BLENDER_MCP_LOCALHOST_PORT}` for every host source; blank for `disabled` |
 
-Posture (see `services/blender-mcp/README.md` §6 "Security & Guardrails"): no container, no Kong route, no exposed stack port, disabled by default, `depends_on` empty, `data_flow.calls: []`. Both modes are host bridges: `localhost` uses an operator-run GUI Blender and add-on, while `managed-localhost` provisions the pinned add-on and launches an Atlas-managed headless Blender process. A host-run MCP client connects at `tcp://localhost:9876`; the headless source supports scene/object/code commands but not GUI-dependent viewport capture.
+Posture (see `services/blender-mcp/README.md` §6 "Security & Guardrails"): no container, no Kong route, no exposed stack port, disabled by default, `depends_on` empty, `data_flow.calls: []`. All modes are host bridges: `localhost` uses an operator-run GUI Blender and add-on, while the managed sources provision a pinned add-on and launch an Atlas-managed headless Blender process. A host-run MCP client connects at `tcp://localhost:9876`; the headless source supports scene/object/code commands but not GUI-dependent viewport capture.
 
 The endpoint is already modelled as a **raw `tcp://` socket**, not an HTTP URL — the manifest is correct on that point and the container source must preserve it.
 
@@ -122,7 +122,7 @@ A **GO** (spike passes; a `container` source may be built by the future ticket) 
 4. **Intentional in-network binding** achieved via a *pinned, maintained* add-on config/patch — not a fork that can silently drift.
 5. **Threat-model controls (§5) are all implementable** with the chosen base image and Atlas's existing scoped-credential mechanisms.
 
-Any of the following is a **NO-GO** (keep `localhost | managed-localhost | disabled`; do not add a container source): blank/garbage screenshots under GPU-less capture; add-on refuses to run or bind under the virtual display without an unmaintainable patch; CPU render latency incompatible with an interactive agent loop; or a threat-model control that cannot be enforced.
+Any of the following is a **NO-GO** (keep the host sources and `disabled`; do not add a container source): blank/garbage screenshots under GPU-less capture; add-on refuses to run or bind under the virtual display without an unmaintainable patch; CPU render latency incompatible with an interactive agent loop; or a threat-model control that cannot be enforced.
 
 ## 8. What NOT to do before a passing spike
 
@@ -136,7 +136,7 @@ Any of the following is a **NO-GO** (keep `localhost | managed-localhost | disab
 
 When the spike returns **GO**, a follow-up implementation ticket may:
 
-- [ ] Add `container` to `BLENDER_MCP_SOURCE` (→ `container | localhost | managed-localhost | disabled`) and convert `services/blender-mcp/` from a virtual manifest to a real container family (`compose.yml`, pinned image, `runtime_sc` for the new source), preserving both existing host-source behaviours byte-for-byte.
+- [ ] Add `container` to `BLENDER_MCP_SOURCE` (next to `localhost`, `managed-localhost`, `managed-localhost-official` and `disabled`) and convert `services/blender-mcp/` from a virtual manifest to a real container family (`compose.yml`, pinned image, `runtime_sc` for the new source), preserving every existing host-source behaviour byte-for-byte.
 - [ ] Ship the pinned add-on config/patch that binds the `9876` socket to a container-routable interface, reachable as `blender-mcp:9876`; **no Kong route, no host-published port by default**.
 - [ ] Prove the in-network client contract: execute code, import a GLB from MinIO, take a viewport screenshot, and trigger a CPU render written to a MinIO-persisted path — with automated tests (mocked where hardware/GPU-less capture cannot run in CI; a marked, optional live test for the real round-trip).
 - [ ] Persist scene/session state across container restart via the §6 contract (no FUSE).
@@ -151,4 +151,4 @@ When the spike returns **GO**, a follow-up implementation ticket may:
 
 ## 11. Recommendation
 
-Run the §4 spike as an isolated, non-shipping harness on Linux amd64 against pinned revisions. Gate any `container` source strictly on the §7 thresholds, with **viewport screenshot correctness under GPU-less capture** as the single most decisive signal. Keep the shipped service exactly as it is today — virtual, `localhost | managed-localhost | disabled`, default `disabled`, out of Kong — until that evidence exists. Keep the Composer agent loop consumer-side; Atlas provides the drivable-Blender substrate, not the agent.
+Run the §4 spike as an isolated, non-shipping harness on Linux amd64 against pinned revisions. Gate any `container` source strictly on the §7 thresholds, with **viewport screenshot correctness under GPU-less capture** as the single most decisive signal. Keep the shipped service exactly as it is today — virtual, host sources only, default `disabled`, out of Kong — until that evidence exists. Keep the Composer agent loop consumer-side; Atlas provides the drivable-Blender substrate, not the agent.

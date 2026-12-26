@@ -295,7 +295,7 @@ def test_local_build_contexts_file_holds_one_unique_spec_per_line() -> None:
     # `mapfile` turns a blank or comment line into a build spec.
     assert text.endswith("\n")
     assert specs
-    assert [spec for spec in specs if not re.fullmatch(r"services/[^|\s]+\|[^|\s]+", spec)] == []
+    assert [spec for spec in specs if not re.fullmatch(r"services/[^|\s]+\|[^|\s]+(\|[A-Z_]+=[^|\s]+)?", spec)] == []
     assert len(set(specs)) == len(specs)
 
 
@@ -346,11 +346,22 @@ def test_weekly_scan_builds_every_image_after_one_has_findings(tmp_path: Path) -
     # Every context builds on both platforms, except the amd64-only asset-baker.
     assert len(builds) == 2 * len(specs) - 1
     built = {re.search(r" -f (\S+) ", build).group(1) for build in builds}
-    assert len(built) == len(specs)
+    assert len(built) == len({tuple(spec.split("|")[:2]) for spec in specs})
     assert [path for path in built if not (ROOT / path).is_file()] == []
     assert status == 1
     first = specs[0].split("|")[0]
     assert f"### Local-image findings in 1 image(s)\n- {first} (amd64)\n" in output
+
+
+@_NEEDS_BASH_4
+def test_weekly_scan_builds_the_core_backend_on_both_platforms(tmp_path: Path) -> None:
+    _, _, builds = _run_scheduled_build_step(tmp_path, trivy_status=0)
+
+    core = [build for build in builds if " --build-arg " in build]
+    assert [re.search(r" --platform (\S+) --build-arg (\S+) ", build).groups() for build in core] == [
+        ("linux/amd64", "BACKEND_PACKS=core"), ("linux/arm64", "BACKEND_PACKS=core")
+    ]
+    assert all(build.endswith(" services/backend/app/") for build in core)
 
 
 @_NEEDS_BASH_4

@@ -15,7 +15,9 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+import httpx
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 
 
 if TYPE_CHECKING:
@@ -55,6 +57,20 @@ def weaviate_class_name(collection_prefix: str, profile_name: str) -> str:
     """
     safe_name = re.sub(r"[^0-9A-Za-z]", "_", profile_name)
     return f"{collection_prefix}_{safe_name}"
+
+def graph_target(endpoint: str, profile_name: str) -> str:
+    """One profile in one LightRAG: ``lightrag:<endpoint digest>:<profile>``."""
+    return f"lightrag:{hashlib.sha256(endpoint.encode()).hexdigest()}:{profile_name}"
+
+
+def is_graph_target(target: str) -> bool:
+    return target.startswith("lightrag:")
+
+
+def graph_scope(target: str) -> str:
+    """The endpoint digest: profiles that share one LightRAG share its documents."""
+    return target.split(":", 2)[1]
+
 
 def weaviate_objects(class_name: str, profile, chunks) -> list:
     """Weaviate payloads for this run's chunks.
@@ -113,6 +129,7 @@ PUBLICATION_WAIT_NOTES = {
     None: "waiting for collection publication; another job is writing the class, "
           "or an interrupted write requires operator recovery",
 }
+GRAPH_WAIT_NOTE = "waiting for LightRAG; another job of this profile holds it"
 # profile_snapshot keys that are always lists (profiles.LoadedProfile.to_dict).
 _SNAPSHOT_LIST_FIELDS = ("parser_order", "vector_targets", "graph_targets")
 
@@ -149,6 +166,45 @@ class IngestionError:
     service: Optional[str] = None
     http_status: Optional[int] = None
     body: Optional[str] = None
+
+
+class PhaseFatal(RuntimeError):
+    """A phase failure that aborts the remaining phases and fails the job (a
+    capability ``on_unavailable: fail`` target, or a drain timeout)."""
+
+    def __init__(self, error: IngestionError):
+        super().__init__(error.message)
+        self.error = error
+
+
+class IngestionCancelled(RuntimeError):
+    pass
+
+
+class IngestionExecutionLeaseLost(RuntimeError):
+    """Raised when a worker can no longer persist under its execution lease."""
+
+
+TRANSIENT_EXCEPTIONS = (
+    TimeoutError,
+    ConnectionError,
+    httpx.TimeoutException,
+    httpx.NetworkError,
+    RedisError,
+)
+
+
+def describe_exc(exc: BaseException) -> str:
+    """Render an exception with at least its class name.
+
+    Some transport exceptions (notably ``httpx.ReadTimeout``) have an empty
+    ``str()``, which would otherwise record a blank, non-actionable error such
+    as ``unexpected error:`` (#673). Always prefix the class name so the
+    failure is diagnosable even when the message is empty.
+    """
+    message = str(exc).strip()
+    name = type(exc).__name__
+    return f"{name}: {message}" if message else name
 
 
 @dataclass

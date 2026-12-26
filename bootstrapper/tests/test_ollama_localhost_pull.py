@@ -275,7 +275,7 @@ def test_a_stalled_pull_fails_at_the_stall_bound_and_is_retried_once(monkeypatch
                 self.end_headers()
                 self.wfile.write(b'{"status":"pulling manifest"}\n')
                 self.wfile.flush()
-                released.wait(5)  # silent past the stall bound
+                released.wait(20)  # silent past the stall bound
                 return
             body = b'{"status":"pulling manifest"}\n{"status":"success"}\n'
             self.send_response(200)
@@ -288,7 +288,7 @@ def test_a_stalled_pull_fails_at_the_stall_bound_and_is_retried_once(monkeypatch
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Pull)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setattr(ol, "_PULL_STALL_TIMEOUT", 0.3, raising=False)
+    monkeypatch.setattr(ol, "_PULL_STALL_TIMEOUT", 2.0, raising=False)
     monkeypatch.setattr(ol, "list_host_tags", lambda base_url, **k: set())
     logs: list[str] = []
     try:

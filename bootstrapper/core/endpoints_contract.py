@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from services.blender_mcp_manager import MANAGED_SOURCES
+
 
 @dataclass(frozen=True)
 class HostPortOverride:
@@ -301,7 +303,7 @@ def _blender_pool_endpoints(env: Mapping[str, str], blender_port: str) -> list[E
     instances = env.get("BLENDER_MCP_INSTANCES", "").strip()
     valid = instances.isascii() and instances.isdigit() and 1 <= int(instances) <= 16
     pool = int(instances) if valid else 1
-    if env.get("BLENDER_MCP_SOURCE", "").strip() != "managed-localhost" or pool == 1:
+    if env.get("BLENDER_MCP_SOURCE", "").strip() not in MANAGED_SOURCES or pool == 1:
         return []
     base = int(blender_port) if blender_port.isascii() and blender_port.isdigit() else 9876
     endpoints = ",".join(f"tcp://localhost:{base + i}" for i in range(pool))
@@ -411,10 +413,10 @@ def build_export(
     # NOTE the scheme — the Blender add-on serves a RAW TCP socket, not HTTP,
     # so the field carries ``tcp://`` (matching the manifest's own
     # BLENDER_MCP_ENDPOINT hint). Exporting ``http://`` here would hand naive
-    # consumers a URL that no HTTP client can use. Emitted for both host
-    # sources — user-run (localhost) and Atlas-managed headless
-    # (managed-localhost, #759).
-    if env.get("BLENDER_MCP_SOURCE", "").strip() in ("localhost", "managed-localhost"):
+    # consumers a URL that no HTTP client can use. Emitted for every host
+    # source — user-run (localhost) and Atlas-managed headless
+    # (managed-localhost, #759; managed-localhost-official, #830).
+    if env.get("BLENDER_MCP_SOURCE", "").strip() in ("localhost", *MANAGED_SOURCES):
         blender_port = env.get("BLENDER_MCP_LOCALHOST_PORT", "").strip() or "9876"
         out.append(
             ExportField(

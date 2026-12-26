@@ -53,7 +53,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
     as well. The repo-root fallback inside the scripts only fires when pytest is
     invoked from the repository root, which is not how CI runs the suite.
     """
-    for sibling in ("s3-client.sh", "database-snapshots.sh"):
+    for sibling in ("s3-client.sh", "database-snapshots.sh", "service-databases.sh"):
         destination = tmp_path / sibling
         if not destination.exists():
             destination.write_text(
@@ -4722,6 +4722,7 @@ case "$stdin" in
   *pg_locks*) printf '1\n' ;;
   *pg_export_snapshot*) printf '00000003-00000001-1\\n'; exec sleep 60 ;;
   *SET*TRANSACTION*SNAPSHOT*) printf '7075626c\\t7374617465\\n' ;;
+  *'FROM pg_database'*) printf '0\\n' ;;
 esac
 case "$*" in
   *current_database*) printf '61746c6173\\n' ;;
@@ -4792,7 +4793,8 @@ EOF
 
     assert result.returncode == 0, result.stderr
     manifest = (work / "postgres.manifest").read_text(encoding="utf-8")
-    assert "format_version=3" in manifest
+    assert "format_version=4" in manifest
+    assert "service_databases=none" in manifest
     assert "backup_timestamp=20260829_120000" in manifest
     assert "backup_id=" in manifest
     assert "deployment_id_hex=61746c61732d746573742d6465706c6f796d656e74" in manifest
@@ -5704,10 +5706,10 @@ def test_orchestrator_step_timeout_exits_124_not_a_traceback(monkeypatch, capsys
     assert "database orchestrator:" in capsys.readouterr().err
 
 
-def _assert_neo4j_restarted_and_job_removed(calls: list[str], env: dict) -> None:
+def _assert_neo4j_restarted_and_job_removed(calls: list[str], env: dict, stops: int) -> None:
     up = "compose up -d --no-deps --wait --wait-timeout 5 neo4j-graph-db"
     stop = "compose stop --timeout 5 neo4j-graph-db"
-    assert calls.count(stop) == 1 and calls.count(up) == 1
+    assert calls.count(stop) == stops and calls.count(up) == stops
     offline = next(i for i, c in enumerate(calls) if c.endswith("/scripts/offline-backup.sh"))
     assert calls.index(stop) < offline < calls.index(up)
     assert Path(env["NEO4J_STATE"]).read_text(encoding="utf-8") == "running"
@@ -5735,7 +5737,9 @@ def test_backup_orchestrator_restarts_running_neo4j_after_failure(
     # The primary job failure is reported, not a restart-compensation failure.
     assert "command failed (9)" in result.stderr and failing_job in result.stderr, result.stderr
     assert "restart health was not proven" not in result.stderr, result.stderr
-    _assert_neo4j_restarted_and_job_removed(trace.read_text(encoding="utf-8").splitlines(), env)
+    # Retention stops Neo4j a second time once a backup job has run (#1363).
+    stops = 2 if failing_job == "backup-all.sh" else 1
+    _assert_neo4j_restarted_and_job_removed(trace.read_text(encoding="utf-8").splitlines(), env, stops)
 
 
 @pytest.mark.parametrize(("available", "ci", "skip"), [
@@ -6077,7 +6081,7 @@ def _run_postgres_staged_inventory_gate(tmp_path: Path, producer_rows, restored_
     (tmp_path / "staged.tables").write_text(staged, encoding="utf-8")
     source = (scripts / "restore-postgres.sh").read_text(encoding="utf-8")
     start = source.index("staged_tables_sha_output=")
-    gate = source[start:source.index("\nlock_still_held=", start)]
+    gate = source[start:source.index("\n}\n", start)]
     env = {"PATH": os.environ.get("PATH", ""), "WORK": str(tmp_path),
            "expected_tables_sha": hashlib.sha256(trusted.encode()).hexdigest(),
            "expected_table_count": str(len(trusted.splitlines()))}

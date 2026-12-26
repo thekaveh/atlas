@@ -136,6 +136,7 @@ def test_endpoint_var_follows_source(source_var, source, var, expected):
     [
         ("localhost", {}, "tcp://localhost:9876"),
         ("managed-localhost", {"BLENDER_MCP_LOCALHOST_PORT": "7777"}, "tcp://localhost:7777"),
+        ("managed-localhost-official", {"BLENDER_MCP_LOCALHOST_PORT": "7777"}, "tcp://localhost:7777"),
         ("localhost", {"BLENDER_MCP_HOST": "studio.lan"}, "tcp://studio.lan:9876"),
         ("disabled", {"BLENDER_MCP_LOCALHOST_PORT": "7777"}, ""),
     ],

@@ -92,23 +92,42 @@ Settings writes replace by name. Each HTTP call has a per-request timeout, and t
 
 ### 4.4. Observability
 
-TrueForge is not wired to Langfuse directly — and does not need to be. All model traffic transits LiteLLM, so the existing LiteLLM→Langfuse success-callback path captures cost, tokens, and latency per agent turn whenever `LANGFUSE_SOURCE=container`. TrueForge additionally records per-turn token counts and `total_cost_in_usd` on its own sessions, visible in the UI.
+TrueForge is not wired to Langfuse directly — and does not need to be. All model traffic transits LiteLLM, so the existing LiteLLM→Langfuse success-callback path captures cost, tokens, and latency per agent turn whenever `LANGFUSE_SOURCE=container`. TrueForge also records token counts for each turn. Its own `total_cost_in_usd` stayed empty for the seeded LiteLLM provider in the live run (#1159), even with a price set for the model. Read the cost in Langfuse.
 
 ### 4.5. Schedules vs n8n vs Airflow
 
 Schedules run **agents** (goal-seeking, tool-using, non-deterministic) hourly, daily or weekly. Neither n8n (event-driven deterministic workflows) nor Airflow (data DAGs) covers this. Deterministic multi-step automation belongs in n8n. Data pipelines belong in Airflow. n8n's MCP Server Trigger can expose a workflow as an agent tool; that is the intended bridge.
+
+### 4.6. Restart and retry behavior
+
+Measured on 2026-12-25 with image `0.2.0-8b1d98e` (#1159). A test agent wrote one report through an MCP tool that needs approval.
+
+| Case | Result |
+|---|---|
+| Reject the call | The tool does not run. The agent ends its turn. |
+| Restart TrueForge during the pause, then approve | The pause survives. The tool runs once. |
+| Restart TrueForge while the approved tool runs | The tool runs once. The turn becomes `cancelled`. In the next turn the agent asks for approval again. |
+| Kill TrueForge while the approved tool runs | The tool runs once. The turn later becomes `cancelled`. The session then refuses every message and every approval, so start a new session. |
+
+**Tool side effects are at-most-once for each approval.** TrueForge never repeats an approved call by itself. After an interruption it does not know whether the tool finished. Check the result before you approve the same action again.
+
+- **Approval rules.** Without `require_approval_for_tools`, a tool that its server marks destructive waits for approval. `@write` covers only writes that are not marked destructive. With `["@write"]` alone, a destructive tool ran with no approval. Use `["@write", "@destructive"]`, `["@all"]` or the tool names.
+- **Set `iteration_limit`.** The local `qwen3.8` model sometimes repeated the same tool call until the limit. One such turn used about 990,000 input and output tokens, and an unapproved write tool ran about 100 times.
+- **Audit record.** `GET /api/v1/sessions/<id>/events` keeps each `tool.approval_required` event with its time. The decision is the `user.tool_approval` input of the next `turn.created` event. TrueForge has one fixed admin identity, so the record does not say who approved.
 
 ## 5. Capabilities & limitations
 
 <a id="7-capabilities-limitations"></a>
 <a id="7-capabilities--limitations"></a>
 
-Support tier: **experimental** — Capability contract declared for upstream v0.2.0; no cited cold-start, workflow, or upgrade qualification run yet (evidence at `v0.1.0`).
+Support tier: **experimental** — Live run on 2026-12-25 with image 0.2.0-8b1d98e (#1159). It covered chat, tools, approvals, a schedule and restarts. No upgrade run yet (evidence at `v0.1.0`).
+  - Limitation: TrueForge records no cost for the seeded LiteLLM provider; read it in Langfuse.
+  - Limitation: A session whose server is killed during an approved tool call accepts no further message.
 
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
-| User-composable saved agents over LiteLLM models | supported | documented | trueforge-init seeds a single `custom` model provider pointed at the in-stack LiteLLM gateway. Every enabled Ollama and cloud model is therefore available to agents. Keys never live in agent configs. Live qualification run pending (#1159). |
-| MCP tool calling with per-call human approvals | supported | documented | Remote streamable-HTTP MCP connectors with per-tool-call approvals and @write/@destructive gating. trueforge-init registers the in-stack mcp-servers endpoint when that family is enabled; other connectors are user-added. |
+| User-composable saved agents over LiteLLM models | supported | documented | trueforge-init seeds a single `custom` model provider pointed at the in-stack LiteLLM gateway. Every enabled Ollama and cloud model is therefore available to agents. Keys never live in agent configs. Streaming and tool calls ran live on 2026-12-25 (#1159). |
+| MCP tool calling with per-call human approvals | supported | documented | Remote streamable-HTTP MCP connectors with per-tool-call approvals. By default a tool marked destructive waits for approval. The rule `@write` alone does not cover such a tool. trueforge-init registers the in-stack mcp-servers endpoint when that family is enabled; other connectors are user-added. |
 | Scheduled unattended agent runs | supported | documented | The trueforge-controller container dispatches hourly/daily/weekly schedules through the server API. Raw cron expressions and webhook/event triggers are not part of upstream v0.2. |
 | Git-backed skills and code sandbox execution | not-supported | documented | Atlas configures no skill sources or sandbox provider. The pinned settings API exposes Daytona only. TrueForge rejects agent specs that request skills or a sandbox at session creation, so the boundary is explicit rather than silently degraded. |
 | Authenticated multi-user access | not-supported | documented | The OIDC triple is unset, so TrueForge runs with a fixed local admin identity. Anyone who reaches the server or the Kong route is admin, like the other Atlas UIs. The seeded provider holds a dedicated LiteLLM virtual key with no model or budget limit. If init cannot mint that key, for example while LiteLLM's database is down, it stops with an error and the provider stays as it was. |

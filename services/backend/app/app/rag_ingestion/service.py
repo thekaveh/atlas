@@ -24,9 +24,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-import httpx
-from redis.exceptions import RedisError
-
 from .clients import (
     ingestion_runtime_context,
     is_definitive_rejection,
@@ -35,15 +32,22 @@ from .clients import (
     ParsedDocument,
     ParserError,
 )
+from .graph import LightRagPhases
 from .models import (
-    ingestion_idempotency_key, weaviate_class_name, weaviate_objects, http_error_details,
+    graph_target, ingestion_idempotency_key, is_graph_target, weaviate_class_name, weaviate_objects,
+    describe_exc as _describe_exc,
+    GRAPH_WAIT_NOTE,
     PUBLICATION_WAIT_NOTES,
     STATUS_CANCELLED,
     STATUS_COMPLETED,
     STATUS_FAILED,
     STATUS_RUNNING,
+    TRANSIENT_EXCEPTIONS,
+    IngestionCancelled,
     IngestionError,
+    IngestionExecutionLeaseLost,
     IngestionRecord,
+    PhaseFatal,
 )
 from .profiles import LoadedProfile, get_profile
 from .store import (
@@ -114,19 +118,6 @@ def _renewal_retry_wait(
     return min(interval, max(0.5, remaining / 3))
 
 
-class PhaseFatal(RuntimeError):
-    """A phase failure that aborts the remaining phases and fails the job (a
-    capability ``on_unavailable: fail`` target, or a drain timeout)."""
-
-    def __init__(self, error: IngestionError):
-        super().__init__(error.message)
-        self.error = error
-
-
-class IngestionCancelled(RuntimeError):
-    pass
-
-
 class IngestionExecutionBusy(RuntimeError):
     """Raised when execution or collection publication cannot be admitted."""
 
@@ -137,22 +128,23 @@ class CollectionPublicationBusy(IngestionExecutionBusy):
     ``note`` names the guard state when the admission probe observed it.
     """
 
+    phase = "vector_write"
+    waiting_for = "collection publication"
+
     def __init__(self, message: str, guard: Optional[str] = None) -> None:
         super().__init__(message)
         self.note = PUBLICATION_WAIT_NOTES.get(guard, PUBLICATION_WAIT_NOTES[None])
 
 
-class IngestionExecutionLeaseLost(RuntimeError):
-    """Raised when a worker can no longer persist under its execution lease."""
+class GraphPublicationBusy(CollectionPublicationBusy):
+    """Another job of this profile is uploading to or draining LightRAG."""
 
+    phase = "lightrag_upload"
+    waiting_for = "LightRAG"
 
-TRANSIENT_EXCEPTIONS = (
-    TimeoutError,
-    ConnectionError,
-    httpx.TimeoutException,
-    httpx.NetworkError,
-    RedisError,
-)
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.note = GRAPH_WAIT_NOTE
 
 
 def is_permanent_redis_reply(exc: BaseException) -> bool:
@@ -176,20 +168,7 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _describe_exc(exc: BaseException) -> str:
-    """Render an exception with at least its class name.
-
-    Some transport exceptions (notably ``httpx.ReadTimeout``) have an empty
-    ``str()``, which would otherwise record a blank, non-actionable error such
-    as ``unexpected error:`` (#673). Always prefix the class name so the
-    failure is diagnosable even when the message is empty.
-    """
-    message = str(exc).strip()
-    name = type(exc).__name__
-    return f"{name}: {message}" if message else name
-
-
-class RagIngestionService:
+class RagIngestionService(LightRagPhases):
     def __init__(self, store: Optional[IngestionStore] = None, deps: Optional[Deps] = None, profiles_path: Optional[str] = None) -> None:
         self.store = store or default_store()
         self.deps = deps or Deps()
@@ -211,11 +190,15 @@ class RagIngestionService:
         """Seconds the drain may wait in total: each graph target that waits
         for extraction gets its own timeout_seconds, one after another (0 when
         none waits)."""
-        profile = self._resolve_profile(profile_name)  # raises ProfileNotFoundError
-        return sum(
-            int(t.get("timeout_seconds", 3600)) for t in profile.graph_targets
-            if t.get("wait_for_extraction", True)
-        )
+        return self._graph_wait(self._resolve_profile(profile_name))  # raises ProfileNotFoundError
+
+    def _publication_targets(self, profile: LoadedProfile) -> List[str]:
+        """The Weaviate classes, plus this profile in LightRAG when it is available."""
+        context = ingestion_runtime_context(profile, self.deps.weaviate, self.deps.lightrag)
+        return publication_targets(profile) + [
+            graph_target(endpoint, profile.name)
+            for backend, endpoint, available in context if backend == "lightrag" and available
+        ]
 
     def submit(self, profile_name: str, corpus_path: Optional[str] = None) -> tuple[IngestionRecord, bool]:
         """Create (or dedup to) an ingestion record. Does NOT run it — the caller
@@ -242,7 +225,7 @@ class RagIngestionService:
             content_digest=corpus_fingerprint[:16],
             profile_snapshot=profile.to_dict(corpus=corpus),
             corpus=dict(corpus),
-            publication_targets=publication_targets(profile),
+            publication_targets=self._publication_targets(profile),
             created_at=_now_iso(),
             updated_at=_now_iso(),
         )
@@ -440,12 +423,15 @@ class RagIngestionService:
             "vectors": [],
             "execution_owner": owner,
             "publication_claim": PublicationClaim(owner, str(uuid.uuid4())),
+            "claimed_targets": set(),
         }
 
         try:
             record.status = STATUS_RUNNING
-            if record.publication_targets is None:
-                record.publication_targets = publication_targets(profile)
+            # A job queued before #1366 does not declare its LightRAG target.
+            declared = self._publication_targets(profile)
+            if record.publication_targets is None or not set(declared) <= set(record.publication_targets):
+                record.publication_targets = declared
             # Every attempt re-runs all phases from fresh state, so errors
             # persisted by a superseded attempt (before a Celery retry) are
             # stale duplicates, not findings of this run.
@@ -476,7 +462,7 @@ class RagIngestionService:
             # collection admission refuses here. Its note belongs on the
             # phase that waits. A foreign execution owner must still surface
             # LeaseLost from this persist, never Busy.
-            record.defer_retry(busy.note, "vector_write")
+            record.defer_retry(busy.note, busy.phase)
             await self._persist(record, owner)
             raise
         except PhaseFatal as fatal:
@@ -527,8 +513,8 @@ class RagIngestionService:
                 operation="execution heartbeat",
                 ingestion_id=ingestion_id,
             )
-            # Fallback: the vector phase normally released them already.
-            await self._release_clean_publications(record, state)
+            # The LightRAG guard, and any class guard the vector phase left.
+            await self._release_clean_publications(record, state, record.publication_targets or [])
             release = asyncio.create_task(
                 asyncio.to_thread(
                     self.store.release_execution, ingestion_id, owner
@@ -831,11 +817,12 @@ class RagIngestionService:
         prior = f"{phase.note}; " if phase.note else ""
         phase.note = f"{prior}{class_name}: {note}"
 
-    async def _claim_publications(self, record, state):
-        if state.get("publication_claimed"):
+    async def _claim_publications(self, record, state, targets: List[str]) -> None:
+        missing = [target for target in targets if target not in state["claimed_targets"]]
+        if not missing:
             return
         admission = asyncio.create_task(asyncio.to_thread(
-            self.store.claim_publications, record.id, state["publication_claim"],
+            self.store.claim_publications, record.id, state["publication_claim"], missing,
         ))
         try:
             claimed = await asyncio.shield(admission)
@@ -845,8 +832,22 @@ class RagIngestionService:
             )
             raise
         if not claimed:
+            collections, graph = self._split_targets(missing)
+            if not collections or (
+                await self._guard_state(graph) and not await self._guard_state(collections)
+            ):
+                raise GraphPublicationBusy(f"LightRAG is busy for ingestion {record.id}")
             raise CollectionPublicationBusy(f"RAG collection publication blocked for ingestion {record.id}")
-        state["publication_claimed"] = True
+        state["claimed_targets"].update(missing)
+
+    @staticmethod
+    def _split_targets(targets: List[str]) -> tuple[List[str], List[str]]:
+        """(Weaviate classes, LightRAG target)."""
+        graph = [target for target in targets if is_graph_target(target)]
+        return [target for target in targets if target not in graph], graph
+
+    async def _guard_state(self, targets: List[str]) -> Optional[str]:
+        return await asyncio.to_thread(self.store.publication_guarded, targets) if targets else None
 
     async def _refuse_guarded_publication(self, record) -> None:
         # Read-only admission before discover/parse/chunk/embed: a guarded class
@@ -855,15 +856,15 @@ class RagIngestionService:
         # the embedder, a job with chunks never reaches the claim (vector_write
         # skips or fails first), so a guard must not hold it back. An empty
         # corpus still meets the claim.
-        targets = record.publication_targets
-        guard = (
-            targets and self.deps.weaviate.available() and self.deps.embedder.available()
-            and await asyncio.to_thread(self.store.publication_guarded, targets)
-        )
-        if guard:
-            raise CollectionPublicationBusy(
-                f"RAG collection publication blocked for ingestion {record.id}", guard,
-            )
+        collections, graph = self._split_targets(record.publication_targets)
+        if self.deps.weaviate.available() and self.deps.embedder.available():
+            guard = await self._guard_state(collections)
+            if guard:
+                raise CollectionPublicationBusy(
+                    f"RAG collection publication blocked for ingestion {record.id}", guard,
+                )
+        if self.deps.lightrag.available() and await self._guard_state(graph):
+            raise GraphPublicationBusy(f"LightRAG is busy for ingestion {record.id}")
 
     async def _join_store_write(self, record, operation: str, *call) -> None:
         # Runs to completion despite cancellation, so no late write follows the
@@ -871,13 +872,14 @@ class RagIngestionService:
         write = asyncio.create_task(asyncio.to_thread(*call))
         await _join_cleanup_task(write, operation=operation, ingestion_id=record.id)
 
-    async def _release_clean_publications(self, record, state) -> None:
-        # Token-scoped and idempotent: deletes only this attempt's clean guards.
+    async def _release_clean_publications(self, record, state, targets: List[str]) -> None:
+        # Token-scoped and idempotent: deletes only this attempt's clean guards,
+        # and its LightRAG guard in either state.
         await self._join_store_write(
             record, "clean publication guard release", self.store.release_publications,
-            record.id, state["publication_claim"], record.publication_targets or [],
+            record.id, state["publication_claim"], targets,
         )
-        state["publication_claimed"] = False
+        state["claimed_targets"].difference_update(targets)
 
     async def _settle_rejected_publication(self, record, state, failure: tuple[str, BaseException]) -> None:
         # Weaviate answered with a 4xx, so no request of this attempt is still in
@@ -893,10 +895,14 @@ class RagIngestionService:
 
     async def _mark_publication(self, record, state, publication: tuple[str, bool]) -> None:
         class_name, published = publication
-        target = publication_target(class_name)
-        await self._claim_publications(record, state)
+        # The LightRAG guard is claimed here too, so this job cannot publish
+        # vectors and then be turned away from the graph.
+        await self._claim_publications(record, state, record.publication_targets)
+        await self._mark_target(record, state, (publication_target(class_name), published))
+
+    async def _mark_target(self, record, state, publication: tuple[str, bool]) -> None:
         saved = await asyncio.to_thread(
-            self.store.mark_publication, record.id, state["publication_claim"], (target, published)
+            self.store.mark_publication, record.id, state["publication_claim"], publication
         )
         if not saved:
             raise IngestionExecutionLeaseLost(f"Publication fence lost for RAG ingestion {record.id}")
@@ -909,10 +915,12 @@ class RagIngestionService:
         try:
             await self._write_vector_targets(record, profile, state)
         finally:
-            # Guards cover only this phase. Holding them through LightRAG upload
-            # and drain would block the class for up to an hour, and a worker
-            # crash there would leave it blocked.
-            await self._release_clean_publications(record, state)
+            # Class guards cover only this phase. Holding them through LightRAG
+            # upload and drain would block the class for up to an hour, and a
+            # worker crash there would leave it blocked.
+            await self._release_clean_publications(
+                record, state, self._split_targets(record.publication_targets)[0],
+            )
 
     async def _write_vector_targets(self, record, profile, state):
         targets = profile.vector_targets
@@ -1020,132 +1028,6 @@ class RagIngestionService:
                 )
         record.counts["vectors_written"] = total
         record.phase("vector_write").counts = {"written": total}
-
-    async def _phase_lightrag_upload(self, record, profile, corpus, state):
-        targets = profile.graph_targets
-        if not targets:
-            record.phase("lightrag_upload").status = "skipped"
-            record.phase("lightrag_upload").note = "no graph_targets"
-            return
-        uploaded = 0
-        for target in targets:
-            if not self.deps.lightrag.available():
-                self._target_unavailable(
-                    record, "lightrag_upload", "lightrag", "lightrag",
-                    target.get("on_unavailable", "skip"),
-                )
-                return
-            docs = [{"text": d.text, "source": d.name} for d in state["docs"] if d.text.strip()]
-            try:
-                uploaded += await self.deps.lightrag.upload(docs)
-            except TRANSIENT_EXCEPTIONS:
-                raise
-            except Exception as exc:  # noqa: BLE001
-                http_status, body = http_error_details(exc)
-                raise PhaseFatal(
-                    IngestionError(
-                        phase="lightrag_upload", service="lightrag", message=str(exc),
-                        http_status=http_status, body=body,
-                    )
-                )
-        record.counts["documents_uploaded"] = uploaded
-        record.phase("lightrag_upload").counts = {"uploaded": uploaded}
-
-    def _drain_backoff_delay(self, consecutive_failures: int) -> float:
-        """Bounded exponential backoff with full jitter (seconds) between
-        consecutive transient ``pipeline_status`` failures. Full jitter (a
-        uniform draw in ``[0, delay]``) avoids synchronized retry storms across
-        concurrent ingestions."""
-        import random
-
-        base = max(0.0, self.deps.drain_backoff_base)
-        cap = max(base, self.deps.drain_backoff_max)
-        delay = min(base * (2 ** max(0, consecutive_failures - 1)), cap)
-        return random.uniform(0.0, delay) if delay > 0 else 0.0
-
-    async def _phase_drain(self, record, profile, corpus, state):
-        targets = [t for t in profile.graph_targets if t.get("wait_for_extraction", True)]
-        if not targets or not self.deps.lightrag.available():
-            record.phase("drain").status = "skipped"
-            record.phase("drain").note = "no drainable graph target"
-            return
-        polls = 0
-        transient_retries = 0
-        for target in targets:
-            timeout = int(target.get("timeout_seconds", 3600))
-            deadline = time.monotonic() + timeout
-            consecutive_transient = 0
-            last_transient_exc: Optional[BaseException] = None
-            while True:
-                transient = False
-                try:
-                    polls += 1
-                    busy = await self.deps.lightrag.pipeline_busy()
-                except httpx.HTTPStatusError as exc:
-                    # Deterministic HTTP failure (401/403, validation, other
-                    # 4xx): never retried — fail immediately with bounded,
-                    # actionable detail (#673).
-                    status, body = http_error_details(exc)
-                    raise PhaseFatal(
-                        IngestionError(
-                            phase="drain", service="lightrag",
-                            message=f"pipeline_status failed: {_describe_exc(exc)}",
-                            http_status=status, body=body,
-                        )
-                    )
-                except TRANSIENT_EXCEPTIONS as exc:
-                    # LightRAG can briefly stop servicing pipeline_status during
-                    # a long extraction/merge. Retry within the drain deadline
-                    # rather than failing a healthy ingestion (#673).
-                    transient = True
-                    transient_retries += 1
-                    consecutive_transient += 1
-                    last_transient_exc = exc
-                else:
-                    consecutive_transient = 0
-                    last_transient_exc = None
-                    if not busy:
-                        break
-
-                if time.monotonic() >= deadline:
-                    detail = f"extraction did not drain within {timeout}s"
-                    if last_transient_exc is not None:
-                        detail += (
-                            f" (last pipeline_status error after {transient_retries} "
-                            f"transient retr{'y' if transient_retries == 1 else 'ies'}: "
-                            f"{_describe_exc(last_transient_exc)})"
-                        )
-                    raise PhaseFatal(
-                        IngestionError(
-                            phase="drain", service="lightrag", message=detail,
-                        )
-                    )
-                # Cancellation stays responsive between every poll — including
-                # while backing off after a transient failure — and the
-                # execution-lease heartbeat runs in its own task, unaffected.
-                await self._refresh_cancel(record)
-                if record.cancel_requested:
-                    raise IngestionCancelled()
-                delay = (
-                    self._drain_backoff_delay(consecutive_transient)
-                    if transient
-                    else self.deps.poll_interval
-                )
-                await asyncio.sleep(delay)
-        note = "extraction drained"
-        if transient_retries:
-            note += (
-                f" after {transient_retries} transient pipeline_status "
-                f"retr{'y' if transient_retries == 1 else 'ies'}"
-            )
-        drain_phase = record.phase("drain")
-        drain_phase.note = note
-        # Drain evidence: how many status polls ran and how many were transient
-        # retries, so an operator can see a poll race happened (#673 AC).
-        drain_phase.counts = {
-            "status_polls": polls,
-            "transient_retries": transient_retries,
-        }
 
     async def _phase_finalize(self, record, profile, corpus, state):
         record.phase("finalize").counts = dict(record.counts)

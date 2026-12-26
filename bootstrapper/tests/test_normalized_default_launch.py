@@ -161,7 +161,7 @@ def _run(starter, flow, monkeypatch, selections=None):
 
     screen = SimpleNamespace(
         _starter=starter, _stack_options={"default_model_selections": selections or {}},
-        _source_args={}, _safe_log=log, _write_status=log, _cold_cleanup_steps=lambda *a: [],
+        _source_args={}, _safe_log=log, _on_launch_event=lambda event: log(event.message), _write_status=log, _cold_cleanup_steps=lambda *a: [],
         _mark_launch_failed=lambda: starter.logs.append("failed"), _close_launch_log_tee=lambda: None,
     )
     screen._configure_launch_ports = MethodType(ws.WizardScreen._configure_launch_ports, screen)

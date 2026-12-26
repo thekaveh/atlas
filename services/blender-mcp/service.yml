@@ -18,11 +18,15 @@ capabilities:
   - name: "Managed-bridge loopback guard for arbitrary Python execution"
     status: partial
     verification: tested
-    note: "Atlas refuses non-loopback binds for managed-localhost without an explicit override; the user-run localhost GUI source remains operator-controlled. Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`."
+    note: "Atlas refuses non-loopback binds for both managed sources without an explicit override; the user-run localhost GUI source remains operator-controlled. Atlas refuses to start the managed bridge while JupyterHub or n8n is enabled, unless `BLENDER_MCP_ALLOW_CONTAINER_REACH=true`."
   - name: "Viewport screenshots in managed headless mode"
     status: not-supported
     verification: documented
     note: "Headless Blender has no VIEW_3D context, so use the user-run GUI source when viewport screenshots are required."
+  - name: "Official Blender Foundation add-on in managed headless mode"
+    status: partial
+    verification: tested
+    note: "Needs Blender 5.1 or newer. Background mode rejects deferred responses, and the add-on has no asset-library tools."
 
 sources:
   var: BLENDER_MCP_SOURCE
@@ -33,6 +37,9 @@ sources:
       profiles: [default]
     - id: managed-localhost
       label: "Host (Atlas-managed headless Blender + MCP bridge)"
+      profiles: [default]
+    - id: managed-localhost-official
+      label: "Host (Atlas-managed headless Blender 5.1+, official MCP add-on)"
       profiles: [default]
     - id: disabled
       label: "Disabled"
@@ -49,13 +56,13 @@ env:
     description: "Host port for the Blender MCP add-on socket. This is a host-tool port hint, not a Kong or container port."
   - name: BLENDER_MCP_ENDPOINT
     auto_managed: true
-    description: "Resolved endpoint hint for MCP clients when BLENDER_MCP_SOURCE is a host source (localhost / managed-localhost)."
+    description: "Resolved endpoint hint for MCP clients when BLENDER_MCP_SOURCE is a host source (localhost / managed-localhost / managed-localhost-official)."
   - name: BLENDER_MCP_STATE_DIR
     default: "~/.atlas/blender-mcp"
-    description: "State directory for the managed-localhost source: pinned add-on, generated headless launcher, pid and log files. `./start.sh blender-mcp remove` deletes it."
+    description: "State directory for both managed sources: pinned add-on, pid and log files, plus the generated headless launcher (managed-localhost) or an own Blender user profile (managed-localhost-official). `./start.sh blender-mcp remove` deletes it."
   - name: BLENDER_MCP_INSTANCES
     default: 1
-    description: "Size of the managed-localhost pool, 1 to 16 (consumer manifest blender_mcp.instances). Instance 0 uses BLENDER_MCP_STATE_DIR and BLENDER_MCP_LOCALHOST_PORT; instance i uses <state dir>/instances/i and port BLENDER_MCP_LOCALHOST_PORT+i. Excess instances stop at the next start."
+    description: "Size of the managed pool, 1 to 16 (consumer manifest blender_mcp.instances). Instance 0 uses BLENDER_MCP_STATE_DIR and BLENDER_MCP_LOCALHOST_PORT; instance i uses <state dir>/instances/i and port BLENDER_MCP_LOCALHOST_PORT+i. Excess instances stop at the next start."
   - name: BLENDER_MCP_BIND
     default: "127.0.0.1"
     description: "Bind address for the managed headless bridge. Loopback-only by default — execute_code runs arbitrary Python inside Blender; any other value is refused unless BLENDER_MCP_ALLOW_REMOTE=true."
@@ -67,7 +74,7 @@ env:
     description: "Lets the managed bridge start while JupyterHub or n8n is enabled. Their containers can reach the unauthenticated bridge through host.docker.internal and run arbitrary Python on the host. Leave false unless you accept that."
   - name: BLENDER_MCP_BLENDER_PATH
     default: ""
-    description: "Explicit Blender binary for the managed source. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself."
+    description: "Explicit Blender binary for the managed sources. managed-localhost-official needs Blender 5.1 or newer. Empty = auto-detect (/Applications/Blender.app on macOS, `blender` on PATH elsewhere). Atlas manages the MCP bridge, not the Blender application — install Blender yourself."
   - name: BLENDER_MCP_ADDON_REF
     default: "6641189231caf3752302ae20591bc87fda85fc4e"
     description: "Pinned ahujasid/blender-mcp ref whose addon.py the managed source provisions. Move together with BLENDER_MCP_ADDON_SHA256."
@@ -76,7 +83,13 @@ env:
     description: "sha256 of the pinned addon.py; the manager refuses to install a mismatching download (it will later execute arbitrary Python)."
   - name: BLENDER_MCP_ADDON_FILE
     default: ""
-    description: "Escape hatch: use a local add-on file instead of the pinned download (no sha verification; preflight warns)."
+    description: "Escape hatch for managed-localhost: use a local add-on file instead of the pinned download (no sha verification; preflight warns). managed-localhost-official ignores it."
+  - name: BLENDER_MCP_OFFICIAL_ADDON_URL
+    default: "https://projects.blender.org/lab/blender_mcp/releases/download/v1.0.3/mcp-1.0.3.zip"
+    description: "Pinned release zip of the official Blender Foundation MCP add-on (GPL-3.0-or-later) that managed-localhost-official installs. Move together with BLENDER_MCP_OFFICIAL_ADDON_SHA256."
+  - name: BLENDER_MCP_OFFICIAL_ADDON_SHA256
+    default: "a7a9da816192502e5a0a202a396444e266b47d8fc4f74ad4698048bd43040707"
+    description: "sha256 of the pinned official add-on zip; the manager refuses to install a mismatching download."
 
 depends_on:
   required: []
@@ -100,6 +113,12 @@ runtime_sc:
       deploy: {}
       extra_hosts: []
     managed-localhost:
+      scale: 0
+      environment:
+        BLENDER_MCP_ENDPOINT: tcp://${BLENDER_MCP_HOST:-localhost}:${BLENDER_MCP_LOCALHOST_PORT:-9876}
+      deploy: {}
+      extra_hosts: []
+    managed-localhost-official:
       scale: 0
       environment:
         BLENDER_MCP_ENDPOINT: tcp://${BLENDER_MCP_HOST:-localhost}:${BLENDER_MCP_LOCALHOST_PORT:-9876}

@@ -77,6 +77,19 @@ The exception is LightRAG's **per-role binding overrides**. `LIGHTRAG_EXTRACT_LL
 
 Direct ComfyUI traces, Hermes custom spans, backend custom spans, n8n step spans, and OpenTelemetry fan-out are out of scope. LiteLLM's OTel export (its `otel` callback, enabled with `ATLAS_OTEL_ENABLED`) is independent of the Langfuse callback.
 
+### 4.3. Media through a public hostname
+
+Measured on 2026-12-25 with Langfuse 3.115.0 (#2303). `POST /api/public/media` returns the upload link of an attachment:
+
+| Check | Result |
+|---|---|
+| Host of `uploadUrl` | `minio:9000` |
+| `curl http://minio:9000/` on the host | `Could not resolve host` |
+| `docker exec <project>-langfuse-web getent hosts s3.minio.localhost` | `::1`, the container itself |
+| `http://s3.minio.localhost:<Kong port>/minio/health/live` from the host | `200` |
+
+A browser cannot open `minio:9000`, on this machine or through a tunnel, so media uploads and previews fail outside the containers. `s3.minio.localhost` is not a replacement, because it leads to the wrong place inside a container. Traces and scores are not affected.
+
 ## 5. Capabilities & limitations
 
 <a id="7-capabilities-limitations"></a>

@@ -1,7 +1,12 @@
 # Fallback mirrors BACKEND_IMAGE in service.yml — compose overrides via
 # build.args; CI build-validation builds with this default, so keep in sync.
 ARG BASE_IMAGE=${BACKEND_IMAGE:-python:3.12.14-bookworm@sha256:581429e3df12d76e6af4be5ab7d0e7fc2013eb57dc23d2de691411c8efdbb970}
-FROM ${BASE_IMAGE}
+
+# Empty by default. BACKEND_CODE_MODE=image replaces this stage with the
+# consumer's plugin root, passed as the named build context `plugins` (#1042).
+FROM scratch AS plugins
+
+FROM ${BASE_IMAGE} AS runtime
 
 WORKDIR /app
 
@@ -25,8 +30,13 @@ RUN apt-get update \
     && update-ca-certificates --fresh \
     && rm -rf /var/lib/apt/lists/*
 
+# `full` installs every optional pack. `core` leaves out Ray, Ragas, transformers
+# and scikit-learn (#1041). Declared here so both variants share the layers above.
+ARG BACKEND_PACKS=full
+
 # Copy requirements first for better layer caching
-COPY ./app/requirements.txt ./app/requirements-locked.txt ./
+COPY ./app/requirements.txt ./app/requirements-locked.txt \
+     ./app/requirements-core.txt ./app/requirements-core-locked.txt ./
 
 # Install dependencies with a deterministic uv version, then remove the build
 # installer so its Rust dependency graph is not shipped in the runtime image.
@@ -42,18 +52,32 @@ COPY ./app/requirements.txt ./app/requirements-locked.txt ./
 # pip 26.3 vendors certifi 2026.10.23, which excludes the G3 root. The base's
 # pip 25.0.1 still vendors G3, and the plugin seam runs pip at startup (#1905).
 RUN pip install --no-cache-dir pip==26.3 uv==0.11.19 && \
+    if [ "${BACKEND_PACKS}" = core ]; then \
+      cp requirements-core.txt requirements.txt && \
+      cp requirements-core-locked.txt requirements-locked.txt; \
+    elif [ "${BACKEND_PACKS}" != full ]; then \
+      echo "BACKEND_PACKS must be full or core" >&2; exit 1; \
+    fi && \
     uv pip install --system --no-cache-dir \
       -r requirements.txt -c requirements-locked.txt && \
     pip uninstall --yes uv && \
-    ray_jars="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("ray").origin).parent / "jars")')" && \
-    test -d "$ray_jars" && \
-    rm -rf "$ray_jars" && \
-    ray_agent="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("ray").origin).parent / "_private/runtime_env/agent/thirdparty_files")')" && \
-    test -d "$ray_agent/aiohttp-3.14.1.dist-info" && \
-    rm -rf "$ray_agent/aiohttp" "$ray_agent/aiohttp-3.14.1.dist-info"
+    if [ "${BACKEND_PACKS}" = full ]; then \
+      ray_jars="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("ray").origin).parent / "jars")')" && \
+      test -d "$ray_jars" && \
+      rm -rf "$ray_jars" && \
+      ray_agent="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("ray").origin).parent / "_private/runtime_env/agent/thirdparty_files")')" && \
+      test -d "$ray_agent/aiohttp-3.14.1.dist-info" && \
+      rm -rf "$ray_agent/aiohttp" "$ray_agent/aiohttp-3.14.1.dist-info"; \
+    fi
 
 # Copy application code
 COPY ./app .
+
+# Fail the build if the installed packs do not match the variant. No bytecode is
+# written, so the check adds nothing to the image.
+RUN if [ "${BACKEND_PACKS}" = core ]; then expected="--forbid"; else expected="--require"; fi && \
+    HOME=/tmp/pack-smoke PYTHONDONTWRITEBYTECODE=1 python -m pack_smoke "$expected" ray,eval,ml && \
+    rm -rf /tmp/pack-smoke
 
 # Copy configuration script
 COPY ./configure-backend.sh /usr/local/bin/configure-backend.sh
@@ -91,3 +115,27 @@ EXPOSE 8000
 # container recreate — not a hot reload — is the correct pickup path.
 ENTRYPOINT ["/usr/local/bin/configure-backend.sh"]
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# BACKEND_CODE_MODE=image: the plugin root and its requirements are part of the
+# image, so startup runs no pip. The Backend lock constrains the plugins; a
+# conflicting pin fails the build. The lock file lists what was installed.
+FROM runtime AS with-plugins
+USER root
+COPY --from=plugins / /opt/atlas-plugins/
+RUN for file in /opt/atlas-plugins/requirements.txt /opt/atlas-plugins/*/requirements.txt; do \
+      if [ -f "$file" ]; then echo "-r $file" >> /tmp/plugin-requirements.txt; fi; \
+    done && \
+    if [ -f /tmp/plugin-requirements.txt ]; then \
+      pip install --no-cache-dir uv==0.11.19 && \
+      uv pip install --system --no-cache-dir \
+        -r /tmp/plugin-requirements.txt -c requirements-locked.txt && \
+      pip uninstall --yes uv && \
+      rm /tmp/plugin-requirements.txt; \
+    fi && \
+    chmod -R a+rX /opt/atlas-plugins && \
+    pip freeze --all > /opt/atlas-plugins.lock
+ENV BACKEND_CODE_MODE=image
+USER appuser
+
+# The default target: the image without plugins.
+FROM runtime

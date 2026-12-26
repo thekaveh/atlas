@@ -328,6 +328,33 @@ Generated Backend key-auth explicitly sets `key_names: [apikey]` and `key_in_que
 
 `plugin_manifest_version` is a fixed contract version, currently `1`. A manifest with another version is not loaded (status `error`), not misread. The canonical schema is `bootstrapper/schemas/plugin.schema.json`.
 
+### 8.3. Image mode: plugins built into the Backend image
+
+By default (`BACKEND_CODE_MODE=bind`) the Backend runs the host source and installs plugin requirements at each start. For production, image mode builds the code, the plugins and their requirements into a local image. Startup then runs no `pip` and needs no package index.
+
+```yaml
+# atlas.consumer.yml
+env:
+  values:
+    BACKEND_CODE_MODE: image
+backend_plugins:
+  - ./my-plugins
+```
+
+`./start.sh --consumer <manifest>` then adds the overlay `services/backend/compose.image.yml` and builds the image. No registry is involved.
+
+- **One root.** Image mode supports one plugin root. No root, several roots or a missing directory stops the start with an error.
+- **Requirements.** The build installs the root's `requirements.txt` and each `<directory>/requirements.txt` in one resolution. The Backend lock constrains it. A pin that conflicts with that lock or with another plugin fails the build, and the output names the packages. In `bind` mode the same pin can shadow the Backend's version instead.
+- **Reproducible builds.** Pin every plugin requirement with `==`, including indirect ones. An open version range can resolve differently at a later build.
+- **Lock.** The image lists every installed package in `/opt/atlas-plugins.lock`. `GET /version` returns the hash of that file as `plugin_lock_sha256`, and `code_mode: image`.
+- **Changes.** A changed file in the plugin root, or a new Atlas commit, rebuilds the image at the next `./start.sh`. A container restart keeps the built code.
+- **Plugin mounts.** Image mode loads plugins only from `/opt/atlas-plugins` in the image. An overlay that binds the root at `/app/plugins` or sets `BACKEND_PLUGINS_DIR` has no effect, so one overlay works in both modes. Other mounts in your overlays still apply.
+- **Image contents.** The whole root is copied into the image. List secrets and other files to leave out in a `.dockerignore` in that root.
+- **Celery worker.** The worker also runs the code in its image. It loads no plugins.
+- **Compose version.** Image mode needs a Compose release that supports the `!override` tag. It was tested with 5.7.0.
+
+A bare `docker compose` command leaves out the overlay, so the container falls back to the code bind. Always use `./start.sh`.
+
 ---
 
 ## 9. `litellm_models`
@@ -483,15 +510,23 @@ services:
 - **Bounds.** Discovery stops at `RAG_INGESTION_MAX_FILE_BYTES` (default 100 MiB), `RAG_INGESTION_MAX_CORPUS_BYTES` (default 1 GiB) and `RAG_INGESTION_MAX_FILES` (default 10,000), before content is held in memory.
 - **Chunk limit.** Chunking holds about 20–25 bytes of memory per character, so Atlas chunks a document only up to 20,000,000 characters. A longer document is a per-file chunk error and is excluded from stale-object deletion. Class replacement can still remove its earlier vectors.
 - **Parsing.** Parsers run in `parser_order`. The `plain_text` entry that Atlas appends last accepts only text (UTF-8, Windows-1252, or BOM-marked UTF-16/32). A binary file that Docling and Tika failed on is a per-file error. It is never indexed as raw bytes. Cleanup excludes it, but class replacement can remove its earlier vectors.
-- **Targets.** A profile may declare at most one `graph_target` (Atlas has one LightRAG endpoint). Each target declares `on_unavailable: fail | skip`, so a disabled backend fails or skips visibly. A `wait_for_extraction: true` graph target polls LightRAG until idle or `timeout_seconds`, then finalizes.
-- **Graph targets.** LightRAG uploads only add documents. A changed or deleted file keeps its earlier LightRAG document until you delete it through the LightRAG document API.
+- **Targets.** A profile may declare at most one `graph_target` (Atlas has one LightRAG endpoint). Each target declares `on_unavailable: fail | skip`, so a disabled backend fails or skips visibly. With `wait_for_extraction: true`, the job waits until LightRAG has finished each document of this job, then deletes outdated documents. `timeout_seconds` covers both steps.
+- **Graph targets.** Atlas records which LightRAG documents each profile uploaded. After the upload it deletes the documents of removed files. It deletes the old version of a changed file only when LightRAG has processed the new version. The job counts them as `documents_deleted`.
+- **Graph documents that stay.** A file that failed in the job keeps its documents. So does a document that another file or profile still needs, because LightRAG keeps one copy of identical text. Atlas never deletes a document that it did not upload. If you remove a profile from the manifest, its documents stay.
+- **Graph deletes.** LightRAG deletes only while its whole pipeline is idle, so work for another profile delays the delete. If the delete does not finish within `timeout_seconds`, the job fails, and the next job tries again. LightRAG keeps the cached extraction results of a deleted document, because other documents can share them.
+- **Graph caches after a delete.** LightRAG also caches answers. The same question with the same settings can return the answer from before the delete. `POST /documents/clear_cache` in LightRAG removes the cached answers and the extraction results together. After that, a later delete cannot rebuild an entity that a deleted and a remaining document share.
+- **Graph extraction errors.** A document that LightRAG could not extract is a per-file error in the `drain` phase. Its older version stays. LightRAG tries the document again when it next processes documents. Until that succeeds, or you delete the failed record in LightRAG, the next job of the profile fails in `lightrag_upload`.
+- **Graph targets without a wait.** With `wait_for_extraction: false`, a job cannot delete while its new documents are in progress. Its `drain` note then says that outdated documents remain. Submit the profile again later to delete them.
+- **Graph documents from before this record existed.** The first ingestion after the upgrade runs even for an unchanged corpus. Atlas then finds the document of each unchanged file by its name in LightRAG. It cannot tell which document belonged to a file that you changed or removed before that ingestion. Those documents stay until you delete them through the LightRAG document API.
+- **Shared files at the upgrade.** If two profiles contain the same file, ingest both once before you remove the file from one.
 - **Phases.** Each job records its phases (`discover → parse → chunk → embed → vector_write → lightrag_upload → drain → finalize`). Errors are isolated per file, so one bad file does not fail the batch.
-- **Idempotency.** The job key combines consumer, profile, revision, corpus fingerprint, embedding model and declared ingestion destinations. Mount and MinIO fingerprints hash bounded file bytes. Pending and running duplicates with the same key reuse the existing job. Completed reuse also requires current Weaviate publications for its configured targets. Changed content or `LITELLM_EMBEDDING_MODEL` creates a new job.
+- **Idempotency.** The job key combines consumer, profile, revision, corpus fingerprint, embedding model and declared ingestion destinations. Mount and MinIO fingerprints hash bounded file bytes. Pending and running duplicates with the same key reuse the existing job. A completed job is reused only if no later job changed its Weaviate classes or LightRAG documents. Changed content or `LITELLM_EMBEDDING_MODEL` creates a new job.
 - **Destination changes.** Changing a declared Weaviate or LightRAG endpoint, or enabling a skipped destination, creates a new job. URL credentials, query strings and fragments do not affect destination identity. Discovery clears dedup eligibility if content or destination settings changed after submission. Data loss behind an unchanged endpoint still requires recovery.
-- **Restoration.** Restoring earlier corpus bytes or an embedding model starts a new job after another generation changes an overlapping Weaviate class. Empty-corpus publications follow this rule. Retained completed records alone do not prove current vectors. Missing, expired or legacy publication evidence can cause a new ingestion.
+- **Restoration.** A later job can change an overlapping Weaviate class or the profile's LightRAG documents. Restoring earlier corpus bytes or an embedding model then starts a new job. Empty-corpus publications follow this rule. Retained completed records alone do not prove current vectors. Missing, expired or legacy publication evidence can cause a new ingestion.
 - **Publication failures.** If a class replacement, write or cleanup may have changed vectors, historical success is no longer reused. Later phase failure or cancellation does not restore its eligibility. A run that discovers files but produces no chunks refuses destructive cleanup and leaves the previous publication unchanged.
-- **Leases.** Each execution holds an owner-fenced Redis lease (`RAG_INGESTION_EXECUTION_LEASE_SECONDS`, default 30) for state writes. Execution leases protect ingestion records; they do not make external writes exactly-once. The lease is per ingestion, not per profile. Two jobs of one profile can run at once, but collection guards (below) serialize their Weaviate writes. LightRAG uploads have no guard, so let a job with graph targets finish before the next.
+- **Leases.** Each execution holds an owner-fenced Redis lease (`RAG_INGESTION_EXECUTION_LEASE_SECONDS`, default 30) for state writes. Execution leases protect ingestion records; they do not make external writes exactly-once. The lease is per ingestion, not per profile. The guards below serialize the writes of two jobs of one profile.
 - **Collection writers.** Separate guards serialize mutations of overlapping Weaviate classes, including aliases. A guard lasts only for the vector-store write phase. Uncertain interrupted writes keep those classes blocked until [operator recovery](../../services/backend/README.md#rag-collection-recovery). Retries, cancellation, lease expiry and job retention do not release an uncertain guard. A 4xx rejection from Weaviate is not uncertain.
+- **LightRAG guard.** One job of a profile at a time works in LightRAG, from its vector-store write to the end of its drain. A second job waits as `pending`, and its `lightrag_upload` note names the reason. Celery retries it. Without Celery, submit the profile again. The guard ends with the execution lease of its holder, so a crash needs no operator recovery. Different profiles can use LightRAG at the same time.
 - **Collection waits.** A job whose classes are already held waits as `pending` before parsing or embedding. If another job takes them while it runs, `vector_write` turns it away, and its retry repeats parsing and embedding.
 - **Embedding identity.** Each Weaviate class records its embedding model and vector dimension. A class without that record is adopted when its vectors have the current size. Otherwise, the first ingestion after a model or size change drops the class and writes the whole corpus again, so two models never mix.
 - **Rebuild window.** During a rebuild, queries see only the objects written so far. Failed sources are excluded from stale-object deletion, but class replacement can remove earlier vectors. Writes from a previous attempt can survive.
@@ -610,7 +645,7 @@ managed_host_services:
 
 ## 14. `blender_mcp`
 
-`blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
+`blender_mcp: {instances: N}` (1 to 16) sizes the Atlas-managed headless Blender pool under `BLENDER_MCP_SOURCE=managed-localhost` or `managed-localhost-official`. It sets `BLENDER_MCP_INSTANCES`. Instance `i` listens on `BLENDER_MCP_LOCALHOST_PORT + i`. Atlas starts and health-checks every instance, and at the next start stops instances above a smaller N.
 
 `./stop.sh --stop-managed-hosts` stops them all. A consumer reads the instances from `ATLAS_BLENDER_MCP_HOST_ENDPOINTS` ([Reusing Atlas §6.5](../operations/reusing-atlas.md#65-exporting-the-endpoint-contract-endpoints-export)). Omitting the block, or `instances: 1`, keeps the single bridge.
 

@@ -933,7 +933,9 @@ class CommandRunner:
         if errors:
             raise ContractError("; ".join(errors))
 
-    def prune_retained_rollbacks(self, retained: set[str], *, keep: int) -> None:
+    def prune_retained_rollbacks(
+        self, retained: set[str], *, keep: int, min_age_seconds: int = 0
+    ) -> None:
         """Delete only older rollback volumes in this repository's private scope."""
         if not 1 <= keep <= 20:
             raise ContractError("BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT must be from 1 to 20")
@@ -975,8 +977,15 @@ class CommandRunner:
                     continue
                 candidates.append((created, name))
             candidates.sort(reverse=True)
-            for _created, name in candidates[keep:]:
+            for created, name in candidates[keep:]:
                 if name in retained:
+                    continue
+                if _rollback_is_too_young(created, min_age_seconds):
+                    print(
+                        f"database restore housekeeping: keeping rollback volume {name}; "
+                        "it is younger than BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS",
+                        file=sys.stderr,
+                    )
                     continue
                 self.run(["docker", "volume", "rm", name], timeout=20)
                 if self._inspect_json("volume", name) is not None:
@@ -1036,6 +1045,23 @@ def _env_value(value: str) -> str:
 
 def _setting(values: dict[str, str], name: str, default: str) -> str:
     return os.environ.get(name) or values.get(name) or default
+
+
+def _rollback_is_too_young(created: str, min_age_seconds: int) -> bool:
+    """True when the guard is on and the volume is younger than the minimum, or its age is unknown."""
+    if not min_age_seconds:
+        return False
+    text = created.strip()
+    # fromisoformat rejects a trailing Z before Python 3.11.
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return True
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - stamp).total_seconds() < min_age_seconds
 
 
 def backup_run_timeout(values: dict[str, str]) -> int:
@@ -1199,6 +1225,12 @@ class DatabaseCoordinator:
         value = _setting(getattr(self, "env_values", {}), name, default)
         if not value.isdecimal() or value.startswith("0") or not 1 <= int(value) <= maximum:
             raise ContractError(f"{name} must be a canonical integer from 1 to {maximum}")
+        return int(value)
+
+    def _nonnegative_count(self, name: str, default: str, maximum: int) -> int:
+        value = _setting(getattr(self, "env_values", {}), name, default)
+        if not value.isdecimal() or (value != "0" and value.startswith("0")) or int(value) > maximum:
+            raise ContractError(f"{name} must be a canonical integer from 0 to {maximum}")
         return int(value)
 
     def compose_argv(self, *args: str) -> list[str]:
@@ -1936,6 +1968,16 @@ class DatabaseCoordinator:
             if enabled
         ]
 
+    def prune_after_failed_backup(self) -> None:
+        """Bound the snapshot directories that failed runs leave behind.
+
+        The job failure stays primary: a retention problem is only a warning.
+        """
+        try:
+            self.prune_completed_database_snapshots()
+        except Exception as exc:
+            print(f"database snapshot retention warning: {exc}", file=sys.stderr)
+
     def prune_completed_database_snapshots(self) -> None:
         """Prune completed local artifacts only inside a bounded quiesced boundary."""
         retention = self._bounded_count("BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT", "3", 100)
@@ -2059,7 +2101,10 @@ class DatabaseCoordinator:
             raise
         try:
             keep = self._bounded_count("BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT", "1", 20)
-            self.runner.prune_retained_rollbacks(retained, keep=keep)
+            min_age_days = self._nonnegative_count("BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS", "7", 365)
+            self.runner.prune_retained_rollbacks(
+                retained, keep=keep, min_age_seconds=min_age_days * 86400
+            )
         except ContractError as exc:
             print(f"database restore housekeeping warning: {exc}", file=sys.stderr)
         return retained
@@ -2250,7 +2295,7 @@ def _recovery_volumes(coordinator: "DatabaseCoordinator") -> set[str]:
     for name in sorted(kept):
         print(
             f"database recovery: retained volume {name}; copy or rename it before "
-            "clearing the lock (the next restore prunes older rollback volumes)",
+            "clearing the lock (a later restore can prune older rollback volumes)",
             file=sys.stderr,
         )
     return kept
@@ -2354,6 +2399,7 @@ def main(argv: list[str] | None = None) -> int:
             if not (plan.neo4j or plan.weaviate):
                 print("database restore orchestrator: both database sources are disabled; nothing to do")
                 return 0
+            require_restore_images(coordinator.runner, plan)
             retained = coordinator.restore(timestamp)
             print(f"database restore orchestrator: validated cutover complete for {timestamp}")
             for volume in sorted(retained):
@@ -2363,22 +2409,7 @@ def main(argv: list[str] | None = None) -> int:
         # Backup remains source-aware and never starts a disabled dependency.
         if plan.neo4j:
             coordinator.backup_neo4j(timestamp)
-        name = coordinator.runner.unique_name("backup")
-        # The post-failure registration window keeps its quiesce-based bound:
-        # it polls with interrupts deferred and the lock held, so it must not
-        # grow with the run deadline.
-        coordinator.runner.register_container(name, timeout=max(timeout, 900))
-        coordinator.runner.run([
-            *coordinator.compose_argv("run"), "--pull", "never", "--rm", "--no-deps",
-            "--name", name, "--label", f"{OWNER_LABEL}={token}",
-            "--label", f"{SCOPE_LABEL}={coordinator.runner.scope}",
-            "--label", f"{ROLE_LABEL}=backup",
-            "-e", f"BACKUP_TIMESTAMP={timestamp}",
-            "-e", f"BACKUP_NEO4J_SOURCE={'container' if plan.neo4j else 'disabled'}",
-            "-e", f"BACKUP_WEAVIATE_SOURCE={'container' if plan.weaviate else 'disabled'}",
-            "-e", "BACKUP_DATABASES=true", "backup", "/scripts/backup-all.sh",
-        ], timeout=backup_timeout)
-        coordinator.containers_disappeared_after_compose_run(name)
+        _run_backup_job(coordinator, timestamp, timeout, backup_timeout)
         coordinator.prune_completed_database_snapshots()
         print(f"backup orchestrator: complete for {timestamp}")
         return 0
@@ -2389,6 +2420,59 @@ def main(argv: list[str] | None = None) -> int:
             retained=retained,
             raise_on_failure=sys.exc_info()[0] is None,
         )
+
+
+def require_restore_images(runner: CommandRunner, plan: SourcePlan) -> None:
+    """Name every image to pull before any work: the helpers never pull.
+
+    Docker does not keep the base of a built image under its own name, so the
+    Neo4j image is missing on a normal install.
+    """
+    needed = [*([NEO4J_IMAGE] if plan.neo4j else []), *([WEAVIATE_IMAGE] if plan.weaviate else []), HELPER_IMAGE]
+    missing = [
+        image for image in needed
+        if runner.run(["docker", "image", "inspect", image], check=False, timeout=10).returncode != 0
+    ]
+    if missing:
+        raise ContractError(
+            "the restore needs images that are not on this host; run:\n"
+            + "\n".join(f"  docker pull {image}" for image in missing)
+        )
+
+
+def _relay_job_report(result: subprocess.CompletedProcess[str]) -> None:
+    """Show the notices of a finished one-shot job, whose container is gone."""
+    for line in (result.stdout + result.stderr).splitlines():
+        if line.startswith("backup: "):
+            print(line)
+
+
+def _run_backup_job(
+    coordinator: DatabaseCoordinator, timestamp: str, timeout: int, backup_timeout: int
+) -> None:
+    token, plan = coordinator.token, coordinator.plan
+    name = coordinator.runner.unique_name("backup")
+    # The post-failure registration window keeps its quiesce-based bound:
+    # it polls with interrupts deferred and the lock held, so it must not
+    # grow with the run deadline.
+    coordinator.runner.register_container(name, timeout=max(timeout, 900))
+    try:
+        result = coordinator.runner.run([
+            *coordinator.compose_argv("run"), "--pull", "never", "--rm", "--no-deps",
+            "--name", name, "--label", f"{OWNER_LABEL}={token}",
+            "--label", f"{SCOPE_LABEL}={coordinator.runner.scope}",
+            "--label", f"{ROLE_LABEL}=backup",
+            "-e", f"BACKUP_TIMESTAMP={timestamp}",
+            "-e", f"BACKUP_NEO4J_SOURCE={'container' if plan.neo4j else 'disabled'}",
+            "-e", f"BACKUP_WEAVIATE_SOURCE={'container' if plan.weaviate else 'disabled'}",
+            "-e", "BACKUP_DATABASES=true", "backup", "/scripts/backup-all.sh",
+        ], timeout=backup_timeout)
+    except Exception as exc:
+        if not isinstance(exc, SignalInterruption):
+            coordinator.prune_after_failed_backup()
+        raise
+    _relay_job_report(result)
+    coordinator.containers_disappeared_after_compose_run(name)
 
 
 def _cli() -> None:

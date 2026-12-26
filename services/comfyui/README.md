@@ -281,6 +281,7 @@ A normal `./start.sh` with this source runs preflight → install → start imme
 
 - A read-only check runs before a warm start stops the stack. It looks for a failed preflight, an untrusted pid record or a foreign listener on the port. On a failure, the launch exits and leaves the running containers as they are.
 - A plain `./stop.sh` leaves the process running and prints an advisory. To stop only ComfyUI, run `./start.sh comfyui-mps stop`. A container `down` never stops a native host process.
+- `stop` sends SIGINT, waits 10 s, sends SIGKILL, then waits 5 s. A very large process can need longer. Set `ATLAS_MANAGED_HOST_KILL_WAIT_SECONDS` (1 to 600, default 5) in the shell to lengthen the second wait. After a SIGKILL, `stop` prints one stderr line with the SIGINT time, the SIGKILL time and when the process group was gone.
 
 Headless CLI:
 

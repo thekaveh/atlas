@@ -38,6 +38,50 @@ weaviate_snapshot_is_restorable() {
   return 1
 }
 
+# Copy the signed set marker next to the local snapshots of a backup that is
+# fully published. Retention counts only the sets that carry it.
+mark_database_snapshots_published() {
+  database_work=$1
+  database_timestamp=$2
+  database_backup_id=$3
+  for database_published_dir in \
+    "${DATABASE_NEO4J_SNAPSHOT_ROOT}/${database_timestamp}" \
+    "${DATABASE_WEAVIATE_SNAPSHOT_ROOT}/atlas-${database_timestamp}-${database_backup_id}"
+  do
+    [ -d "${database_published_dir}" ] || continue
+    if ! cp "${database_work}/databases.complete" "${database_published_dir}/publication.partial" ||
+      ! mv "${database_published_dir}/publication.partial" "${database_published_dir}/publication.complete"; then
+      echo "backup: WARNING — ${database_published_dir} is published but unmarked; retention does not count it" >&2
+    fi
+  done
+}
+
+# Succeeds when a local snapshot directory holds a complete set and a marker
+# that this deployment's key signed for exactly this directory.
+database_snapshot_is_published() {
+  database_published_dir=$1
+  database_published_marker="${database_published_dir}/publication.complete"
+  [ -f "${database_published_marker}" ] && [ ! -L "${database_published_marker}" ] || return 1
+  [ "$(wc -l <"${database_published_marker}" | tr -d '[:space:]')" = 7 ] || return 1
+  database_published_hmac="$(sed '$d' "${database_published_marker}" | database_hmac_sha256)" || return 1
+  [ "$(database_metadata_value "${database_published_marker}" hmac_sha256)" = "${database_published_hmac}" ] || return 1
+  [ "$(database_metadata_value "${database_published_marker}" snapshot_state)" = complete ] || return 1
+  database_published_timestamp="$(database_metadata_value "${database_published_marker}" backup_timestamp)" || return 1
+  database_published_id="$(database_metadata_value "${database_published_marker}" backup_id)" || return 1
+  case "${database_published_dir##*/}" in
+    "${database_published_timestamp}")
+      [ -f "${database_published_dir}/snapshot.metadata" ] &&
+        [ "$(database_metadata_value "${database_published_dir}/snapshot.metadata" snapshot_state)" = complete ]
+      ;;
+    "atlas-${database_published_timestamp}-${database_published_id}") return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Keeps the newest N published sets, and the newest N directories of any kind.
+# A failed run leaves an unpublished directory. It never counts as a set, so it
+# cannot push a published set out, and later runs push it out in turn. At most
+# 2N directories remain per database.
 prune_completed_database_snapshots() {
   [ "${BACKUP_DATABASE_SERVICES_QUIESCED:-}" = true ] || {
     echo "backup retention: database services must be quiesced" >&2; return 64;
@@ -45,6 +89,11 @@ prune_completed_database_snapshots() {
   database_retention=${BACKUP_LOCAL_SNAPSHOT_RETENTION_COUNT:-3}
   case "${database_retention}" in ''|*[!0-9]*|0|0*) echo "backup retention: invalid count" >&2; return 64;; esac
   [ "${database_retention}" -le 100 ] || { echo "backup retention: count must be at most 100" >&2; return 64; }
+  # Without the key no marker verifies, and every set would look unpublished.
+  case "${BACKUP_MANIFEST_HMAC_KEY:-}" in
+    ''|*[!0123456789abcdef]*) echo "backup retention: BACKUP_MANIFEST_HMAC_KEY must be exactly 64 lowercase hex characters" >&2; return 64 ;;
+  esac
+  [ "${#BACKUP_MANIFEST_HMAC_KEY}" -eq 64 ] || { echo "backup retention: BACKUP_MANIFEST_HMAC_KEY must be exactly 64 lowercase hex characters" >&2; return 64; }
   for database_retention_spec in \
     "${DATABASE_NEO4J_SNAPSHOT_ROOT:-/database-snapshots/neo4j}|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]" \
     "${DATABASE_WEAVIATE_SNAPSHOT_ROOT:-/database-snapshots/weaviate}|atlas-*"
@@ -54,10 +103,20 @@ prune_completed_database_snapshots() {
     case "${database_retention_root}" in /database-snapshots/neo4j|/database-snapshots/weaviate) ;; *) echo "backup retention: unsafe root" >&2; return 64;; esac
     [ -d "${database_retention_root}" ] || continue
     find "${database_retention_root}" -mindepth 1 -maxdepth 1 -type d -name "${database_retention_pattern}" -print \
-      | sort -r | awk -v keep="${database_retention}" 'NR > keep' \
-      | while IFS= read -r database_retention_candidate; do
+      | sort -r | {
+        database_retention_seen=0
+        database_retention_published=0
+        while IFS= read -r database_retention_candidate; do
+          database_retention_seen=$((database_retention_seen + 1))
+          if [ "${database_retention_published}" -lt "${database_retention}" ] &&
+            database_snapshot_is_published "${database_retention_candidate}"; then
+            database_retention_published=$((database_retention_published + 1))
+            continue
+          fi
+          [ "${database_retention_seen}" -gt "${database_retention}" ] || continue
           case "${database_retention_candidate}" in "${database_retention_root}"/*) rm -rf "${database_retention_candidate}";; esac
         done
+      }
   done
 }
 
@@ -92,6 +151,13 @@ database_empty_archive() {
 database_sha256() {
   database_sha_output="$(run_bounded sha256sum "$1")"
   printf '%s' "${database_sha_output%% *}"
+}
+
+# HMAC-SHA-256 of a file, or of stdin, under the deployment key.
+database_hmac_sha256() {
+  database_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC \
+    -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "$@")" || return 1
+  printf '%s' "${database_hmac_output##* }"
 }
 
 weaviate_request() {
@@ -335,9 +401,7 @@ weaviate_completed_at=${database_weaviate_completed}
 weaviate_archive_sha256=${database_weaviate_sha}
 weaviate_archive_bytes=${database_weaviate_bytes}
 EOF
-  database_manifest_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC \
-    -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "${database_work}/databases.manifest.payload")"
-  database_manifest_hmac=${database_manifest_hmac_output##* }
+  database_manifest_hmac="$(database_hmac_sha256 "${database_work}/databases.manifest.payload")"
   run_bounded cp "${database_work}/databases.manifest.payload" "${database_work}/databases.manifest"
   printf 'hmac_sha256=%s\n' "${database_manifest_hmac}" >>"${database_work}/databases.manifest"
   rm -f "${database_work}/databases.manifest.payload"
@@ -352,9 +416,7 @@ backup_id=${database_backup_id}
 manifest_sha256=${database_manifest_sha}
 manifest_bytes=${database_manifest_bytes}
 EOF
-  database_completion_hmac_output="$(run_bounded openssl dgst -sha256 -mac HMAC \
-    -macopt "hexkey:${BACKUP_MANIFEST_HMAC_KEY}" "${database_work}/databases.complete.payload")"
-  database_completion_hmac=${database_completion_hmac_output##* }
+  database_completion_hmac="$(database_hmac_sha256 "${database_work}/databases.complete.payload")"
   run_bounded cp "${database_work}/databases.complete.payload" "${database_work}/databases.complete"
   printf 'hmac_sha256=%s\n' "${database_completion_hmac}" >>"${database_work}/databases.complete"
   rm -f "${database_work}/databases.complete.payload"
@@ -366,5 +428,7 @@ if [ "${0##*/}" = database-snapshots.sh ]; then
     echo "usage: database-snapshots.sh prune" >&2
     exit 64
   }
+  # The orchestrator bounds this whole job.
+  run_bounded() { "$@"; }
   prune_completed_database_snapshots
 fi

@@ -399,7 +399,55 @@ curl -H "Authorization: Bearer ${BACKEND_INTERNAL_API_TOKEN}" http://localhost:$
 
 - `revision` is the Atlas commit baked in when the image was built. `./start.sh` passes it as the `ATLAS_REVISION` build argument. An image built another way reports `unknown`.
 - In `bind` mode (`code_mode`, the default), the bind-mounted code can differ from that revision.
-- `plugin_lock_sha256` is `null` until the image carries a plugin lock (#1042).
+- `plugin_lock_sha256` is `null` in `bind` mode. In `image` mode (§3.11) it is the hash of `/opt/atlas-plugins.lock`.
+
+### 3.10. Build variants
+
+`BACKEND_PACKS` selects what the local image build installs. It applies to the Backend and the Celery worker, and needs no `BACKEND_SOURCE` value.
+
+| Value | Contents |
+|---|---|
+| `full` (default) | Every package in `requirements.txt`. |
+| `core` | `requirements-core.txt`: the same set without Ray, Ragas, transformers and scikit-learn. |
+
+With `core`, `/api/ray/*` and `/api/rag/evaluate` answer `503`, because their packages are missing. Every other route works as before. A plugin that needs one of the four packages must list it in its own `requirements.txt`.
+
+- An existing install needs no action and keeps `full`.
+- To switch, set `BACKEND_PACKS=core` in `.env` and run `./start.sh` again. It rebuilds both images, because the value is a build argument. Set `full` and start again to switch back.
+- Any other value fails the build.
+
+Both variants, built from one commit on `linux/arm64` on 2026-12-25:
+
+| Measure | `full` | `core` |
+|---|---|---|
+| Installed Python packages (`site-packages`) | 980 MB | 478 MB |
+| Image, uncompressed | 2,245 MB | 1,750 MB |
+| Cold build, one run, base image present | 112 s | 64 s |
+| Peak memory after `import main` | 99 MiB | 95 MiB |
+
+The memory row is a proxy for idle memory. Ray and Ragas load only at their first request, so the variants start with nearly the same footprint.
+
+The build checks its own result. You can repeat the check in a running container:
+
+```bash
+docker exec <PROJECT_NAME>-backend python -m pack_smoke
+# core: {"ray": "absent", "eval": "absent", "ml": "absent"}
+```
+
+`--require ray,eval,ml` or `--forbid ray,eval,ml` makes the command exit 1 on a mismatch.
+
+### 3.11. Code mode
+
+`BACKEND_CODE_MODE` selects where the Backend and the Celery worker get their code. It is independent of `BACKEND_PACKS`.
+
+| Value | Code | Plugins |
+|---|---|---|
+| `bind` (default) | The host source, mounted over `/app`. | Mounted by a consumer overlay. `pip` installs their requirements at each start. |
+| `image` | The code in the image. No host code is mounted. | One root, built into the Backend image with its requirements. |
+
+Image mode needs `BACKEND_PLUGINS_DIR` to name one plugin root. `./start.sh` adds `services/backend/compose.image.yml`, builds the `with-plugins` stage of the Dockerfile and rebuilds it when a plugin file changes. `backend-data` and the other mounts stay. Rules and limits: [Consumer Manifest Reference §8.3](../../docs/reference/consumer-manifest.md#83-image-mode-plugins-built-into-the-backend-image).
+
+CI scans the Backend image without plugins. Scan your own image if you need the plugin packages covered.
 
 ## 4. Architecture & wiring
 
@@ -444,7 +492,7 @@ A disabled optional service degrades only its feature:
 - This is a per-process limit. Atlas runs one Backend container; a consumer that scales it multiplies the limit.
 - After completed result handling, the Backend attempts LangGraph thread deletion because `langgraph dev` keeps thread state in memory. Timed-out or cancelled threads remain so LangGraph's cancellation can find the run.
 
-**Network and mounts.** Upstream calls use Docker DNS on `backend-network`. Localhost-sourced services, such as a host ComfyUI, are reached through `host.docker.internal`. Host mounts: `./app/app` (source and plugins) and `volumes/comfyui` (read-only ComfyUI manifest).
+**Network and mounts.** Upstream calls use Docker DNS on `backend-network`. Localhost-sourced services, such as a host ComfyUI, are reached through `host.docker.internal`. Host mounts in `bind` mode: `./app/app` (source and plugins) and `volumes/comfyui` (read-only ComfyUI manifest).
 
 **Init container:** none. One-time setup (DB migrations) is done by `supabase-db-init`, which runs the SQL scripts in `services/supabase/db/scripts/`.
 
@@ -475,10 +523,12 @@ A disabled optional service degrades only its feature:
 **RAG ingestion job engine (`rag_ingestion/`).** `POST /api/rag/ingestions` runs an idempotent lifecycle over a consumer-declared `rag_ingestion_profile`. The phases are discover, parse, chunk, embed, vector-store write, LightRAG upload, drain and finalize. It runs through the Celery tier when enabled, and synchronously otherwise. Profile contract: [Consumer Manifest Reference §11](../../docs/reference/consumer-manifest.md#11-rag_ingestion_profiles).
 
 - **Submission:** the job snapshots the corpus path and profile definitions, so a queued worker runs what was submitted even if the registry changes. Mount and MinIO fingerprints hash bounded file bytes; the worker reads them again. A corpus or declared destination change between submission and discovery clears that job's dedup eligibility before writes. Upgrading fingerprint or job-key formats may cause one new ingestion for unchanged content.
-- **Reuse:** pending and running duplicates with the same job key share the existing job. Completed jobs are reused only while their Weaviate target publications remain current. Restoring earlier corpus bytes or an embedding model after another generation changes an overlapping class starts ingestion again. Empty-corpus publications follow the same rule. Missing or expired publication evidence can also cause another ingestion.
+- **Reuse:** pending and running duplicates with the same job key share the existing job. Completed jobs are reused only while their Weaviate and LightRAG target publications remain current. Restoring earlier corpus bytes or an embedding model after another generation changes an overlapping class or the profile's LightRAG documents starts ingestion again. Empty-corpus publications follow the same rule. Missing or expired publication evidence can also cause another ingestion.
 - **Destinations:** job identity includes each declared Weaviate or LightRAG endpoint and its configured availability. Changing endpoints or enabling a skipped destination creates a new job. URL credentials, query strings and fragments do not affect this identity. Data loss behind an unchanged endpoint still requires recovery.
 - **Progress:** each phase reports status, counts and actionable errors. Each run removes prior-generation Weaviate objects that are no longer in the source corpus. Failed sources are excluded from stale-object deletion; their earlier vectors can still be lost during class replacement.
-- **Graph targets:** LightRAG uploads only add documents. A changed or deleted file keeps its earlier LightRAG document until you delete it through the LightRAG document API.
+- **Graph targets:** the drain waits for the documents of this job, not for an idle LightRAG pipeline. Then it deletes the documents of removed and changed files. Rules and limits: [Consumer Manifest Reference §11](../../docs/reference/consumer-manifest.md#11-rag_ingestion_profiles).
+- **Graph document record:** Redis hash `atlas:rag:lightrag-documents:<endpoint digest>`, with one field per profile and no TTL. Atlas writes a document there before it uploads it. If Redis loses the hash, the next ingestion finds the documents of unchanged files again. Documents of files changed since then stay in LightRAG.
+- **LightRAG guard:** one job of a profile at a time holds `atlas:rag:publication-guard:lightrag:<endpoint digest>:<profile>`. A second job waits as `pending`, with the same retry rules as a collection wait. The guard is void when its holder no longer has the execution lease.
 - **Rebuild reporting:** saved rebuild history survives later write failures and retries. Creation acknowledgement failure or lease loss before the checkpoint can leave vector availability unverified. Exclusion from cleanup does not prove that vectors exist. Restore missing vectors through a successful new ingestion after any blocked collection is recovered below. Follow the [consumer recovery requirements](../../docs/reference/consumer-manifest.md#11-rag_ingestion_profiles) for deduplication and profile regeneration.
 - **Retention:** `RAG_INGESTION_TTL_SECONDS` starts when the job ends, so a Redis memory cap cannot evict the record of an unfinished job. A job whose worker is lost for good is removed after the same period without an update, plus one hour. A later ingestion request triggers that removal. Until then a resubmit can return the dead job; cancel it to start a new one.
 - **Bounds:** `RAG_INGESTION_MAX_FILE_BYTES`, `RAG_INGESTION_MAX_CORPUS_BYTES` and `RAG_INGESTION_MAX_FILES`.
@@ -492,7 +542,7 @@ A disabled optional service degrades only its feature:
 - **Wait notes:** when admission finds a guard, the `vector_write` note says whether another job holds the class or an interrupted write requires operator recovery. A refusal during the write phase cannot tell them apart, so its note names both.
 - **Interrupted writes:** after mutation begins, only acknowledged schema, object and reconciliation completion, or a 4xx rejection from Weaviate, permits clean release. A rejection still invalidates completed-job reuse for that class. A 5xx response, cancellation, timeout, execution-lease expiry and job retention do not establish remote completion. There is no automatic takeover of an uncertain class. Its non-expiring guard blocks later attempts, including a retry of the same job.
 - **Exactly-once:** fencing stops two workers from persisting as the same owner. It does not make external services exactly-once. LightRAG retries use deterministic content-and-path identities.
-- **LightRAG conflicts:** only a matching duplicate in an admitted or processed state counts as uploaded. Celery retries scanning or deletion refusals within its transient budget. Synchronous ingestion fails without automatic retry. Failed records and unrecognized conflicts fail the upload phase.
+- **LightRAG conflicts:** only a matching duplicate in an admitted or processed state counts as uploaded. Celery retries scanning or deletion refusals within its transient budget. Synchronous ingestion fails without automatic retry. LightRAG records a second file with identical text as a failed duplicate; Atlas then follows the document that holds the text. Other failed records and unrecognized conflicts fail the upload phase.
 
 <a id="rag-collection-recovery"></a>
 
@@ -502,7 +552,7 @@ A collection blocked by an interrupted write requires operator recovery. Deletin
 
 Each guard value is a JSON array of ingestion id, execution owner and attempt token, followed by `:clean` or `:dirty`. A `:clean` guard records no uncertain mutation; writers release it when their vector-store write phase ends. A worker crash at any point in that phase can leave `:clean` guards on classes it reserved but was not writing. You can delete such a guard once `atlas:rag:execution:<ingestion id>` is missing or holds a different owner.
 
-When admission before parsing finds a `:dirty` guard, the job reports `an interrupted write requires operator recovery` in its `vector_write` note. A `:dirty` guard needs this procedure:
+When admission before parsing finds a `:dirty` guard, the job reports `an interrupted write requires operator recovery` in its `vector_write` note. A guard whose target starts with `lightrag:` never needs recovery. A `:dirty` guard of a Weaviate class needs this procedure:
 
 1. Quiesce every writer of the affected classes, including Backend processes, Celery workers and other publishers. Confirm that no previously accepted remote mutation can still finish. If this cannot be confirmed, leave the classes blocked.
 2. After verified quiescence, remove each affected guard and invalidate its publication proof together. The keys are `atlas:rag:publication-guard:<target>` and `atlas:rag:publication:<target>` in the database selected by Backend `REDIS_URL` (default 0). The target is the SHA-256 hex digest of compact JSON `["weaviate","<physical_class_name>"]`.
@@ -522,8 +572,9 @@ Redis guards have no TTL and outlive ordinary job retention. Atlas enables AOF w
 **Source and local development.**
 
 - Runtime dependencies are in `services/backend/app/app/requirements.txt`. Test dependencies are in `requirements-dev.txt` in the same directory; only test environments install them.
+- `requirements-core.txt` repeats `requirements.txt` without the four packs of §3.10. Change both files and both locks together; `tests/test_pack_split.py` fails when they differ in anything else.
 - The Backend test suite is in `services/backend/app/app/tests/`. The `services-lint` job "Bootstrapper and Backend suites (with containers)" runs it.
-- Compose bind-mounts `./app/app` onto `/app`, so you edit the source in place. To apply a change, recreate the Backend.
+- In `bind` mode (§3.11), Compose bind-mounts `./app/app` onto `/app`, so you edit the source in place. To apply a change, recreate the Backend.
 
 Use this command only without consumer manifests or overlays, and with literal Redis credentials in `.env`.
 Redis shell overrides must be unset.
@@ -541,7 +592,7 @@ A runtime dependency change needs a new image, because the Dockerfile installs `
 
 ## 5. LightRAG integration
 
-When `LIGHTRAG_SOURCE != disabled`, the Backend receives `LIGHTRAG_ENDPOINT` and `LIGHTRAG_API_KEY`. The RAG ingestion job engine (§4) uses them as a `graph_target`: it uploads parsed documents and drains the extraction pipeline with a timeout. A consumer can add a bespoke `/rag` route through the plugin seam (§4) without manifest changes: mount a `rag` route package under `BACKEND_PLUGINS_DIR`.
+When `LIGHTRAG_SOURCE != disabled`, the Backend receives `LIGHTRAG_ENDPOINT` and `LIGHTRAG_API_KEY`. The RAG ingestion job engine (§4) uses them as a `graph_target`. It uploads parsed documents and waits for their extraction, with a timeout. Then it deletes the documents of removed and changed files. A consumer can add a bespoke `/rag` route through the plugin seam (§4) without manifest changes: mount a `rag` route package under `BACKEND_PLUGINS_DIR`.
 
 <a id="51-lightrag--tei-rerank-adapter-post-lightragrerank-415"></a>
 
