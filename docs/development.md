@@ -231,7 +231,7 @@ The optional recipe in `examples/promptfoo-security/` exercises the Backend's ow
 
 ### 6.1. Supported setup
 
-Use macOS ARM64, Node ≥22.22.0 with npm, Python 3.12 and `uv`. The qualifier also requires `/usr/bin/sandbox-exec` and `/usr/bin/otool`. The walkthrough was qualified with Node 26.12.0 and Homebrew Python 3.12.8. The qualifier checks the actual selected runtimes and refuses execution when its containment checks fail. Other operating systems have no supported launcher in this recipe.
+Use macOS ARM64, Node ≥22.22.0 with npm, Python 3.12 and `uv`. The qualifier also requires `/usr/bin/sandbox-exec` and `/usr/bin/otool`. The walkthrough was qualified on macOS 27.0.1 with Node 26.12.1 and Homebrew Python 3.12. The qualifier checks the actual selected runtimes and refuses execution when its containment checks fail. Other operating systems have no supported launcher in this recipe.
 
 Dependencies stay outside Atlas runtime images and environments. The npm lock includes platform-specific optional bindings needed for the CLI's startup database. The qualified macOS installation contained 613 packages and occupied approximately 1.14 GB. Allow extra space for the package cache and Python environment.
 
@@ -239,7 +239,7 @@ Acquire dependencies before creating fixture outputs. Run from the Atlas reposit
 
 ```bash
 RECIPE="$(pwd)/examples/promptfoo-security"
-RECIPE_WORK="$(mktemp -d "${TMPDIR:-/tmp}/atlas-promptfoo.XXXXXXXX")"
+RECIPE_WORK="$(mktemp -d "$(cd "${TMPDIR:-/tmp}" && pwd -P)/atlas-promptfoo.XXXXXXXX")"
 mkdir "$RECIPE_WORK/npm" "$RECIPE_WORK/home" "$RECIPE_WORK/tmp"
 cp "$RECIPE/package.json" "$RECIPE/package-lock.json" "$RECIPE_WORK/npm/"
 : > "$RECIPE_WORK/empty-npmrc"
@@ -254,6 +254,8 @@ env -i PATH="$PATH" HOME="$RECIPE_WORK/home" TMPDIR="$RECIPE_WORK/tmp" \
   --require-hashes --only-binary :all: --no-deps \
   -r "$RECIPE/requirements-auth-macos-arm64-py312.lock"
 ```
+
+`RECIPE_WORK` uses the physical path (`pwd -P`), because the sandbox denies `realpath()` below a symlink such as `/var`. The qualifier refuses a path with a symlinked parent.
 
 The npm step runs from inside the install directory: npm 11.20 rejects `npm ci --prefix` for this lock with `Missing: npm@0.0.0`. These installation commands contact public package registries. npm lifecycle scripts and Python source builds are disabled. The Python lock selects only the authorization module's eleven dependencies; it does not install the full Backend. The npm lock was checked against npm 11.20.0 on 2026-12-25: `npm install --package-lock-only` leaves it unchanged.
 

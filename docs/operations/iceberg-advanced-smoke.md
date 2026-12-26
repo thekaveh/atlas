@@ -90,6 +90,20 @@ A run that fails keeps its tables and files, so you can inspect them. The next
 script run removes them. Do not run two surfaces at the same time: they share the
 tables, and the script deletes the folder for all runs.
 
+Result of each maintenance procedure in the run of 2026-12-26 (Spark 4.1.2,
+Iceberg 1.11.0, linux/arm64, a fresh `data-eng` stack):
+
+| Procedure | Spark Connect | Zeppelin | Notebook 12 | Scenario family |
+|---|---|---|---|---|
+| `rewrite_data_files` | pass | pass | pass: 5 files became 1, 0 failed | not mapped |
+| `expire_snapshots` | pass | pass | pass: 6 data files, 6 manifests and 5 manifest lists deleted | not mapped |
+| `remove_orphan_files` | pass (dry run) | pass (dry run) | pass (dry run): no orphan file | not mapped |
+
+`SparkCatalog` suffices for these three procedures: none of them asked for
+`SparkSessionCatalog`. The smoke calls `remove_orphan_files` with
+`dry_run => true`, so the run does not show that the procedure deletes files. The
+scenario families belong to data-eng-lab, and this repository does not list them.
+
 Before #1450 the smoke dropped its tables without `PURGE`. The files of those
 runs stay under `atlas_smoke/` in the `lakehouse` bucket. After an upgrade,
 delete that folder once in the MinIO console, when no smoke is running.

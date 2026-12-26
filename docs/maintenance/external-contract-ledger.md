@@ -1155,3 +1155,14 @@ Live on macOS arm64 with the official Blender 5.2.6 LTS build. Its dmg matched t
 | `blender --command blender_mcp` | Add-on 1.0.3 | With and without `--online-mode`, and with host `::1`. | Exit code and listening socket. | Without `--online-mode` it exits 1. `::1` fails, because the socket is IPv4 only. |
 | Socket protocol | `execute` request, NUL-terminated JSON | Atlas health check, and the MCP server from tag `v1.0.3`. | Scene query, `bpy` code, deferred response, screenshot. | The first two work. Background mode refuses the other two. |
 | Community add-on | Commit `6641189`, client `blender-mcp` 1.6.0 with `mcp<2` | Same Blender 5.2.6 build. | `get_scene_info` through the managed bridge. | Works. Also re-run on Blender 4.5.16. |
+
+## 64. 2026-12-26 AI-Dock api, jupyter and python_310 environments on Python 3.11 (#2168)
+
+The derived ComfyUI image was built for linux/amd64 and started under emulation on macOS arm64. `serviceportal` stays on Python 3.10.12.
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| `api`, `jupyter`, `python_310` | Python 3.11.15, tornado 6.6.1; soupsieve 4.1.3 in `jupyter` | The three locks resolve on Python 3.11.15 with no other version change. | `python --version`, `pip check`, lock audit. | All pass. The audit needs no exception for these three locks. |
+| Web services | API wrapper on 38188, Jupyter on 18888 | `GET /docs`, `GET /api/status` | HTTP status. | 200 for both. ComfyUI and the service portal also return 200. |
+| Jupyter kernels | ipykernel 6.29.5 | `ipykernel_launcher` and a `jupyter_client` handshake. | The kernel starts and answers. | `python_310` and `api` start and wait for a client. The `python_310` client handshake times out. It also times out on the earlier image with Python 3.10, so this change did not cause it. |
+| Trivy, HIGH and CRITICAL with a fix | Trivy 0.74.0 | Unique findings after `.trivyignore.yaml`. | Lower than before. | 122, was 124. CVE-2026-126190 and CVE-2026-126191 are gone. |
