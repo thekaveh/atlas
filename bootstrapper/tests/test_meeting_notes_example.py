@@ -124,7 +124,7 @@ def test_cleanup_removes_its_four_kinds_and_reports_every_file(recipe, tmp_path,
     assert sorted(p.name for p in (tmp_path / "work").rglob("*") if p.is_file()) == ["agenda.txt", "notes.md"]
 
 
-def test_errors_name_the_service_and_no_key(recipe, tmp_path, audio, capsys, monkeypatch):
+def test_errors_name_the_service_and_no_key(recipe, tmp_path, audio, capsys):
     url = "http://stt/v1/audio/transcriptions"
     for failure in (urllib.error.HTTPError(url, 401, "stt-secret", {}, io.BytesIO(b"stt-secret")),
                     urllib.error.URLError("stt-secret")):
@@ -132,9 +132,12 @@ def test_errors_name_the_service_and_no_key(recipe, tmp_path, audio, capsys, mon
         assert _run(recipe, tmp_path / "work", "transcribe", "--audio", str(audio)) == 1
         err = capsys.readouterr().err
         assert "STT_BASE_URL" in err and "stt-secret" not in err
+
+
+def test_a_missing_model_is_named(recipe, tmp_path, capsys, monkeypatch):
     monkeypatch.delenv("SUMMARY_MODEL")
-    (tmp_path / "work" / "transcript.json").write_text("[]")
-    assert _run(recipe, tmp_path / "work", "summarize") == 1
+    (tmp_path / "transcript.json").write_text("[]")
+    assert _run(recipe, tmp_path, "summarize") == 1
     assert "set SUMMARY_MODEL" in capsys.readouterr().err
 
 
