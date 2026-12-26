@@ -593,7 +593,7 @@ services/backup/run-consistent-backup.sh
 
 Coverage and limits:
 
-- Captured: the main Supabase database (`SUPABASE_DB_NAME`), the per-service databases (LiteLLM, Airflow, Langfuse, TrueForge, MLflow, Label Studio, the Iceberg catalog and Supavisor), Neo4j, Weaviate and Supabase Storage.
+- Captured: the main Supabase database (`SUPABASE_DB_NAME`), the per-service databases, Neo4j, Weaviate and Supabase Storage. The per-service databases are LiteLLM, Airflow, Langfuse, TrueForge, MLflow, Label Studio, the Iceberg catalog and Supavisor.
 - **Not** captured: Langfuse traces in ClickHouse, and the MLflow, Label Studio and Iceberg files in MinIO. A reset loses them.
 - **Not** captured: `.env`. Keep your own copy; it holds the keys that decrypt what the databases store.
 - In local mode, artifacts are in this project's MinIO volume and do not survive `./stop.sh --cold` (§10.1).

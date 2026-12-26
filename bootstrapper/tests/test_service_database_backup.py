@@ -1,4 +1,4 @@
-"""The backup dumps every per-service database (#1363).
+"""Per-service databases go through a backup and a restore together (#1363).
 
 The live tests run the shipped scripts against a disposable PostgreSQL. They
 create the databases with the shipped ``ensure_database`` function, so owners
@@ -8,6 +8,7 @@ and grants are the ones of a real install.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import hashlib
 import hmac
@@ -16,6 +17,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
 import uuid
 
 import pytest
@@ -29,8 +31,11 @@ from tests.test_postgres_restore_safety import (  # noqa: F401 - disposable_post
     MANIFEST_HMAC_KEY,
     REPO,
     DisposablePostgres,
+    _dump_database,
     _run,
+    _run_restore,
     _write_backup_host_wrappers,
+    _write_restore_sidecar,
     disposable_postgres,
 )
 
@@ -152,6 +157,9 @@ class Stack:
         return self.sql("template1", query).splitlines()
 
     def drop_all(self) -> None:
+        # An interrupted cutover leaves its paused session on template1, and
+        # CREATE DATABASE refuses a template that is in use.
+        self.sql("postgres", "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'template1'")
         for name in self.databases("%"):
             if name not in {"postgres", "template0", "template1"}:
                 self.postgres.drop_database(name)
@@ -328,3 +336,240 @@ def test_local_snapshots_are_marked_only_after_the_last_upload(published, tmp_pa
 
     assert (result.returncode == 0) is not bool(refused), result.stderr
     assert (snapshot / "publication.complete").exists() is not bool(refused)
+
+
+# --- live restore ------------------------------------------------------------
+
+
+def _service_rows(stack: Stack) -> tuple[str, str]:
+    return (
+        stack.sql(LITELLM, 'SELECT * FROM "LiteLLM_VerificationToken"'),
+        stack.sql("airflow", "SELECT * FROM connection"),
+    )
+
+
+@pytest.fixture
+def restorable(published, tmp_path) -> Iterator[tuple[Stack, Path]]:
+    """A private copy of that backup, and databases with newer, different rows."""
+    stack, directory, _stdout = published
+    shutil.copytree(directory / "bucket", tmp_path / "bucket")
+    _write_restore_clients(tmp_path)
+    stack.create("live")
+    yield stack, tmp_path
+
+
+def _write_restore_clients(directory: Path) -> None:
+    bin_dir = directory / "bin"
+    bin_dir.mkdir()
+    _write_bucket_client(bin_dir / "mc", "/fixture/bucket")
+    # The PostgreSQL image has no OpenSSL. This is HMAC-SHA-256 from sha256sum,
+    # so the restore verifies the real signatures.
+    key = bytes.fromhex(MANIFEST_HMAC_KEY).ljust(64, b"\0")
+    (directory / "inner-pad").write_bytes(bytes(byte ^ 0x36 for byte in key))
+    (directory / "outer-pad").write_bytes(bytes(byte ^ 0x5C for byte in key))
+    (bin_dir / "openssl").write_text("""#!/bin/sh
+for file in "$@"; do :; done
+inner=$(cat /fixture/inner-pad "$file" | sha256sum | cut -c1-64)
+outer=$({ cat /fixture/outer-pad; printf "$(printf '%s' "$inner" | sed 's/../\\\\x&/g')"; } | sha256sum | cut -c1-64)
+printf 'HMAC-SHA2-256= %s\n' "$outer"
+""", encoding="utf-8")
+    # With /fixture/break-cutover=<database>, that one cutover stops between
+    # its two renames: with an error, or in a long pause for a signal.
+    (bin_dir / "psql").write_text("""#!/bin/sh
+broken=$(cat /fixture/break-cutover 2>/dev/null)
+case " $* " in
+  *" target_db=$broken "*)
+    input=$(mktemp)
+    cat >"$input"
+    if [ -n "$broken" ] && grep -q first_rename_ok "$input"; then
+      awk -v action="$(cat /fixture/break-action)" '
+        /RENAME TO/ && /temp_db.*target_db/ && !done { print "\\\\set ON_ERROR_STOP on"; print action; done=1 }
+        { print }
+      ' "$input" | /usr/local/bin/psql "$@"
+      exit
+    fi
+    exec /usr/local/bin/psql "$@" <"$input"
+    ;;
+esac
+exec /usr/local/bin/psql "$@"
+""", encoding="utf-8")
+    for client in bin_dir.iterdir():
+        client.chmod(0o755)
+
+
+def _restore(stack: Stack, directory: Path, client_name: str = "", **environment: str):
+    return _run_restore(
+        stack.postgres, directory, PRIMARY, client_name=client_name, environment={**NAMES, **environment},
+    )
+
+
+def _assert_everything_is_live(stack: Stack) -> None:
+    assert stack.sql(PRIMARY, "SELECT value FROM state") == "live"
+    assert _service_rows(stack) == ("", "")
+    assert stack.databases("atlas_rollback_%") == []
+    names = "', '".join(name.replace("'", "''") for name in (PRIMARY, *OWNERS))
+    allowed = f"SELECT count(*) FROM pg_database WHERE datallowconn AND datname IN ('{names}')"
+    assert stack.sql("template1", allowed) == str(len(OWNERS) + 1)
+
+
+def _assert_owned_and_isolated(stack: Stack, database: str, owner: str) -> None:
+    foreign = (
+        "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace "
+        f"AND pg_get_userbyid(relowner) <> '{owner}'"
+    )
+    assert stack.sql(database, foreign) == "0"
+    assert stack.sql(database, "SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'public'") == owner
+    # The service keeps its own rights, and no other service gets in.
+    stack.sql(database, "CREATE TABLE migration(id integer); DROP TABLE migration", role=owner)
+    assert all(stack.refuses(database, other) for other in OWNERS.values() if other != owner)
+
+
+def test_a_restore_brings_back_service_rows_owners_and_grants(restorable):
+    stack, directory = restorable
+    grants = (
+        "SELECT datname, pg_get_userbyid(datdba), ARRAY(SELECT unnest(datacl)::text ORDER BY 1) "
+        "FROM pg_database WHERE datname !~ '^atlas_r' ORDER BY 1"
+    )
+    before = stack.sql("template1", grants)
+
+    result = _restore(stack, directory)
+
+    assert result.returncode == 0, result.stderr
+    assert _service_rows(stack) == (_KEY_ROW, _CONNECTION_ROW)
+    assert stack.sql(PRIMARY, "SELECT value FROM state") == "archive"
+    assert stack.sql("template1", grants) == before
+    for database, owner in OWNERS.items():
+        _assert_owned_and_isolated(stack, database, owner)
+    rollbacks = re.findall(r"retained as (atlas_rollback_\w+)", result.stdout)
+    assert sorted(rollbacks) == stack.databases("atlas_rollback_%") and len(rollbacks) == 4
+    assert stack.databases("atlas_restore_%") == []
+
+
+def test_a_service_database_that_cannot_be_staged_leaves_every_database_live(restorable):
+    stack, directory = restorable
+    stack.sql("template1", "ALTER ROLE airflow_role RENAME TO renamed_role")
+    try:
+        result = _restore(stack, directory)
+    finally:
+        stack.sql("template1", "ALTER ROLE renamed_role RENAME TO airflow_role")
+        stack.sql("template1", f"ALTER ROLE airflow_role PASSWORD '{ROLE_PASSWORD}'")
+    assert result.returncode != 0
+    assert 'role "airflow_role" does not exist' in result.stderr
+    assert "phase cutover" not in result.stdout
+    _assert_everything_is_live(stack)
+    assert stack.databases("atlas_restore_%") == []
+
+
+@pytest.mark.parametrize("broken", [LITELLM, "airflow", PRIMARY], ids=["first", "middle", "last"])
+def test_one_failed_cutover_puts_every_database_back(restorable, broken):
+    stack, directory = restorable
+    (directory / "break-cutover").write_text(broken)
+    (directory / "break-action").write_text("SELECT 1/0;")
+    result = _restore(stack, directory)
+    assert result.returncode != 0
+    assert "CRITICAL" not in result.stderr
+    _assert_everything_is_live(stack)
+    # The checked copies stay, and their names are in the output.
+    staged = stack.databases("atlas_restore_%")
+    assert len(staged) == 4 and all(name in result.stderr for name in staged)
+
+
+def test_a_signal_in_the_last_cutover_puts_every_database_back(restorable):
+    stack, directory = restorable
+    (directory / "break-cutover").write_text(PRIMARY)
+    (directory / "break-action").write_text("SELECT pg_sleep(60);")
+    client = f"atlas-restore-client-{uuid.uuid4().hex[:12]}"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_restore, stack, directory, client)
+        deadline = time.monotonic() + 80
+        while PRIMARY in stack.databases("%"):
+            assert time.monotonic() < deadline and not future.done()
+            time.sleep(0.2)
+        # The service databases are already cut over at this point.
+        assert len(stack.databases("atlas_rollback_%")) == 4
+        _run("docker", "kill", "--signal", "TERM", client, timeout=10)
+        result = future.result(timeout=80)
+    assert result.returncode != 0
+    _assert_everything_is_live(stack)
+
+
+def test_a_backup_without_service_dumps_still_restores(published, tmp_path):
+    stack, _directory, _stdout = published
+    stack.create("live")
+    source = "older_source"
+    stack.postgres.create_database(source)
+    stack.sql(source, "CREATE TABLE state(value text); INSERT INTO state VALUES ('older')")
+    _dump_database(stack.postgres, tmp_path, source)
+    _write_restore_sidecar(stack.postgres, tmp_path, source, PRIMARY)
+    bucket = tmp_path / "bucket/atlas-backups" / TIMESTAMP
+    (bucket / ("1" * 32)).mkdir(parents=True)
+    for name in ("dump", "tables", "objects", "manifest"):
+        shutil.copy(tmp_path / f"postgres.{name}", bucket / ("1" * 32))
+    shutil.copy(tmp_path / "postgres.complete", bucket)
+    _write_restore_clients(tmp_path)
+
+    result = _restore(stack, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert "has no per-service dumps; those databases stay unchanged" in result.stdout
+    assert stack.sql(PRIMARY, "SELECT value FROM state") == "older"
+    assert _service_rows(stack) == ("", "")
+    assert len(stack.databases("atlas_rollback_%")) == 1
+
+
+@pytest.mark.parametrize("case", [
+    ("primary", "archive", ("", "")),
+    ("litellm", "live", (_KEY_ROW, "")),
+    ("litellm,airflow,litellm", "live", (_KEY_ROW, _CONNECTION_ROW)),
+], ids=["primary", "one-service", "two-services"])
+def test_a_restore_can_be_limited_to_named_databases(restorable, case):
+    requested, primary_state, rows = case
+    stack, directory = restorable
+    # A damaged dump that is not requested does not block the others.
+    next((directory / "bucket").rglob("postgres-trueforge.dump")).write_bytes(b"damaged")
+    result = _restore(stack, directory, BACKUP_RESTORE_DATABASES=requested)
+    assert result.returncode == 0, result.stderr
+    assert stack.sql(PRIMARY, "SELECT value FROM state") == primary_state
+    assert _service_rows(stack) == rows
+
+
+@pytest.mark.parametrize("case", [
+    ("mlflow", 1, "has no dump of mlflow"),
+    ("nosuch", 64, "BACKUP_RESTORE_DATABASES must be"),
+    ("litellm,", 64, "BACKUP_RESTORE_DATABASES must be"),
+    ("*", 64, "BACKUP_RESTORE_DATABASES must be"),
+], ids=["not-in-the-backup", "unknown", "empty-entry", "glob"])
+def test_a_restore_refuses_names_that_it_cannot_restore(restorable, case):
+    requested, status, message = case
+    stack, directory = restorable
+    result = _restore(stack, directory, BACKUP_RESTORE_DATABASES=requested)
+    assert result.returncode == status, result.stderr
+    assert message in result.stderr
+    _assert_everything_is_live(stack)
+
+
+def _damage(bucket: Path, damage: str) -> None:
+    if damage == "missing-marker":
+        (bucket / "postgres-airflow.complete").unlink()
+    elif damage == "marker-of-another-database":
+        shutil.copy(bucket / "postgres-litellm.complete", bucket / "postgres-airflow.complete")
+        artifacts = next(path for path in bucket.iterdir() if path.is_dir())
+        shutil.copy(artifacts / "postgres-litellm.manifest", artifacts / "postgres-airflow.manifest")
+    elif damage == "edited-dump":
+        dump = next(bucket.rglob("postgres-airflow.dump"))
+        dump.write_bytes(dump.read_bytes()[:-1] + b"x")
+
+
+@pytest.mark.parametrize(("damage", "message"), [
+    ("missing-marker", "the airflow dump of backup 20260829_000000 is incomplete or unauthenticated"),
+    ("marker-of-another-database", "backup database identity does not match target"),
+    ("edited-dump", "dump checksum mismatch"),
+])
+def test_a_damaged_service_dump_stops_the_restore_before_staging(restorable, damage, message):
+    stack, directory = restorable
+    _damage(directory / "bucket/atlas-backups" / TIMESTAMP, damage)
+    result = _restore(stack, directory)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert "phase restore into" not in result.stdout
+    _assert_everything_is_live(stack)

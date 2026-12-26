@@ -10,7 +10,7 @@ On-demand backup runner for the Atlas stack. The host orchestrator captures four
 It uploads the captured artifacts to an S3-compatible bucket. Deployment-authenticated manifests cover the three database artifact sets.
 The Supabase Storage archive has a signed manifest and a maintenance-mode restore (`restore-storage.sh`). The restore does not cut over a live volume or check database consistency.
 
-PostgreSQL restore stages the dump and keeps a rollback database. Neo4j and Weaviate restore through their exact pinned database contracts.
+PostgreSQL restore stages every dump, then replaces all databases or none. It keeps a rollback database for each. Neo4j and Weaviate restore through their exact pinned database contracts.
 
 The container is **never long-running** (`BACKUP_SCALE=0`). It is in Compose to share the stack network, env vars and volume mounts. It does work only when you invoke it. Before the first backup, set `BACKUP_MANIFEST_HMAC_KEY` and `BACKUP_DEPLOYMENT_ID` (§3).
 
@@ -23,7 +23,7 @@ The container is **never long-running** (`BACKUP_SCALE=0`). It is in Compose to 
 # Run a full consistency-safe backup
 services/backup/run-consistent-backup.sh
 
-# Restore the latest backup after quiescing every database writer
+# Restore every Postgres database of the latest backup, after quiescing every database writer
 atlas_compose run --rm \
   -e BACKUP_RESTORE_MAINTENANCE_MODE=confirmed \
   backup /scripts/restore-postgres.sh
@@ -55,7 +55,7 @@ Scripts live under `services/backup/init/scripts/`:
 - `database-snapshots.sh` — validates the exact Neo4j 5.26.31 offline dump, drives Weaviate 1.38.17's native filesystem backup API to `SUCCESS`, and emits signed version, checksum and completeness metadata.
 - `backup-all.sh` — one exported repeatable-read Postgres snapshot and dump per database, database snapshot artifacts, authenticated inventories, and the Supabase Storage archive -> S3 prefix `s3/<bucket>/<timestamp>/`.
 - `service-databases.sh` — the list of per-service databases that `backup-all.sh` and `restore-postgres.sh` share. A test compares it with `services/supabase/db/scripts/05-scoped-roles.sh`, which creates them.
-- `restore-postgres.sh` — preflight `postgres.dump`, stage it in a temporary database, validate it, and cut over with a retained rollback database.
+- `restore-postgres.sh` — check every dump of the backup, stage each one in a temporary database, validate it, and cut over with retained rollback databases.
 - `restore-databases.sh` — authenticate and bound database artifacts into a private preparation directory. The host coordinator does all database staging, validation and cutover work.
 - `s3-client.sh` — shared S3 client functions sourced by `backup-all.sh`, `restore-postgres.sh` and `restore-databases.sh`. It validates the endpoint, region, TLS setting and credentials, and writes the private per-run `mc` configuration.
 
@@ -261,7 +261,7 @@ This section covers the Neo4j and Weaviate restore. The PostgreSQL restore is in
 - A failed run leaves a directory without a marker. Such a directory does not count as a set. It stays only while it is one of the newest N directories, so failed runs cannot fill the disk. At most 2N directories remain per database.
 - Sets from before this rule, and sets signed with an old key, have no valid marker. New backups replace them one by one.
 - A successful restore commits the cutover first, then keeps the newest `BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT` rollback volumes per database. A later prune failure is reported as housekeeping and never triggers a destructive rollback.
-- With the default count of 1, a second restore prunes the first restore's rollback volume only when that volume is at least `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7) days old. That volume holds the pre-incident data, which may exist nowhere else. A younger volume is kept, and a notice names it. Set the variable to 0 to turn the guard off.
+- With the default count of 1, a second restore can prune the first restore's rollback volume. It does so only when that volume is at least `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7) days old. That volume holds the pre-incident data, which may exist nowhere else. A younger volume is kept, and a notice names it. Set the variable to 0 to turn the guard off.
 - A restore whose cutover changed live data but could not prove recovery poisons the lock. It keeps the rollback and stage volumes and prints their names. Copy or rename them before you clear the lock, because a later restore can prune older rollback volumes.
 - Volumes are selected only through repository-scope and role labels. Retention never prunes S3 objects.
 
@@ -312,41 +312,60 @@ A per-service manifest has format 3: the same fields without that list.
 - `BACKUP_MAX_POSTGRES_DUMP_BYTES` is an additional finite producer and consumer ceiling.
 - S3 transport credentials and object adjacency alone are not a trust boundary. Keep the HMAC key outside S3, and use bucket policy and versioning to prevent unauthorized replacement or deletion.
 - Legacy unsigned and format-2 backups fail closed. There is no unsafe compatibility override.
+- A format-3 backup has no per-service dumps. It still restores. It changes only `SUPABASE_DB_NAME`, and a line says so.
 
 **Snapshot consistency.** `pg_dump` and the table inventory import the same exported repeatable-read snapshot. The object inventory is derived from the completed archive. Concurrent DDL therefore falls wholly before or after the authenticated logical backup. The dump stays executable PostgreSQL input: `pg_restore` can create functions and other code-bearing objects. Restore only backups that the deployment key authenticates and that come from the expected bucket and prefix.
 
-`restore-postgres.sh` runs four explicit phases:
+**Which databases are restored.** The default is every database in the backup. Set `BACKUP_RESTORE_DATABASES` for a part of it. The value is a comma-separated list. `primary` is `SUPABASE_DB_NAME`; the other names are in the table above.
+
+```bash
+atlas_compose run --rm \
+  -e BACKUP_RESTORE_MAINTENANCE_MODE=confirmed \
+  -e BACKUP_TIMESTAMP=20240101_120000 \
+  -e BACKUP_RESTORE_DATABASES=litellm,airflow \
+  backup /scripts/restore-postgres.sh
+```
+
+- Stop every service that writes to a database that you restore, for example LiteLLM and Airflow.
+- Each database must exist on the target server. On a new host, start the stack once first. `supabase-db-init` then creates the databases, their roles and their grants.
+- Staging needs free space on the Postgres volume for a second copy of every restored database.
+- If one dump is damaged, the restore stops before it changes anything. Name the other databases in `BACKUP_RESTORE_DATABASES` to restore them without it.
+
+`restore-postgres.sh` runs four explicit phases. Each phase finishes for every database before the next one starts:
 
 1. **Preflight**:
     - rejects impossible calendar timestamps;
-    - downloads the dump and three sidecars under strict size and line limits;
+    - downloads each dump and its three sidecars under strict size and line limits;
     - verifies the deployment HMAC, exact target identity, checksums, nonzero inventories, the archive's complete object list, and producer compatibility;
     - rejects database-bound logical slots, subscriptions or prepared transactions that a logical archive and cutover cannot preserve.
 2. **Restore**:
     - takes a cluster-wide advisory lock;
-    - creates a uniquely named `atlas_restore_*` database from `template0` with the target's owner, encoding, locale provider and locale, tablespace, and connection limit;
+    - creates one uniquely named `atlas_restore_*` database per dump from `template0` with the target's owner, encoding, locale provider and locale, tablespace, and connection limit;
     - copies database ACLs and per-database and per-role GUCs;
-    - runs `pg_restore --exit-on-error` against that database only.
-3. **Validate** rejects the staged database if PostgreSQL reports an invalid index or an unvalidated constraint. One state is exempt. The `memory_facts_embedding_dimension` check may stay `NOT VALID` while `public.memory_embedding_schema_state.phase` is `backfill` and the check names the target dimension. Backfill resumes after the restore. Validate also rejects the staged database if its exact user-table inventory differs from the authenticated sidecar.
-4. **Cutover** terminates target/staging connections and renames the original database to a unique `atlas_rollback_*` name. It then renames the validated database to the configured `SUPABASE_DB_NAME`.
+    - runs `pg_restore --exit-on-error` against that database only. Tables, sequences and schemas keep the owner and the grants from the dump.
+3. **Validate** rejects the staged database if PostgreSQL reports an invalid index or an unvalidated constraint. One state is exempt. The `memory_facts_embedding_dimension` check may stay `NOT VALID` while `public.memory_embedding_schema_state.phase` is `backfill` and the check names the target dimension. Backfill resumes after the restore. A per-service database may have unvalidated constraints, because the migrations of a service can leave them. Validate also rejects the staged database if its exact user-table inventory differs from the authenticated sidecar.
+4. **Cutover** terminates target/staging connections and renames the original database to a unique `atlas_rollback_*` name. It then renames the validated database to the original name. It does this for one database at a time: first the per-service databases, last `SUPABASE_DB_NAME`.
 
 **Failure safety.**
 
 - Corrupt, empty, wrong-deployment, wrong-database, incomplete, unauthenticated or incompatible archives never target or mutate the original database. Restore and validation errors do not either.
-- Before cutover, failure cleanup drops only the uniquely generated staging database.
-- After cutover starts, cleanup never drops validated staging. It inspects all three exact names and restores the original target name when safe. It keeps ambiguous state and prints the target, staging and rollback names.
+- Before cutover, failure cleanup drops only the uniquely generated staging databases.
+- If the cutover of one database fails, cleanup also takes back the databases that were already cut over. Every original database then has its name again. No database stays half renamed, and the set is never half restored.
+- After cutover starts, cleanup never drops validated staging. It inspects all three exact names of each database and restores the original target name when safe. It keeps ambiguous state and prints the target, staging and rollback names.
+- `SUPABASE_DB_NAME` goes last, so a failure in a per-service database never touches it.
+- `SIGKILL` and a host crash skip this cleanup. Then list the databases on the server. If an original name is missing, its data is in `atlas_rollback_<id>` or `atlas_rollback_<id>_<name>`. Rename that database back. A database can also still refuse connections. Then run `ALTER DATABASE <name> ALLOW_CONNECTIONS true`.
 - A global advisory lock rejects overlapping restore attempts. It gives its own just-starting lock backend time to register the advisory request. Ownership is checked again just before cutover.
 
 **Cutover renames.** PostgreSQL cannot rename databases transactionally. If the second cutover rename fails or times out, the script tries to restore the original name and keeps the validated staging database. If compensation is not possible, it prints all exact names for manual recovery. Do not resume writers in that state.
 
-**After a successful cutover.** The final line reports the rollback database name. While writers stay quiesced, do only read-only verification, then accept or roll back. Resume writes only after you accept the restore, because any write to the restored database makes a later rename rollback lossy. Atlas never drops the rollback database automatically.
+**After a successful cutover.** The last lines report one rollback database name per restored database. While writers stay quiesced, do only read-only verification, then accept or roll back. Resume writes only after you accept the restore, because any write to the restored database makes a later rename rollback lossy. Atlas never drops a rollback database automatically. Drop each one yourself when you no longer need it.
 
-**Rollback.** To roll back after a successful cutover:
+**Rollback.** To roll back one database after a successful cutover:
 
 1. Quiesce writers again.
 2. Terminate connections to both databases.
 3. Rename the restored target aside.
-4. Rename the reported `atlas_rollback_*` database back to `SUPABASE_DB_NAME`.
+4. Rename the reported `atlas_rollback_*` database back to the original name.
 
 **Restore credential.** The configured PostgreSQL credential need not own the database, but it must be administrative. It needs:
 
@@ -404,8 +423,8 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 
 | Capability | Status | Verification | Notes |
 |---|---|---|---|
-| On-demand Postgres and consistency-safe snapshot export | supported | documented | The orchestrated runner creates a snapshot-consistent PostgreSQL custom-format dump of the main database and of each per-service database, an offline Neo4j Community dump, and a native online Weaviate snapshot. Deployment-key-authenticated manifests cover all of these. It also archives Supabase Storage. The archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. The restore does not cut over a live volume or check database consistency. It uploads everything to constrained on-stack MinIO or external S3. |
-| Postgres restore workflow | partial | tested | The tested PostgreSQL workflow fail-closes on missing, unauthenticated, or mismatched deployment/identity/integrity inventories. It preserves target database attributes, ACLs, and settings. It restores and validates a temporary database, then performs a recoverable maintenance-mode cutover that retains the original. Supabase Storage volume archives still have no restore workflow. |
+| On-demand Postgres and consistency-safe snapshot export | supported | documented | The runner creates a snapshot-consistent PostgreSQL dump of the main database and of each per-service database. It also creates an offline Neo4j dump and an online Weaviate snapshot. Signed manifests cover these. The Supabase Storage archive has its own signed manifest and a maintenance-mode restore (`restore-storage.sh`) that validates it before writing. That restore does not cut over a live volume or check database consistency. The runner uploads everything to constrained on-stack MinIO or external S3. |
+| Postgres restore workflow | partial | tested | The tested PostgreSQL workflow fail-closes on missing, unauthenticated, or mismatched deployment/identity/integrity inventories. It preserves target database attributes, ACLs, and settings. It restores and validates a temporary database per dump, then performs a recoverable maintenance-mode cutover that retains every original. A failed cutover puts all originals back. Supabase Storage volume archives still have no restore workflow. |
 | Consistent Neo4j and Weaviate backup/restore | supported | tested | The host orchestrator captures Neo4j Community 5.26.31 offline and restores both databases into a disposable exact-version stage. For Weaviate 1.38.17 it uses the native online backup and an isolated exact-version restore stage. Snapshots from the previous pins (Neo4j 5.26.30, Weaviate 1.38.13) stay restorable. Live cutover is quiesced, copy-based, query-validated, and protected by retained rollback volumes. |
 | Scheduled and remote retention | partial | documented | Atlas has no scheduler and does not delete S3 objects. Bounded local native-snapshot retention runs after every backup job and counts only published sets. Rollback-volume retention runs after a successful cutover. Operators provide scheduling and an S3 lifecycle. |
 

@@ -61,6 +61,7 @@ def _stage_backup_script_siblings(tmp_path: Path) -> None:
 RESTORE = REPO / "services/backup/init/scripts/restore-postgres.sh"
 BACKUP = REPO / "services/backup/init/scripts/backup-all.sh"
 S3_CLIENT = REPO / "services/backup/init/scripts/s3-client.sh"
+SERVICE_DATABASES = REPO / "services/backup/init/scripts/service-databases.sh"
 # The digest-pinned reference the backup manifest ships and CI pulls (#2210). A
 # digest pull leaves no bare `postgres:17.11-alpine` tag, so the tag cannot be probed.
 # Kept literal: test_seed_partition_layout fails on a manifest bump until this moves.
@@ -678,6 +679,7 @@ def _run_restore(
     restore_path: Path = RESTORE,
     client_name: str = "",
     deployment_id: str = DEPLOYMENT_ID,
+    environment: dict[str, str] | None = None,
 ):
     container_path = os.environ.get(
         "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -719,10 +721,13 @@ def _run_restore(
             f"BACKUP_COMMAND_TIMEOUT_SECONDS={command_timeout}",
             "-e",
             "BACKUP_RESTORE_MAINTENANCE_MODE=confirmed",
+            *(part for item in (environment or {}).items() for part in ("-e", "=".join(item))),
             "-v",
             f"{restore_path}:/scripts/restore-postgres.sh:ro",
             "-v",
             f"{S3_CLIENT}:/scripts/s3-client.sh:ro",
+            "-v",
+            f"{SERVICE_DATABASES}:/scripts/service-databases.sh:ro",
             "-v",
             f"{fixture_dir}:/fixture:ro",
             "--tmpfs",

@@ -6081,7 +6081,7 @@ def _run_postgres_staged_inventory_gate(tmp_path: Path, producer_rows, restored_
     (tmp_path / "staged.tables").write_text(staged, encoding="utf-8")
     source = (scripts / "restore-postgres.sh").read_text(encoding="utf-8")
     start = source.index("staged_tables_sha_output=")
-    gate = source[start:source.index("\nlock_still_held=", start)]
+    gate = source[start:source.index("\n}\n", start)]
     env = {"PATH": os.environ.get("PATH", ""), "WORK": str(tmp_path),
            "expected_tables_sha": hashlib.sha256(trusted.encode()).hexdigest(),
            "expected_table_count": str(len(trusted.splitlines()))}
