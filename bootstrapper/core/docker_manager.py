@@ -20,6 +20,7 @@ from core.process_runner import (
     validate_compose_status_rows,
 )
 from pathlib import Path
+from core.backend_code_mode import image_overlay_args, plugin_build_state
 from core.config_parser import ConfigParser
 from core.project_containers import project_port_holders, remove_project_leftovers
 
@@ -208,6 +209,10 @@ class DockerManager:
         Note: once any ``-f`` is passed, Compose stops auto-discovering the
         default file, so the base ``docker-compose.yml`` must be listed first.
         """
+        base_args = [
+            '-f', 'docker-compose.yml',
+            *image_overlay_args(self.config_parser.parse_env_file(), self.root_dir),
+        ]
         user_dir = self.root_dir / "services" / "_user"
         overlays = sorted(user_dir.glob("*/compose.yml")) if user_dir.is_dir() else []
         consumer_overlays = (
@@ -244,8 +249,8 @@ class DockerManager:
             # Explicit even without overlays: with no -f, Compose follows a
             # COMPOSE_FILE from the caller's shell or from .env (--env-file)
             # and silently loads another project's model under -p <atlas>.
-            return ['-f', 'docker-compose.yml']
-        file_args: List[str] = ['-f', 'docker-compose.yml']
+            return base_args
+        file_args: List[str] = base_args
         for overlay in overlays:
             file_args.extend(['-f', str(overlay.relative_to(self.root_dir))])
         for overlay in consumer_overlays:
@@ -640,6 +645,7 @@ class DockerManager:
             "source_commit": self._current_source_commit(),
             "build_config_sha256": build_digest,
             "targets": self._normalized_build_targets(targets),
+            **plugin_build_state(self.config_parser.parse_env_file(), self.root_dir),
         }
 
     def capture_build_state(

@@ -690,6 +690,64 @@ async def _initialize_statuses(app, header_sets):
     return codes
 
 
+async def _post_mcp(app, body, headers=None):
+    import httpx
+
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://placeholder") as client:
+            return await client.post(
+                "/mcp", headers={**_MCP_HEADERS, "Host": "127.0.0.1", **(headers or {})}, json=body)
+
+
+def _probe(body, headers=None):
+    return _run(_post_mcp(_http_app(_runtime_module()), body, headers))
+
+
+# The matrix in services/mcp-servers/README.md §4.1 has one row per probe (#1207).
+_REVISIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+_TOOLS_LIST = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+
+
+def _initialize(revision):
+    return {**_INIT_BODY, "params": {**_INIT_BODY["params"], "protocolVersion": revision}}
+
+
+@pytest.mark.parametrize("revision", _REVISIONS)
+def test_conformance_supported_revision(revision):
+    response = _probe(_initialize(revision), {"MCP-Protocol-Version": revision})
+    assert response.status_code == 200
+    assert _parse_jsonrpc(response)["result"]["protocolVersion"] == revision
+
+
+def test_conformance_unsupported_revision():
+    """Lifecycle: the server answers with a revision that it does support."""
+    response = _probe(_initialize("2099-01-01"))
+    assert response.status_code == 200
+    assert _parse_jsonrpc(response)["result"]["protocolVersion"] in _REVISIONS
+
+
+def test_conformance_unsupported_version_header():
+    """Transports: an unsupported MCP-Protocol-Version header gets 400."""
+    assert _probe(_TOOLS_LIST, {"MCP-Protocol-Version": "2099-01-01"}).status_code == 400
+
+
+def test_conformance_stateless():
+    assert "mcp-session-id" not in _probe(_INIT_BODY).headers
+    listed = _probe(_TOOLS_LIST)
+    assert listed.status_code == 200
+    assert _parse_jsonrpc(listed)["result"]["tools"]
+
+
+def test_conformance_tool_error_and_cancel():
+    unknown = _probe({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                      "params": {"name": "no_such_tool", "arguments": {}}})
+    payload = _parse_jsonrpc(unknown)
+    assert "error" in payload or payload["result"]["isError"] is True
+    cancelled = _probe({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}})
+    assert cancelled.status_code == 202
+
+
 def test_host_origin_guard_allows_atlas_hosts_and_rejects_others() -> None:
     app = _http_app(_runtime_module())
 

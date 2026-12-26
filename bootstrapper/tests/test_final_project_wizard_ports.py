@@ -102,7 +102,7 @@ def pipeline_screen(s, options, monkeypatch):
                  "handle_hosts_configuration", "validate_localhost_services"):
         setattr(s, name, forbidden)
     s.validate_supabase_keys = lambda **kw: s.effects.append("ports-finished") or False
-    screen = NS(_starter=s, _stack_options=options, _source_args={}, _safe_log=lambda *a, **kw: None,
+    screen = NS(_starter=s, _stack_options=options, _source_args={}, _on_launch_event=lambda event: None, _safe_log=lambda *a, **kw: None,
                 _write_status=lambda *a, **kw: None, _mark_launch_failed=lambda: None,
                 _close_launch_log_tee=lambda: None, _on_base_port_change=None, _services=[])
     screen._show_launch_base_port = MethodType(ws.WizardScreen._show_launch_base_port, screen)

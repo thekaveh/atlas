@@ -1,0 +1,8 @@
+[project]
+name = "atlas-strands-litellm-recipe"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["strands-agents[openai,otel]==1.71.0"]
+
+[tool.uv]
+package = false

@@ -92,6 +92,11 @@ the same framework. vLLM-specific points:
   they are.
 - A plain `./stop.sh` leaves the process running and prints an advisory. To
   stop only vLLM, run `./start.sh vllm-metal stop`.
+- `stop` sends SIGINT, waits 10 s, sends SIGKILL, then waits 5 s. A very
+  large process can need longer. Set `ATLAS_MANAGED_HOST_KILL_WAIT_SECONDS`
+  (1 to 600, default 5) in the shell to lengthen the second wait. After a
+  SIGKILL, `stop` prints one stderr line with the SIGINT time, the SIGKILL
+  time and when the process group was gone.
 - Preflight fails on an unsupported OS or architecture, a missing Python
   executable, or a detected interpreter other than 3.12.
 - By contrast, an unreadable Python version warns without blocking. Low

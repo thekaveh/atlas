@@ -24,7 +24,7 @@ from core.config_parser import ConfigParser
 from tracks import remark_off_track_rows
 from ui.textual import integration as I
 from ui.textual.screens.wizard_screen import WizardScreen
-from ui.textual.widgets import PromptStep, ServiceRow
+from ui.textual.widgets import PromptStep, ServiceRow, ServiceTable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROFILES = yaml.safe_load((REPO_ROOT / "bootstrapper" / "profiles.yml").read_text())["profiles"]
@@ -334,22 +334,35 @@ def test_a_screen_without_the_callback_is_unaffected():
 # ─── No health indicator is derived from a SOURCE value ───────────────
 
 
-def test_no_service_row_field_claims_runtime_health():
-    """#1032 asks that no health indicator come from a SOURCE value. There
-    is no health field at all — this guards against one appearing without
-    an observed-state source behind it."""
-    fields = set(ServiceRow.__dataclass_fields__)
-    for forbidden in ("health", "healthy", "running", "up", "status"):
-        assert forbidden not in fields, forbidden
+_SOURCES = ("container", "container-gpu", "ollama-container-cpu", "localhost", "external", "disabled", "")
 
 
-def test_the_service_table_never_words_a_source_as_running_or_healthy():
-    table = (
-        REPO_ROOT / "bootstrapper" / "ui" / "textual" / "widgets" / "service_table.py"
-    ).read_text()
-    lowered = table.lower()
-    for forbidden in ("healthy", "is running", "running ✓"):
-        assert forbidden not in lowered, forbidden
+def test_no_service_row_claims_health_before_one_is_observed():
+    """#1032 asks that no health indicator come from a SOURCE value. The
+    ``health`` field (#2284) starts as unknown for every source, and only an
+    observed ``service-health`` event writes it."""
+    for forbidden in ("healthy", "running", "up", "status"):
+        assert forbidden not in ServiceRow.__dataclass_fields__, forbidden
+    assert {ServiceRow(name="X", source=source).health for source in _SOURCES} == {"unknown"}
+    package = REPO_ROOT / "bootstrapper"
+    writers = [
+        path.relative_to(package).as_posix()
+        for folder in ("core", "ui", "wizard", "services")
+        for path in (package / folder).rglob("*.py")
+        if ".health = " in path.read_text()
+    ]
+    assert writers == ["core/launch_events.py"]
+
+
+@pytest.mark.parametrize("show_health", [False, True])
+def test_the_service_table_never_words_a_source_as_running_or_healthy(show_health):
+    table = ServiceTable([])
+    table.show_health = show_health
+    for source in _SOURCES:
+        row = ServiceRow(name="X", source=source)
+        text = table._slot_text(row, is_cursor=False, widths=table._raw_widths([row])).plain
+        for forbidden in ("healthy", "running", "✓"):
+            assert forbidden not in text.lower(), (source, text)
 
 
 # ─── Progress counts only the decisions this run will ask (#1182) ────

@@ -20,6 +20,10 @@ timers, hence upstream's explicit ``--background`` guard. The launcher shims
 timer registration into a queue drained by its own main-thread loop — the
 same main-thread execution contract, no GUI, no add-on patching.
 
+``BLENDER_MCP_SOURCE=managed-localhost-official`` (#830) runs the Blender
+Foundation add-on with the same lifecycle; ``blender_mcp_official`` holds what
+differs.
+
 Security (#759 C3): the source ships **disabled**; the managed bridge binds
 **loopback only** (the manager refuses any other bind unless
 ``BLENDER_MCP_ALLOW_REMOTE=true``), because ``execute_code`` runs arbitrary
@@ -39,6 +43,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
@@ -52,6 +57,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from services import blender_mcp_official as official_addon
 from services import (
     acquire_lifecycle_lock,
     add_lifecycle_preflight,
@@ -76,6 +82,9 @@ except ImportError:  # pragma: no cover - Windows fallback
 DEFAULT_ADDON_REF = "6641189231caf3752302ae20591bc87fda85fc4e"
 DEFAULT_ADDON_SHA256 = "bba60831f5f89a74deda0294b131668a086cf46eb35a6a01abbd0d21d9e92630"
 ADDON_URL_TEMPLATE = "https://raw.githubusercontent.com/ahujasid/blender-mcp/{ref}/addon.py"
+
+COMMUNITY_SOURCE, OFFICIAL_SOURCE = "managed-localhost", "managed-localhost-official"
+MANAGED_SOURCES = (COMMUNITY_SOURCE, OFFICIAL_SOURCE)
 
 _OK, _WARN, _FAIL, _SKIPPED = "ok", "warn", "fail", "skipped"
 
@@ -196,14 +205,19 @@ class BlenderMcpManager:
         allow_container_reach: bool = False,
         container_reach_services: tuple[str, ...] = (),
         container_warn_services: tuple[str, ...] = (),
+        official: bool = False,
+        addon_url: str = "",
     ) -> None:
         self.state_dir = Path(state_dir).expanduser()
         self.port = int(port)
         self.bind = (bind or "127.0.0.1").strip()
         self.blender_path = (blender_path or "").strip()
+        self.official = official
         self.addon_ref = addon_ref
+        self.addon_url = addon_url or ADDON_URL_TEMPLATE.format(ref=addon_ref)
         self.addon_sha256 = (addon_sha256 or "").strip().lower()
-        self.addon_file = (addon_file or "").strip()
+        # The override names a community addon.py, which is not an extension zip.
+        self.addon_file = "" if official else (addon_file or "").strip()
         self.allow_remote = allow_remote
         # Enabled services whose containers run user code and can reach the
         # bridge through host.docker.internal (#1378): the first set refuses
@@ -211,10 +225,11 @@ class BlenderMcpManager:
         self.allow_container_reach = allow_container_reach
         self.container_reach_services = tuple(container_reach_services)
         self.container_warn_services = tuple(container_warn_services)
-        self.addon_path = self.state_dir / "addon.py"
+        self.addon_path = self.state_dir / ("mcp-official.zip" if official else "addon.py")
         self.launcher_path = self.state_dir / "launcher.py"
+        self.profile_dir = self.state_dir / "blender-user"  # official source only
         self.pid_file = self.state_dir / "blender-mcp.pid"
-        # Port and bind the running process was launched with (#1361).
+        # Port, bind and source the running process was launched with (#1361).
         self.launch_file = self.state_dir / "blender-mcp.launch.json"
         self.log_file = self.state_dir / "blender-mcp.log"
         self.launch_lock_file = (
@@ -236,6 +251,20 @@ class BlenderMcpManager:
                 return str(bundled)
         return shutil.which("blender")
 
+    def blender_version(self) -> Optional[tuple[int, ...]]:
+        """What ``blender --version`` reports, or None when it cannot be read."""
+        binary = self.blender_binary()
+        if binary is None:
+            return None
+        try:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [binary, "--version"], capture_output=True, text=True, errors="replace", timeout=15,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        match = re.search(r"^Blender (\d+)\.(\d+)(?:\.(\d+))?", result.stdout, re.MULTILINE)
+        return tuple(int(part) for part in match.groups() if part) if match else None
+
     def _bind_is_loopback(self) -> bool:
         return self.bind in ("127.0.0.1", "localhost", "::1")
 
@@ -246,6 +275,7 @@ class BlenderMcpManager:
         binary = self.blender_binary()
         if binary:
             result.add("blender", _OK, f"Blender binary: {binary}")
+            self._check_blender_version(result, binary)
         else:
             result.add(
                 "blender", _FAIL,
@@ -254,7 +284,31 @@ class BlenderMcpManager:
                 "MCP bridge, not the Blender application itself.",
             )
         self._check_port_range(result)
-        if self._bind_is_loopback():
+        self._check_bind(result)
+        self._check_container_reach(result)
+        self._check_addon(result)
+        status = self.status()
+        if status.running:
+            result.add("process", _OK, f"managed process already running (pid {status.pid})")
+        elif self._port_in_use():
+            result.add(
+                "process", _WARN,
+                f"port {self.port} is in use by an unmanaged process — a GUI "
+                f"Blender with the add-on connected? stop it or change "
+                f"BLENDER_MCP_LOCALHOST_PORT.",
+            )
+        else:
+            result.add("process", _OK, "port free; not yet running")
+        return result
+
+    def _check_bind(self, result: PreflightResult) -> None:
+        if self.official and ":" in self.bind:
+            result.add(
+                "bind", _FAIL,
+                f"the official add-on listens on IPv4 only, not on {self.bind}; "
+                f"set BLENDER_MCP_BIND=127.0.0.1",
+            )
+        elif self._bind_is_loopback():
             result.add("bind", _OK, f"loopback bind {self.bind}")
         elif self.allow_remote:
             result.add(
@@ -270,34 +324,42 @@ class BlenderMcpManager:
                 f"arbitrary Python. Set BLENDER_MCP_ALLOW_REMOTE=true only if "
                 f"you own the network boundary.",
             )
-        self._check_container_reach(result)
+
+    def _check_addon(self, result: PreflightResult) -> None:
         if self.addon_file:
             override = Path(self.addon_file).expanduser()
             if override.exists():
                 result.add("addon", _WARN, f"local add-on override: {override} (no sha pin)")
             else:
                 result.add("addon", _FAIL, f"BLENDER_MCP_ADDON_FILE {override} does not exist")
-        elif self.addon_path.exists() and self._sha256(self.addon_path) == self.addon_sha256:
-            result.add("addon", _OK, f"pinned add-on provisioned ({self.addon_ref[:12]})")
+        elif self._extension_installed() if self.official else self._addon_verified():
+            result.add("addon", _OK, f"pinned add-on provisioned ({self.addon_pin})")
         else:
+            origin = "" if self.official else "ahujasid/blender-mcp@"
             result.add(
                 "addon", _OK,
-                f"pinned add-on will be downloaded on install "
-                f"(ahujasid/blender-mcp@{self.addon_ref[:12]})",
+                f"pinned add-on will be downloaded on install ({origin}{self.addon_pin})",
             )
-        status = self.status()
-        if status.running:
-            result.add("process", _OK, f"managed process already running (pid {status.pid})")
-        elif self._port_in_use():
+
+    def _check_blender_version(self, result: PreflightResult, binary: str) -> None:
+        version = self.blender_version()
+        shown = "Blender " + ".".join(map(str, version or ()))
+        needed = ".".join(map(str, official_addon.MIN_BLENDER))
+        if version is None:
             result.add(
-                "process", _WARN,
-                f"port {self.port} is in use by an unmanaged process — a GUI "
-                f"Blender with the add-on connected? stop it or change "
-                f"BLENDER_MCP_LOCALHOST_PORT.",
+                "blender-version", _FAIL if self.official else _WARN,
+                f"`{binary} --version` did not report a Blender version"
+                + (f"; the official add-on needs {needed} or newer" if self.official else ""),
+            )
+        elif self.official and version < official_addon.MIN_BLENDER:
+            result.add(
+                "blender-version", _FAIL,
+                f"{shown} is below {needed}. Atlas manages the bridge, not the Blender application. "
+                f"Set BLENDER_MCP_BLENDER_PATH to Blender {needed} or newer, or use "
+                f"BLENDER_MCP_SOURCE={COMMUNITY_SOURCE}.",
             )
         else:
-            result.add("process", _OK, "port free; not yet running")
-        return result
+            result.add("blender-version", _OK, shown)
 
     def _check_container_reach(self, result: PreflightResult) -> None:
         """Containers that run user code reach the loopback bridge through
@@ -332,10 +394,24 @@ class BlenderMcpManager:
                        f"+ instance {self.pool_index}); lower the base port or BLENDER_MCP_INSTANCES")
 
     # ── provisioning ─────────────────────────────────────────────────
+    @property
+    def addon_pin(self) -> str:
+        """Short name of the pinned release, for messages."""
+        return self.addon_url.rsplit("/", 1)[-1] if self.official else self.addon_ref[:12]
+
+    def install_summary(self) -> str:
+        if self.official:
+            return f"provisioned {self.addon_path} ({self.addon_pin}) into {self.profile_dir}"
+        return f"provisioned {self.addon_path} + launcher (ref {self.addon_pin})"
+
+    def _addon_verified(self) -> bool:
+        return self.addon_path.exists() and self._sha256(self.addon_path) == self.addon_sha256
+
     def install(self) -> None:
-        """Idempotently provision the pinned add-on + launcher into the state
-        dir. Raises BlenderMcpError on a sha mismatch (never installs
-        unverified code that will later execute arbitrary Python)."""
+        """Idempotently provision the pinned add-on, with the launcher or the
+        Blender extension install it needs, into the state dir. Raises
+        BlenderMcpError on a sha mismatch (never installs unverified code
+        that will later execute arbitrary Python)."""
         with self._launch_guard():
             self._install_locked()
 
@@ -349,10 +425,8 @@ class BlenderMcpManager:
             # raises SameFileError (an OSError traceback) on that.
             if not (self.addon_path.exists() and source.samefile(self.addon_path)):
                 shutil.copyfile(source, self.addon_path)
-        elif not (
-            self.addon_path.exists() and self._sha256(self.addon_path) == self.addon_sha256
-        ):
-            url = ADDON_URL_TEMPLATE.format(ref=self.addon_ref)
+        elif not self._addon_verified():
+            url = self.addon_url
             tmp = self.addon_path.with_name(self.addon_path.name + ".tmp")
             try:
                 with urllib.request.urlopen(url, timeout=30) as response:
@@ -363,13 +437,37 @@ class BlenderMcpManager:
             actual = self._sha256(tmp)
             if actual != self.addon_sha256:
                 tmp.unlink(missing_ok=True)
+                pin = "BLENDER_MCP_OFFICIAL_ADDON_URL" if self.official else "BLENDER_MCP_ADDON_REF"
                 raise BlenderMcpError(
                     f"pinned add-on sha256 mismatch (expected {self.addon_sha256[:12]}…, "
                     f"got {actual[:12]}…) — refusing to install unverified code. "
-                    f"Move BLENDER_MCP_ADDON_REF and _SHA256 together."
+                    f"Move {pin} and _SHA256 together."
                 )
             os.replace(tmp, self.addon_path)
-        self.launcher_path.write_text(_LAUNCHER, encoding="utf-8")
+        if self.official:
+            self._install_extension()
+        else:
+            self.launcher_path.write_text(_LAUNCHER, encoding="utf-8")
+
+    def _extension_installed(self) -> bool:
+        return self._addon_verified() and official_addon.installed(self.profile_dir, self.addon_path)
+
+    def _install_extension(self) -> None:
+        if self._extension_installed():
+            return
+        binary = self.blender_binary()
+        if binary is None:
+            raise BlenderMcpError(
+                "no Blender install found — install Blender or set BLENDER_MCP_BLENDER_PATH"
+            )
+        try:
+            output = official_addon.install(binary, self.profile_dir, self.addon_path)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise BlenderMcpError(f"could not install the official add-on: {exc}") from exc
+        if not self._extension_installed():
+            raise BlenderMcpError(
+                f"Blender did not install the official add-on ({self.addon_pin}):\n{output}"
+            )
 
     # ── lifecycle ────────────────────────────────────────────────────
     def start(self, *, wait_timeout: float = 45.0) -> ProcessStatus:
@@ -414,12 +512,13 @@ class BlenderMcpManager:
         )
         status = self.status()
         if status.running and self._launched_elsewhere(status.pid):
-            # BLENDER_MCP_LOCALHOST_PORT or BLENDER_MCP_BIND changed: the owned
-            # process still serves the old address, so restart it (#1361).
+            # BLENDER_MCP_LOCALHOST_PORT, BLENDER_MCP_BIND or the managed source
+            # changed: the owned process still serves the old one, so restart
+            # it (#1361).
             if not self._stop_locked():
                 raise BlenderMcpError(
-                    f"Blender MCP (pid {status.pid}) runs with an old port or bind "
-                    "address and could not be stopped; run `./start.sh blender-mcp stop`"
+                    f"Blender MCP (pid {status.pid}) runs with an old port, bind address or "
+                    "source and could not be stopped; run `./start.sh blender-mcp stop`"
                 )
             status = self.status()
         if status.running:
@@ -441,21 +540,14 @@ class BlenderMcpManager:
             raise BlenderMcpError(
                 "no Blender install found — install Blender or set BLENDER_MCP_BLENDER_PATH"
             )
-        if not self.addon_path.exists() or not self.launcher_path.exists():
-            raise BlenderMcpError("state dir not provisioned — run install first")
-        addon = (
-            str(Path(self.addon_file).expanduser()) if self.addon_file else str(self.addon_path)
-        )
+        command, env = self._launch_command(binary)
         with open(self.log_file, "ab") as log_handle:
             process = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-                [
-                    binary, "--background",
-                    "--python", str(self.launcher_path),
-                    "--", addon, str(self.port), self.bind,
-                ],
+                command,
                 stdout=log_handle,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
+                env=env,
             )
         self._untracked_pid = process.pid
         # Atomic + stamped with the start time, so the ownership guard
@@ -499,6 +591,22 @@ class BlenderMcpManager:
             f"{wait_timeout:.0f}s. Log tail:\n{tail}",
             surviving_process=may_survive,
         )
+
+    def _launch_command(self, binary: str) -> tuple[list[str], Optional[dict[str, str]]]:
+        """argv and environment (None inherits) of the headless bridge."""
+        if self.official and self._extension_installed():
+            command = official_addon.start_command(binary, self.bind, self.port)
+            return command, official_addon.profile_env(self.profile_dir)
+        if not self.official and self.addon_path.exists() and self.launcher_path.exists():
+            addon = (
+                str(Path(self.addon_file).expanduser()) if self.addon_file else str(self.addon_path)
+            )
+            return [
+                binary, "--background",
+                "--python", str(self.launcher_path),
+                "--", addon, str(self.port), self.bind,
+            ], None
+        raise BlenderMcpError("state dir not provisioned — run install first")
 
     def _await_spawned_readiness(
         self, process: subprocess.Popen, wait_timeout: float
@@ -586,8 +694,13 @@ class BlenderMcpManager:
         # a failed stop KEEPS the pid file so the process is not orphan-tracked
         return stopped
 
+    def launch_settings(self) -> dict:
+        """What a running bridge must have been launched with to be reused."""
+        source = OFFICIAL_SOURCE if self.official else COMMUNITY_SOURCE
+        return {"port": self.port, "bind": self.bind, "source": source}
+
     def _record_launch(self, pid: int) -> None:
-        payload = {"pid": pid, "port": self.port, "bind": self.bind}
+        payload = {"pid": pid, **self.launch_settings()}
         try:
             self.launch_file.write_text(json.dumps(payload), encoding="utf-8")
         except OSError:
@@ -598,13 +711,14 @@ class BlenderMcpManager:
             record = json.loads(self.launch_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
-        return record if isinstance(record, dict) else {}
+        if not isinstance(record, dict):
+            return {}
+        # Records written before #830 have no source; there was only one.
+        return {"source": COMMUNITY_SOURCE, **record}
 
     def _launched_elsewhere(self, pid: Optional[int]) -> bool:
         from services import launched_with_other_settings
-        return launched_with_other_settings(
-            self._launch_record(), pid, {"port": self.port, "bind": self.bind}
-        )
+        return launched_with_other_settings(self._launch_record(), pid, self.launch_settings())
 
     def status(self) -> ProcessStatus:
         pid = self._read_pid()
@@ -617,11 +731,19 @@ class BlenderMcpManager:
             running=running, pid=pid if running else None, port_open=self._port_in_use()
         )
 
+    def _health_exchange(self) -> tuple[bytes, str]:
+        """The scene query in the add-on's protocol, and its success status."""
+        if self.official:
+            return official_addon.HEALTH_REQUEST, "ok"
+        return json.dumps({"type": "get_scene_info", "params": {}}).encode(), "success"
+
     def health(self, *, timeout: float = 10.0) -> dict:
-        """TCP + JSON round-trip: a real get_scene_info through the bridge."""
+        """TCP + JSON round-trip: a real scene query through the bridge. An
+        open port alone proves nothing: it accepts while Blender is blocked."""
+        request, success = self._health_exchange()
         try:
             with socket.create_connection((self._probe_host(), self.port), timeout=timeout) as conn:
-                conn.sendall(json.dumps({"type": "get_scene_info", "params": {}}).encode())
+                conn.sendall(request)
                 conn.settimeout(timeout)
                 buffer = b""
                 while True:
@@ -630,7 +752,7 @@ class BlenderMcpManager:
                         break
                     buffer += chunk
                     try:
-                        payload = json.loads(buffer.decode())
+                        payload = json.loads(buffer.rstrip(b"\0").decode())
                     except ValueError:
                         continue
                     if not isinstance(payload, Mapping):
@@ -639,7 +761,7 @@ class BlenderMcpManager:
                             "error": "response JSON was not an object",
                         }
                     result = payload.get("result")
-                    if payload.get("status") != "success" or not isinstance(
+                    if payload.get("status") != success or not isinstance(
                         result, Mapping
                     ):
                         return {
@@ -666,7 +788,7 @@ class BlenderMcpManager:
             raise BlenderMcpError(f"preflight failed: {failures}")
         with self._launch_guard():
             current = self.status()
-            # A bridge restarted for a new port or bind is created by this run.
+            # A bridge restarted for a new port, bind or source is created by this run.
             already = current.running and not self._launched_elsewhere(current.pid)
             self._install_locked()
             status = self._start_locked(45.0)
@@ -817,6 +939,7 @@ def _pool_member(base: BlenderMcpManager, index: int) -> BlenderMcpManager:
         allow_container_reach=base.allow_container_reach,
         container_reach_services=base.container_reach_services,
         container_warn_services=base.container_warn_services,
+        official=base.official, addon_url=base.addon_url,
     )
     member.pool_index = index
     member.pool_size = base.pool_size
@@ -853,15 +976,15 @@ def stray_members(base: BlenderMcpManager) -> list[BlenderMcpManager]:
 
 
 def pool_moves(pool: list[BlenderMcpManager]) -> bool:
-    """Whether a running instance was launched on another port or bind than
-    configured now (#1361). With a shifted base port one instance's new port
-    can be another's old one, so the whole pool restarts together."""
+    """Whether a running instance was launched with another port, bind or
+    source than configured now (#1361). With a shifted base port one instance's
+    new port can be another's old one, so the whole pool restarts together."""
     from services import launched_with_other_settings
 
     for member in pool:
         status = member.status()
         if status.running and launched_with_other_settings(
-            member._launch_record(), status.pid, {"port": member.port, "bind": member.bind}
+            member._launch_record(), status.pid, member.launch_settings()
         ):
             return True
     return False
@@ -931,18 +1054,26 @@ def manager_from_env(env: dict[str, str]) -> BlenderMcpManager:
     )
     warn = ("Open WebUI",) if _get("OPEN_WEB_UI_SOURCE", "disabled").lower() != "disabled" else ()
     allow_reach = _get("BLENDER_MCP_ALLOW_CONTAINER_REACH", "false").lower() == "true"
+    official = _get("BLENDER_MCP_SOURCE") == OFFICIAL_SOURCE
+    if official:
+        addon_url = _get("BLENDER_MCP_OFFICIAL_ADDON_URL", official_addon.DEFAULT_ADDON_URL)
+        addon_sha256 = _get("BLENDER_MCP_OFFICIAL_ADDON_SHA256", official_addon.DEFAULT_ADDON_SHA256)
+    else:
+        addon_url, addon_sha256 = "", _get("BLENDER_MCP_ADDON_SHA256", DEFAULT_ADDON_SHA256)
     manager = BlenderMcpManager(
         state_dir=_get("BLENDER_MCP_STATE_DIR", "~/.atlas/blender-mcp"),
         port=int(raw_port),
         bind=_get("BLENDER_MCP_BIND", "127.0.0.1"),
         blender_path=_get("BLENDER_MCP_BLENDER_PATH"),
         addon_ref=_get("BLENDER_MCP_ADDON_REF", DEFAULT_ADDON_REF),
-        addon_sha256=_get("BLENDER_MCP_ADDON_SHA256", DEFAULT_ADDON_SHA256),
+        addon_sha256=addon_sha256,
         addon_file=_get("BLENDER_MCP_ADDON_FILE"),
         allow_remote=_get("BLENDER_MCP_ALLOW_REMOTE", "false").lower() == "true",
         allow_container_reach=allow_reach,
         container_reach_services=reach,
         container_warn_services=warn,
+        official=official,
+        addon_url=addon_url,
     )
     manager.pool_size = pool_size(env)
     return manager

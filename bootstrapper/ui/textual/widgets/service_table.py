@@ -5,7 +5,7 @@ Two slots (sets of columns) side-by-side, separated by a wide gutter
 so the visual break between left and right halves is unambiguous.
 Each slot has these sub-columns, in order:
 
-    [lock]  [port]  [name]  [source]  [full alias URL]
+    [lock]  [port]  [name]  [source]  [full alias URL]  [health]
 
 Where:
 - ``port``: the assigned port (``:63000``) — ``—`` when disabled
@@ -16,6 +16,7 @@ Where:
 - ``full alias URL``: ``http://host:kong_port`` — clickable; ``—``
   when no alias exists for this service. All Kong-routed aliases
   share the Kong listener port (virtual-host routing).
+- ``health``: observed during a launch only; ``—`` means not observed
 
 Each column is sized exactly one cell wider than the longest value
 present in the actual data — never inflated past content. If the
@@ -62,6 +63,8 @@ class ServiceRow:
     category: str = ""        # drives leading bar color (Task 5.4 uses this)
     pending: bool = False     # drives pending-state rendering
     off_track: bool = False   # True when a track is active and this service is excluded
+    # Observed by the launch (`service-health` events), never derived from source.
+    health: str = "unknown"
     # Extra (label, value) rows appended to the hover tooltip card — e.g.
     # MinIO's S3 endpoints, which aren't the row's own console URL. Empty
     # for most services.
@@ -227,6 +230,10 @@ class ServiceTable(Widget):
     MIN_NAME = 6
     MIN_SOURCE = 6
     MIN_ALIAS_URL = 6
+    HEALTH_W = 9
+    HEALTH_COLORS = {
+        "healthy": P.OK, "running": P.INFO, "pending": P.WARN, "unhealthy": P.ERR,
+    }
 
     def __init__(
         self,
@@ -244,6 +251,8 @@ class ServiceTable(Widget):
         # tight-packed slots side-by-side.
         self.columns = max(1, columns)
         self._cursor: int | None = 0
+        # The launch turns the health column on.
+        self.show_health = False
         # Set by `render()` so neighbour widgets can align to the actual
         # 2nd-slot start. 0 until the first render (or for 1-col mode).
         self._col2_start: int = 0
@@ -276,7 +285,20 @@ class ServiceTable(Widget):
             self.ARROW_W + 1 + self.DOT_W + 2
             + self.LOCK_W + 4 * self.COL_SEP
             + self.BAR_W + 1
+            + self._health_w
         )
+
+    @property
+    def _health_w(self) -> int:
+        return self.COL_SEP + self.HEALTH_W if self.show_health else 0
+
+    def _with_health(self, slot: Text, r: ServiceRow) -> Text:
+        if self.show_health:
+            label = "—" if r.health == "unknown" else r.health
+            slot.append(" " * self.COL_SEP)
+            slot.append(_fit(label, self.HEALTH_W),
+                        style=self.HEALTH_COLORS.get(r.health, P.TEXT_FAINT))
+        return slot
 
     def _raw_widths(
         self, rows: list[ServiceRow],
@@ -339,6 +361,7 @@ class ServiceTable(Widget):
                 + self.BAR_W + 1
                 + source_w + self.COL_SEP
                 + alias_w
+                + self._health_w
             )
             slot.append(" " * total)
             return slot
@@ -377,7 +400,7 @@ class ServiceTable(Widget):
             slot.append(_fit("pending…", source_w), style=f"italic {P.WARN}")
             slot.append(sep)
             slot.append(_fit("—", alias_w), style=P.TEXT_FAINT)
-            return slot
+            return self._with_health(slot, r)
         dot_style = P.style_for_source_choice(r.source)
         if r.off_track:
             dot_style = f"dim {dot_style}"
@@ -433,7 +456,7 @@ class ServiceTable(Widget):
         if r.off_track:
             url_color = f"dim {url_color}"
         slot.append(_fit(url_text, alias_w), style=url_color)
-        return slot
+        return self._with_health(slot, r)
 
     def render(self) -> Text:
         rows = self.visible_rows[: self.max_visible]

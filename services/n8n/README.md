@@ -144,6 +144,27 @@ With `N8N_API_KEY` set, workflows removed from the manifest are deactivated and 
 
 Cleanup requires a complete, valid workflow inventory. A malformed page, repeated cursor or exceeded page limit skips cleanup and logs a warning. Import results are retained, and webhook probes still run. Each orphan is processed once per run.
 
+### 4.1. Through a public hostname
+
+Measured on 2026-12-25 with n8n 2.48.7 behind Kong (#2303). The test opened the editor's WebSocket as a signed-in owner:
+
+```sh
+curl -i --http1.1 -m 5 -b "$COOKIE_JAR" -H "Host: n8n.localhost:$KONG_HTTP_PORT" \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $ORIGIN" \
+  "http://127.0.0.1:$KONG_HTTP_PORT/rest/push?pushRef=probe"
+```
+
+| Request | Result |
+|---|---|
+| `Origin: http://n8n.localhost:<port>` | `101`, and the connection stays open |
+| `Origin: https://n8n.example.com`, as through a tunnel | `101`, then `Invalid origin!` and a close |
+| The same with `X-Forwarded-Host: n8n.example.com` | `Invalid origin!` |
+| The same with `Forwarded: host=n8n.example.com;proto=https` | The connection stays open |
+| `Host: n8n.example.com` without a host override | `404` from Kong |
+
+For a rejected request, n8n logs `Origin header does NOT match the expected origin` with `Expected: "n8n.localhost:<port>"`. A proxy in front of Kong that sends the `Forwarded` header therefore repairs the live connection. Kong keeps a `Forwarded` header that is already there.
+
 ## 5. Calling LightRAG from n8n
 
 When `LIGHTRAG_SOURCE != disabled`, n8n containers receive `LIGHTRAG_ENDPOINT` and `LIGHTRAG_API_KEY`. Use the HTTP Request node:

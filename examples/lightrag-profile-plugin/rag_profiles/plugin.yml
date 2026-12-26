@@ -1,0 +1,12 @@
+plugin_manifest_version: 1
+name: lightrag-query-profiles
+route_prefix: /chat
+auth: open
+depends_on: [lightrag]
+env:
+  - name: PROFILE_PLUGIN_CONSUMER
+    required: true
+    description: Consumer name that owns the query profiles this plugin serves.
+  - name: LIGHTRAG_QUERY_PROFILES_FILE
+    required: true
+    description: Registry file that Atlas mounts for each consumer with query profiles.

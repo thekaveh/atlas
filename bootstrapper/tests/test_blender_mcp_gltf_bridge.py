@@ -45,6 +45,11 @@ def test_blender_mcp_manifest_is_disabled_virtual_localhost_profile() -> None:
             "label": "Host (Atlas-managed headless Blender + MCP bridge)",
             "profiles": ["default"],
         },
+        {
+            "id": "managed-localhost-official",
+            "label": "Host (Atlas-managed headless Blender 5.1+, official MCP add-on)",
+            "profiles": ["default"],
+        },
         {"id": "disabled", "label": "Disabled"},
     ]
     assert manifest["depends_on"] == {"required": [], "optional": []}

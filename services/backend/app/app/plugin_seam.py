@@ -178,15 +178,16 @@ class PluginRequirementsInstallError(RuntimeError):
         super().__init__("; ".join(details))
 
 
-def _install_requirements(directory: Path, installed: set[Path] | None = None) -> None:
-    reqs = directory / "requirements.txt"
-    if not reqs.is_file():
-        return
-    resolved = reqs.resolve()
-    if installed is not None:
-        if resolved in installed:
-            return
-    _log.info("plugin seam: installing %s", reqs)
+# Where the with-plugins build stage puts the plugin root and its requirements.
+_BAKED_PLUGINS_DIR = Path("/opt/atlas-plugins")
+
+
+def _image_mode() -> bool:
+    """Whether code and plugins come from the image, not from host binds (#1042)."""
+    return os.getenv("BACKEND_CODE_MODE") == "image"
+
+
+def _pip_install(reqs: Path) -> None:
     pip_cmd = [sys.executable, "-m", "pip", "install", "--no-cache-dir"]
     if _plugin_site_dir is not None:
         # #559: install into the pre-created writable site dir (already on
@@ -219,6 +220,21 @@ def _install_requirements(directory: Path, installed: set[Path] | None = None) -
                 + f"\nplugin seam: pip install timed out after {_PIP_INSTALL_TIMEOUT}s",
             ),
         ) from exc
+
+
+def _install_requirements(directory: Path, installed: set[Path] | None = None) -> None:
+    reqs = directory / "requirements.txt"
+    if not reqs.is_file():
+        return
+    if _image_mode():
+        _log.info("plugin seam: %s requirements are part of the image; skipping install", directory.name)
+        return
+    resolved = reqs.resolve()
+    if installed is not None:
+        if resolved in installed:
+            return
+    _log.info("plugin seam: installing %s", reqs)
+    _pip_install(reqs)
     # Newly-installed packages must be visible to the imports that follow —
     # refresh importlib's finder caches (#559 footgun #2).
     importlib.invalidate_caches()
@@ -227,6 +243,8 @@ def _install_requirements(directory: Path, installed: set[Path] | None = None) -
 
 
 def _plugin_roots() -> list[Path]:
+    if _image_mode():
+        return [_BAKED_PLUGINS_DIR]
     raw = os.getenv("BACKEND_PLUGINS_DIR", "/app/plugins")
     return [Path(part) for part in raw.split(os.pathsep) if part.strip()]
 

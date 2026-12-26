@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import hashlib
 import json
 import os
 import re
@@ -28,6 +29,7 @@ from redis.exceptions import ResponseError
 from rag_ingestion.clients import (
     CorpusFile,
     CorpusPathError,
+    GraphUpload,
     LightRagClient,
     MinioCorpusReader,
     MountCorpusReader,
@@ -113,18 +115,33 @@ class FakeLightrag:
         self._available = available
         self._busy_cycles = busy_cycles
         self.uploaded = []
+        self.rows = {}
     def available(self):
         return self._available
     async def upload(self, documents):
         self.uploaded.extend(documents)
-        return len(documents)
-    async def pipeline_busy(self):
+        uploads = []
+        for document in documents:
+            name = LightRagClient.file_source(document)
+            self.rows[name] = {"id": f"doc-{name}", "file_path": name, "track_id": name, "status": "processed"}
+            uploads.append(GraphUpload(document["source"], name, track_id=name))
+        return uploads
+    async def tracked_documents(self, track_id):
+        rows = [self.rows[track_id]] if track_id in self.rows else []
         if self._busy_cycles == "forever":
-            return True
+            return [{**row, "status": "processing"} for row in rows]
         if self._busy_cycles > 0:
             self._busy_cycles -= 1
-            return True
+            return [{**row, "status": "processing"} for row in rows]
+        return rows
+    async def documents_by_source(self):
+        return dict(self.rows)
+    async def pipeline_busy(self):
         return False
+    async def delete_documents(self, document_ids):
+        for document_id in document_ids:
+            self.rows.pop(document_id.removeprefix("doc-"), None)
+        return True
 
 
 class FailingLightrag(FakeLightrag):
@@ -364,6 +381,9 @@ def test_lightrag_client_uses_current_file_source_contract(monkeypatch):
         def raise_for_status(self):
             return None
 
+        def json(self):
+            return {"status": "success", "track_id": "insert_1"}
+
     class FakeAsyncClient:
         def __init__(self, **kwargs):
             pass
@@ -385,8 +405,8 @@ def test_lightrag_client_uses_current_file_source_contract(monkeypatch):
         client.upload([{"text": "graph text", "source": "graph_native/a.txt"}])
     )
 
-    assert uploaded == 1
     payload = requests[0][1]["json"]
+    assert uploaded == [GraphUpload("graph_native/a.txt", payload["file_source"], track_id="insert_1")]
     assert payload["text"] == "graph text"
     assert payload["file_source"].startswith("atlas-")
     assert payload["file_source"].endswith(".txt")
@@ -402,6 +422,9 @@ def test_lightrag_file_sources_are_stable_and_path_unique(monkeypatch):
 
         def raise_for_status(self):
             return None
+
+        def json(self):
+            return {"status": "success", "track_id": "insert_1"}
 
     class FakeAsyncClient:
         def __init__(self, **kwargs):
@@ -465,9 +488,8 @@ def test_lightrag_duplicate_file_source_is_idempotent(monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
     client = LightRagClient(endpoint="http://lightrag:9621", api_key="secret")
 
-    assert asyncio.run(
-        client.upload([{"text": "same", "source": "a.txt"}])
-    ) == 1
+    [upload] = asyncio.run(client.upload([{"text": "same", "source": "a.txt"}]))
+    assert (upload.status, upload.track_id) == ("processed", None)
 
 
 _LIGHTRAG_BUSY_DETAILS = (
@@ -481,6 +503,18 @@ def _lightrag_duplicate_response(request, payload, status):
         f"Document storage already contains '{payload['file_source']}' "
         f"(Status: {status}). Delete the existing record before re-inserting."
     )})
+
+
+def _lightrag_failed_listing(request, payload):
+    """The document list, when ``payload`` asks for it: one failed extraction."""
+    if request.url.path != "/documents/paginated":
+        return None
+    assert payload["page"] == 1
+    failed = LightRagClient.file_source({"source": "a.txt", "text": "same"})
+    return httpx.Response(200, request=request, json={
+        "documents": [{"id": "doc-1", "file_path": failed, "track_id": "insert_1", "status": "failed"}],
+        "pagination": {"has_next": False},
+    })
 
 
 def _mock_lightrag_transport(monkeypatch, handler):
@@ -519,7 +553,8 @@ def test_lightrag_admitted_duplicate_counts_once(monkeypatch, status):
 
     _mock_lightrag_transport(monkeypatch, respond)
     client = LightRagClient("http://lightrag:9621", "secret")
-    assert asyncio.run(client.upload([{"source": "a.txt", "text": "same"}])) == 1
+    [upload] = asyncio.run(client.upload([{"source": "a.txt", "text": "same"}]))
+    assert upload.status == status
 
 
 @pytest.mark.parametrize("case", [
@@ -529,6 +564,8 @@ def test_lightrag_admitted_duplicate_counts_once(monkeypatch, status):
 def test_lightrag_unaccepted_conflict_raises_http_error(monkeypatch, case):
     def respond(request):
         payload = json.loads(request.content)
+        if listing := _lightrag_failed_listing(request, payload):
+            return listing
         if case in ("failed", "unknown"):
             return _lightrag_duplicate_response(request, payload, case)
         if case == "foreign-source":
@@ -566,7 +603,7 @@ def test_lightrag_partial_batch_retries_same_admitted_source(monkeypatch):
         if payload["file_source"] in accepted:
             return _lightrag_duplicate_response(request, payload, "processed")
         accepted.add(payload["file_source"])
-        return httpx.Response(200, request=request, json={"status": "success"})
+        return httpx.Response(200, request=request, json={"status": "success", "track_id": "insert_1"})
 
     _mock_lightrag_transport(monkeypatch, respond)
     client = LightRagClient("http://lightrag:9621", "secret")
@@ -574,10 +611,10 @@ def test_lightrag_partial_batch_retries_same_admitted_source(monkeypatch):
         asyncio.run(client.upload(documents))
     assert [call["text"] for call in calls] == ["a", "b"]
     assert len(accepted) == 1
-    assert asyncio.run(client.upload(documents)) == 3
+    assert len(asyncio.run(client.upload(documents))) == 3
     assert [call["text"] for call in calls] == ["a", "b", "a", "b", "c"]
     assert calls[0] == calls[2] and calls[1] == calls[3]
-    assert accepted == {LightRagClient._file_source(doc) for doc in documents}
+    assert accepted == {LightRagClient.file_source(doc) for doc in documents}
 
 
 def _lightrag_once_busy_handler(detail, calls):
@@ -587,11 +624,13 @@ def _lightrag_once_busy_handler(detail, calls):
         nonlocal post_attempts
         calls.append(request)
         if request.method == "GET":
-            return httpx.Response(200, request=request, json={"busy": False})
+            row = {"id": "doc-1", "file_path": json.loads(calls[0].content)["file_source"],
+                   "track_id": "insert_1", "status": "processed"}
+            return httpx.Response(200, request=request, json={"documents": [row]})
         post_attempts += 1
         if post_attempts == 1:
             return httpx.Response(409, request=request, json={"detail": detail})
-        return httpx.Response(200, request=request, json={"status": "success"})
+        return httpx.Response(200, request=request, json={"status": "success", "track_id": "insert_1"})
 
     return respond
 
@@ -630,7 +669,8 @@ def test_lightrag_refused_duplicate_fails_actual_job(tmp_path, monkeypatch, stat
 
     def respond(request):
         calls.append(request)
-        return _lightrag_duplicate_response(request, json.loads(request.content), status)
+        payload = json.loads(request.content)
+        return _lightrag_failed_listing(request, payload) or _lightrag_duplicate_response(request, payload, status)
 
     _mock_lightrag_transport(monkeypatch, respond)
     profiles = _profiles_file(tmp_path, graph=_drain_graph(1))
@@ -644,7 +684,8 @@ def test_lightrag_refused_duplicate_fails_actual_job(tmp_path, monkeypatch, stat
     assert final.phase("lightrag_upload").error["http_status"] == 409
     assert f"(Status: {status})" in final.phase("lightrag_upload").error["body"]
     assert final.counts["documents_uploaded"] == 0
-    assert [request.method for request in calls] == ["POST"]
+    lookups = ["/documents/paginated"] if status == "failed" else []
+    assert [request.url.path for request in calls] == ["/documents/text", *lookups]
 
 
 def test_lightrag_failure_records_bounded_upstream_body(tmp_path, monkeypatch):
@@ -1841,6 +1882,8 @@ def test_weaviate_object_422_counts_existing_deterministic_object(monkeypatch):
     assert written == 1
     assert puts[0][0] == "http://weaviate/v1/objects/Rag/object-1"
     assert puts[0][1]["vector"] == [0.1]
+    # Weaviate 1.38 refuses an update without the id: "field 'id' is immutable".
+    assert puts[0][1]["id"] == "object-1"
 
 
 def test_weaviate_existing_object_does_not_hide_invalid_replacement(monkeypatch):
@@ -1982,7 +2025,7 @@ def test_weaviate_reconciliation_pages_by_cursor_past_the_offset_cap(monkeypatch
     assert 'after: "id-0999"' in queries[1]
 
 
-# ── #673: drain resilience to transient pipeline_status failures ────────────
+# ── #673: drain resilience to transient status failures ─────────────────────
 def _drain_graph(timeout_seconds):
     return [{"backend": "lightrag", "mode": "upload_documents",
              "wait_for_extraction": True, "timeout_seconds": timeout_seconds,
@@ -2002,12 +2045,12 @@ class _TransientThenIdleLightrag(FakeLightrag):
         self._exc = exc if exc is not None else httpx.ReadTimeout("")
         self.poll_calls = 0
 
-    async def pipeline_busy(self):
+    async def tracked_documents(self, track_id):
         self.poll_calls += 1
         if self._transient_polls > 0:
             self._transient_polls -= 1
             raise self._exc
-        return False
+        return await super().tracked_documents(track_id)
 
 
 class _AlwaysTimeoutLightrag(FakeLightrag):
@@ -2016,7 +2059,7 @@ class _AlwaysTimeoutLightrag(FakeLightrag):
         self._exc = exc if exc is not None else httpx.ReadTimeout("")
         self.poll_calls = 0
 
-    async def pipeline_busy(self):
+    async def tracked_documents(self, track_id):
         self.poll_calls += 1
         raise self._exc
 
@@ -2027,9 +2070,9 @@ class _HttpErrorLightrag(FakeLightrag):
         self._status = status
         self.poll_calls = 0
 
-    async def pipeline_busy(self):
+    async def tracked_documents(self, track_id):
         self.poll_calls += 1
-        request = httpx.Request("GET", "http://lightrag:9621/documents/pipeline_status")
+        request = httpx.Request("GET", "http://lightrag:9621/documents/track_status/insert_1")
         response = httpx.Response(self._status, request=request, text="unauthorized")
         raise httpx.HTTPStatusError("auth failed", request=request, response=response)
 
@@ -2044,7 +2087,7 @@ class _CancelDuringDrainLightrag(FakeLightrag):
         self.record_id = None
         self.poll_calls = 0
 
-    async def pipeline_busy(self):
+    async def tracked_documents(self, track_id):
         self.poll_calls += 1
         if self.record_id is not None:
             self._store.request_cancel(self.record_id)
@@ -2052,8 +2095,8 @@ class _CancelDuringDrainLightrag(FakeLightrag):
 
 
 def test_drain_retries_transient_timeout_then_completes(tmp_path, monkeypatch):
-    """AC: a transient ReadTimeout from pipeline_status is retried and a later
-    idle poll completes the drain; the retries are recorded as evidence."""
+    """AC: a transient ReadTimeout from a status read is retried and a later
+    finished poll completes the drain; the retries are recorded as evidence."""
     _corpus(tmp_path, monkeypatch, {"a.txt": "content"})
     pf = _profiles_file(tmp_path, vector=_skip_vector(), graph=_drain_graph(30))
     lr = _TransientThenIdleLightrag(transient_polls=3)
@@ -2094,7 +2137,7 @@ def test_drain_deadline_exhausted_names_exception_class(tmp_path, monkeypatch):
 
 
 def test_drain_non_retryable_http_error_fails_immediately(tmp_path, monkeypatch):
-    """AC: a 401 (or other deterministic 4xx) from pipeline_status is NOT
+    """AC: a 401 (or other deterministic 4xx) from a status read is NOT
     retried — it fails immediately with bounded, actionable detail."""
     _corpus(tmp_path, monkeypatch, {"a.txt": "content"})
     pf = _profiles_file(tmp_path, vector=_skip_vector(), graph=_drain_graph(30))
@@ -2111,7 +2154,7 @@ def test_drain_non_retryable_http_error_fails_immediately(tmp_path, monkeypatch)
     assert lr.poll_calls == 1  # not retried
     error = final.phase("drain").error
     assert error["http_status"] == 401
-    assert "pipeline_status failed" in error["message"]
+    assert "LightRAG request failed" in error["message"]
     assert "HTTPStatusError" in error["message"]
 
 
@@ -4311,6 +4354,7 @@ def test_generation_currentness_uses_individual_consumer_profile_targets(
     variant, superseded = variant
     corpus, change = _mutable_ingestion_corpus(tmp_path, monkeypatch, "mount")
     service = _corpus_change_service(tmp_path, corpus, _ingestion_regression_store(live_redis))
+    service.deps.lightrag = FakeLightrag(available=False)  # classes only: LightRAG is one more target
     path = Path(service._profiles_path)
     document = json.loads(path.read_text())
     profile = document["profiles"][0]
@@ -4397,7 +4441,8 @@ def test_explicit_no_vector_targets_roundtrip_retains_current_reuse(tmp_path, mo
     path.write_text(json.dumps(document))
     record, _, final = _run(service)
     assert final.status == "completed"
-    assert service.store.get(record.id).publication_targets == []
+    [target] = service.store.get(record.id).publication_targets
+    assert target.startswith("lightrag:"), "no Weaviate class"
     repeated, created = service.submit("showcase-default")
     assert not created and repeated.id == record.id
 
@@ -4436,6 +4481,7 @@ def test_nonmutating_skips_preserve_old_currentness_without_claiming_new_publica
 ):
     corpus, change = _mutable_ingestion_corpus(tmp_path, monkeypatch, "mount")
     service = _corpus_change_service(tmp_path, corpus, _ingestion_regression_store(live_redis))
+    service.deps.lightrag = FakeLightrag(available=False)  # a graph write is a mutation
     path = Path(service._profiles_path)
     document = json.loads(path.read_text())
     document["profiles"][0]["vector_targets"][0]["on_unavailable"] = "skip"
@@ -5044,7 +5090,7 @@ def test_collection_busy_does_not_hide_foreign_execution_lease(tmp_path, monkeyp
     service = _uncertain_publication_service(tmp_path, monkeypatch, "timeout")
     record, _ = service.submit("showcase-default")
 
-    def replace_execution(ingestion_id, claim):
+    def replace_execution(ingestion_id, claim, targets=None):
         assert service.store.claim_execution(
             ingestion_id, ExecutionClaim("new-owner", 60, claim.execution_owner),
         )
@@ -5101,7 +5147,8 @@ def _hold_publication_guard(service, record):
     assert service.store.create_if_absent(holder)[1]
     claim = PublicationClaim("holder-owner", str(uuid.uuid4()))
     assert service.store.claim_execution(holder.id, ExecutionClaim(claim.execution_owner, 60))
-    assert service.store.claim_publications(holder.id, claim)
+    classes = [target for target in holder.publication_targets if not target.startswith("lightrag:")]
+    assert service.store.claim_publications(holder.id, claim, classes)
     return holder, claim
 
 
@@ -5112,9 +5159,9 @@ class _HeldDrainLightrag(FakeLightrag):
         self.draining = asyncio.Event()
         self.release = asyncio.Event()
 
-    async def pipeline_busy(self):
+    async def tracked_documents(self, track_id):
         self.draining.set()
-        return not self.release.is_set()
+        return await super().tracked_documents(track_id) if self.release.is_set() else []
 
 
 def test_clean_publication_guards_are_released_when_the_vector_phase_ends(tmp_path, monkeypatch):
@@ -5136,7 +5183,8 @@ def test_clean_publication_guards_are_released_when_the_vector_phase_ends(tmp_pa
         task = asyncio.create_task(service.run(first.id))
         try:
             await asyncio.wait_for(held.draining.wait(), 5)
-            assert not service.store._publication_guards, "a job in drain must not hold its collection"
+            guards = service.store._publication_guards
+            assert all(target.startswith("lightrag:") for target in guards), "a job in drain must not hold its collection"
             assert (await other.run(second.id)).status == "completed"
             assert _current_fake_contents(weaviate) == {"B"}
         finally:
@@ -5540,3 +5588,541 @@ def test_a_pdf_falls_back_from_docling_to_tika(empty):
     assert (parsed.parser, parsed.text) == ("tika", "tika text")
     assert [call["extractor"] for call in fake.calls] == ["docling", "tika"]
     assert [call["chunking"] for call in fake.calls] == [False, False]
+
+
+# ── #1366: LightRAG documents per source ─────────────────────────────────────
+class _LightRagServer:
+    """The LightRAG v1.5.4 document routes that ingestion calls.
+
+    Copied upstream rules: an id derives from the file source, a second document
+    with the same text becomes a failed ``dup-`` record, and a delete needs an
+    idle pipeline and runs in the background.
+    """
+
+    def __init__(self):
+        self.rows, self.texts = {}, {}
+        self.events, self.deletes, self.delete_payloads, self.paths = [], [], [], []
+        self.hold = False             # extraction does not finish
+        self.reports_idle = False     # pipeline_status misses running extraction
+        self.busy_elsewhere = False   # another job keeps the pipeline busy
+        self.refuses_to_delete = False
+        self.broken_texts = set()
+        self._reads, self._deleting, self._tracks = {}, None, 0
+
+    def id_of(self, text):
+        return next(key for key, value in self.texts.items() if value == text)
+
+    def add(self, file_source, text, **row):
+        self._tracks += 1
+        metadata = row.get("metadata", {})
+        prefix = "dup-" if metadata else "doc-"
+        key = prefix + hashlib.md5(file_source.encode()).hexdigest()
+        self.rows[key] = {
+            "id": key, "file_path": file_source, "status": "pending", "metadata": metadata,
+            "track_id": f"insert_{self._tracks}", "error_msg": "duplicate" if metadata else None, **row,
+        }
+        self.events.append(("insert", key))
+        if not metadata:
+            self.texts[key], self._reads[key] = text, 2
+        return self.rows[key]
+
+    def _running(self):
+        return [row for row in self.rows.values() if row["status"] == "pending"]
+
+    def _advance(self):
+        for row in [] if self.hold else self._running():
+            self._reads[row["id"]] -= 1
+            if self._reads[row["id"]] <= 0:
+                broken = self.texts[row["id"]] in self.broken_texts
+                row["status"] = "failed" if broken else "processed"
+                row["error_msg"] = "extraction broke" if broken else None
+                self.events.append((row["status"], row["id"]))
+
+    def handle(self, request):
+        path = request.url.path
+        self.paths.append((request.method, path))
+        body = json.loads(request.content) if request.content else {}
+        if path == "/documents/text":
+            return self._insert(request, body)
+        if path == "/documents/delete_document":
+            data = self._delete(body)
+        elif path == "/documents/paginated":
+            start = (body["page"] - 1) * body["page_size"]
+            rows = list(self.rows.values())
+            data = {"documents": rows[start:start + body["page_size"]],
+                    "pagination": {"has_next": start + body["page_size"] < len(rows)}}
+        elif path == "/documents/pipeline_status":
+            data = {"busy": self._pipeline_busy()}
+        else:
+            self._advance()
+            track = path.removeprefix("/documents/track_status/")
+            data = {"documents": [r for r in self.rows.values() if r["track_id"] == track]}
+        return httpx.Response(200, request=request, json=data)
+
+    def _insert(self, request, body):
+        for row in self.rows.values():
+            if row["file_path"] == body["file_source"]:
+                return _lightrag_duplicate_response(request, body, row["status"])
+        original = next((k for k, text in self.texts.items() if text == body["text"]), None)
+        if original:
+            row = self.add(body["file_source"], body["text"], status="failed", metadata={
+                "is_duplicate": True, "original_doc_id": original,
+                "original_track_id": self.rows[original]["track_id"],
+            })
+        else:
+            row = self.add(body["file_source"], body["text"])
+        return httpx.Response(200, request=request, json={"status": "success", "track_id": row["track_id"]})
+
+    def _pipeline_busy(self):
+        self._advance()
+        if self._deleting is not None:
+            ids, self._deleting = self._deleting, None
+            for key in [] if self.refuses_to_delete else ids:
+                if self.rows.pop(key, None):
+                    self.texts.pop(key, None)
+                    self.events.append(("delete", key))
+            return True
+        return self.busy_elsewhere or (bool(self._running()) and not self.reports_idle)
+
+    def _delete(self, body):
+        if self.busy_elsewhere or self._running() or self._deleting is not None:
+            return {"status": "busy", "message": "Pipeline is busy with another operation."}
+        self._deleting = body["doc_ids"]
+        self.deletes.append(sorted(body["doc_ids"]))
+        self.delete_payloads.append(body)
+        return {"status": "deletion_started", "message": "started"}
+
+
+@pytest.fixture
+def graph_service(tmp_path, monkeypatch):
+    """Build (service, corpus folder) for a profile with a real LightRAG client."""
+    def build(server, files, live_redis=False, **target):
+        root = _corpus(tmp_path, monkeypatch, files)
+        _mock_lightrag_transport(monkeypatch, server.handle)
+        path = _profiles_file(
+            tmp_path, graph=[{**_drain_graph(5)[0], **target}],
+            vector=[{"backend": "weaviate", "collection_prefix": f"P{uuid.uuid4().hex}", "on_unavailable": "fail"}],
+        )
+        service = RagIngestionService(
+            store=_ingestion_regression_store(live_redis), profiles_path=path,
+            deps=Deps(embedder=FakeEmbedder(), weaviate=FakeWeaviate(), poll_interval=0.01,
+                      lightrag=LightRagClient(f"http://{uuid.uuid4().hex}:9621", "secret")),
+        )
+        return service, root / "docs"
+    return build
+
+
+def _edit_profiles(service, edit):
+    path = Path(service._profiles_path)
+    document = json.loads(path.read_text())
+    edit(document["profiles"])
+    path.write_text(json.dumps(document))
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_deleted_source_loses_its_lightrag_document(graph_service, live_redis):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "text B"}, live_redis=live_redis)
+    assert _run(service)[2].status == "completed"
+    kept, removed = server.id_of("text A"), server.id_of("text B")
+    (docs / "b.txt").unlink()
+
+    _, _, final = _run(service)
+
+    assert final.status == "completed", final.errors
+    assert server.deletes == [[removed]]
+    assert set(server.rows) == {kept}
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_an_edited_source_replaces_its_lightrag_document(graph_service, live_redis):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "old"}, live_redis=live_redis)
+    assert _run(service)[2].status == "completed"
+    old = server.id_of("old")
+    (docs / "a.txt").write_text("new")
+
+    _, _, final = _run(service)
+
+    assert final.status == "completed", final.errors
+    new = server.id_of("new")
+    assert set(server.rows) == {new} and server.deletes == [[old]]
+    assert server.events.index(("processed", new)) < server.events.index(("delete", old))
+
+
+def test_drain_waits_for_its_own_documents_when_the_pipeline_reports_idle(graph_service):
+    server = _LightRagServer()
+    server.reports_idle = True
+    service, _ = graph_service(server, {"a.txt": "text A", "b.txt": "text B"})
+
+    _, _, final = _run(service)
+
+    assert final.status == "completed", final.errors
+    assert [row["status"] for row in server.rows.values()] == ["processed", "processed"]
+
+
+def test_drain_ends_while_the_pipeline_still_works_for_another_job(graph_service):
+    server = _LightRagServer()
+    server.busy_elsewhere = True
+    service, _ = graph_service(server, {"a.txt": "text A"}, timeout_seconds=1)
+
+    _, _, final = _run(service)
+
+    assert final.status == "completed", final.errors
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_second_job_of_a_profile_waits_while_the_first_is_in_lightrag(graph_service, live_redis):
+    from rag_ingestion.service import CollectionPublicationBusy
+
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A"}, live_redis=live_redis)
+    (docs.parent / "other").mkdir()
+    (docs.parent / "other/b.txt").write_text("text B")
+    server.hold = True
+    first, _ = service.submit("showcase-default")
+    second, _ = service.submit("showcase-default", corpus_path="other")
+
+    async def scenario():
+        running = asyncio.create_task(service.run(first.id))
+        try:
+            while not any(method == "GET" for method, _path in server.paths):
+                await asyncio.sleep(0.01)
+            with pytest.raises(CollectionPublicationBusy):
+                await service.run(second.id)
+            assert "text B" not in server.texts.values()
+        finally:
+            server.hold = False
+        assert (await running).status == "completed"
+
+    asyncio.run(scenario())
+    waiting = service.store.get(second.id)
+    assert (waiting.status, waiting.phase("lightrag_upload").status) == ("pending", "pending")
+    assert waiting.phase("lightrag_upload").note == "waiting for LightRAG; another job of this profile holds it"
+    assert asyncio.run(service.run(second.id)).status == "completed", "the caller resubmits the same job"
+    assert set(server.texts.values()) == {"text B"}
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_graph_only_profile_ingests_a_restored_corpus_again(graph_service, live_redis):
+    """The middle job deletes text B, so the first job no longer describes the graph."""
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "text B"}, live_redis=live_redis)
+    _edit_profiles(service, lambda profiles: profiles[0].update(vector_targets=[]))
+    first, _, _ = _run(service)
+    assert not service.submit("showcase-default")[1], "an unchanged graph is reused"
+    (docs / "b.txt").unlink()
+    _run(service)
+    (docs / "b.txt").write_text("text B")
+
+    restored, created, final = _run(service)
+
+    assert created and restored.id != first.id and final.status == "completed"
+    assert sorted(server.texts.values()) == ["text A", "text B"]
+
+
+@pytest.mark.parametrize("failure", ["parse", "extraction"])
+def test_a_source_that_failed_in_this_run_keeps_its_lightrag_documents(graph_service, failure):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "old A", "b.txt": "text B"})
+    _run(service)
+    old = server.id_of("old A")
+    (docs / "a.txt").write_text("new A")
+    server.broken_texts.add("new A")
+    parse = service.deps.parser.parse
+
+    async def fails_on_a(file, order):
+        if file.name.endswith("a.txt"):
+            raise ParserError("synthetic parse failure")
+        return await parse(file, order)
+
+    if failure == "parse":
+        service.deps.parser.parse = fails_on_a
+
+    _, _, final = _run(service)
+
+    assert final.status == "completed" and server.deletes == []
+    assert server.rows[old]["status"] == "processed"
+    [error] = final.errors
+    assert (error["file"], error["phase"]) == ("docs/a.txt", "parse" if failure == "parse" else "drain")
+    assert failure == "parse" or "extraction broke" in error["message"]
+
+    # A later run that reads the source deletes every older version.
+    service.deps.parser.parse = parse
+    (docs / "a.txt").write_text("newer A")
+    assert _run(service)[2].status == "completed"
+    assert sorted(server.texts.values()) == ["newer A", "text B"]
+
+
+def test_an_emptied_source_loses_its_document_but_an_unreadable_corpus_changes_nothing(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "text B"})
+    _run(service)
+    (docs / "a.txt").write_text("")
+    assert _run(service)[2].status == "completed"
+    assert list(server.texts.values()) == ["text B"]
+
+    (docs / "b.txt").write_text("")
+    requests = len(server.paths)
+    _run(service)
+    assert list(server.texts.values()) == ["text B"] and len(server.paths) == requests
+
+    (docs / "a.txt").unlink(), (docs / "b.txt").unlink()
+    assert _run(service)[2].status == "completed"
+    assert server.rows == {}, "an empty corpus is not an unreadable one"
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_renamed_source_keeps_the_document_that_holds_its_text(graph_service, live_redis):
+    """LightRAG refuses a second copy of a text, so the old document stays the only one."""
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "same text", "b.txt": "text B"}, live_redis=live_redis)
+    _run(service)
+    held = server.id_of("same text")
+    (docs / "a.txt").rename(docs / "renamed.txt")
+
+    _, _, renamed = _run(service)
+    (docs / "b.txt").write_text("new B")
+    _, _, later = _run(service)  # this upload meets LightRAG's failed duplicate marker
+
+    for final in (renamed, later):
+        assert final.status == "completed" and not final.errors, final.errors
+    assert server.rows[held]["status"] == "processed" and held not in sum(server.deletes, [])
+
+    (docs / "renamed.txt").unlink()
+    assert _run(service)[2].status == "completed"
+    assert list(server.texts.values()) == ["new B"] and len(server.rows) == 1, "the marker goes too"
+
+
+def test_a_rename_without_a_wait_keeps_the_document_too(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "same text"}, wait_for_extraction=False)
+    _run(service)
+    server._advance(), server._advance()
+    held = server.id_of("same text")
+    (docs / "a.txt").rename(docs / "renamed.txt")
+    (docs / "b.txt").write_text("text B")
+
+    for _ in range(3):
+        assert _run(service)[2].status == "completed"
+        server._advance(), server._advance()
+
+    assert server.rows[held]["status"] == "processed" and server.deletes == []
+    assert not service.submit("showcase-default")[1]
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_document_shared_by_two_profiles_goes_with_the_last_one(graph_service, live_redis):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "shared", "b.txt": "text B"}, live_redis=live_redis)
+    _edit_profiles(service, lambda profiles: profiles.append({**profiles[0], "name": "second"}))
+    _run(service)
+    _run(service, "second")
+    shared = server.id_of("shared")
+    (docs / "a.txt").unlink()
+
+    assert _run(service)[2].status == "completed"
+    assert shared in server.rows and server.deletes == [], "the second profile still needs it"
+    assert _run(service, "second")[2].status == "completed"
+    assert server.deletes == [[shared]]
+
+
+def test_a_busy_pipeline_delays_the_delete_and_the_next_job_finishes_it(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "text B"}, timeout_seconds=1)
+    _run(service)
+    removed = server.id_of("text B")
+    (docs / "b.txt").unlink()
+    server.busy_elsewhere = True
+
+    _, _, final = _run(service)
+    assert final.status == "failed"
+    assert final.errors[-1]["message"] == "outdated documents were not deleted within 1s"
+    assert removed in server.rows
+
+    server.busy_elsewhere = False
+    _, created, final = _run(service)
+    assert created and final.status == "completed", final.errors
+    assert server.deletes == [[removed]] and removed not in server.rows
+    assert final.counts["documents_deleted"] == 1
+    assert final.phase("drain").note == "extraction drained; deleted 1 outdated document(s)"
+
+
+def test_a_document_that_survives_its_delete_fails_the_job(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "text B"})
+    _run(service)
+    kept = server.id_of("text B")
+    (docs / "b.txt").unlink()
+    server.refuses_to_delete = True
+
+    _, _, final = _run(service)
+
+    assert final.status == "failed" and len(server.deletes) == 1
+    assert f"LightRAG accepted a delete but still has {kept}" in final.errors[-1]["message"]
+
+
+def test_documents_from_before_the_id_map_are_adopted_only_by_their_own_name(graph_service):
+    """Atlas named each document after a digest of source and text. An unchanged
+    source finds its document again; the text of an edited one is gone."""
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "text A", "b.txt": "new B"})
+    earlier = {
+        text: server.add(LightRagClient.file_source({"source": source, "text": text}), text, status="processed")["id"]
+        for source, text in (("docs/a.txt", "text A"), ("docs/b.txt", "old B"))
+    }
+    server.add("manual-upload.txt", "added by hand", status="processed")
+
+    _, _, final = _run(service)
+    assert final.status == "completed", final.errors
+    assert server.deletes == [] and earlier["old B"] in server.rows
+
+    (docs / "a.txt").unlink()
+    assert _run(service)[2].status == "completed"
+    assert server.deletes == [[earlier["text A"]]]
+    assert sorted(server.texts.values()) == ["added by hand", "new B", "old B"]
+
+
+def test_a_duplicate_of_a_document_that_atlas_did_not_upload_never_deletes_it(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "by hand", "b.txt": "text B"})
+    manual = server.add("manual-upload.txt", "by hand", status="processed")["id"]
+    _, _, final = _run(service)
+    assert final.status == "completed" and not final.errors
+    (docs / "a.txt").unlink()
+
+    assert _run(service)[2].status == "completed"
+
+    assert manual in server.rows and manual not in sum(server.deletes, [])
+    assert sorted(server.texts.values()) == ["by hand", "text B"] and len(server.rows) == 2
+
+
+def test_a_profile_that_does_not_wait_deletes_on_the_next_submission(graph_service):
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "old"}, wait_for_extraction=False)
+    assert _run(service)[2].phase("drain").note == "no drainable graph target"
+    assert not service.submit("showcase-default")[1]
+    server._advance(), server._advance()
+    old = server.id_of("old")
+    (docs / "a.txt").write_text("new")
+
+    _, _, final = _run(service)
+    assert final.status == "completed" and final.phase("drain").status == "skipped"
+    assert "resubmit the profile" in final.phase("drain").note and server.deletes == []
+
+    server._advance(), server._advance()
+    for _ in range(2):  # one job starts the delete, the next one sees it finished
+        _, created, final = _run(service)
+        assert created and final.status == "completed"
+    assert server.deletes == [[old]] and list(server.texts.values()) == ["new"]
+    assert not service.submit("showcase-default")[1], "nothing is left to delete"
+
+
+def _hold_lightrag_guard(service, record):
+    """Another job of the profile, stopped after its first LightRAG write."""
+    store = service.store
+    holder = IngestionRecord.from_dict(record.to_dict())
+    holder.id, holder.idempotency_key = str(uuid.uuid4()), str(uuid.uuid4())
+    claim = PublicationClaim("holder-owner", "attempt")
+    [target] = [name for name in record.publication_targets if name.startswith("lightrag:")]
+    assert store.create_if_absent(holder)[1]
+    assert store.claim_execution(holder.id, ExecutionClaim(claim.execution_owner, 60))
+    assert store.claim_publications(holder.id, claim, [target])
+    assert store.mark_publication(holder.id, claim, (target, False))
+    return holder.id, claim, target
+
+
+@pytest.mark.parametrize("live_redis", [False, True])
+def test_a_lightrag_guard_ends_with_the_lease_of_its_holder(graph_service, live_redis):
+    """No operator recovery after a crash, unlike the guard of a Weaviate class."""
+    from rag_ingestion.service import GraphPublicationBusy
+
+    service, _ = graph_service(_LightRagServer(), {"a.txt": "text A"}, live_redis=live_redis)
+    store = service.store
+    record, _ = service.submit("showcase-default")
+    holder, claim, target = _hold_lightrag_guard(service, record)
+    assert store.save_graph_documents(holder, claim, (target, {}))
+    earlier_attempt = PublicationClaim(claim.execution_owner, "earlier attempt")
+    assert not store.save_graph_documents(holder, earlier_attempt, (target, {"a.txt": {}}))
+    with pytest.raises(GraphPublicationBusy):
+        asyncio.run(service.run(record.id))
+    probe, admission = store.publication_guarded, [None, None]
+    store.publication_guarded = lambda targets: admission.pop() if admission else probe(targets)
+    with pytest.raises(GraphPublicationBusy):  # the holder came after the two admission probes
+        asyncio.run(service.run(record.id))
+    assert service.deps.weaviate.classes == [], "turned away before the vector write"
+
+    store.release_execution(holder, claim.execution_owner)
+
+    assert store.publication_guarded([target]) is None
+    assert asyncio.run(service.run(record.id)).status == "completed"
+    assert not store.save_graph_documents(holder, claim, (target, {})), "the old holder is fenced off"
+    assert store.graph_documents(target)[target]
+
+
+def test_a_job_that_timed_out_leaves_no_unknown_document(graph_service):
+    """The upload is stored before it starts, so the next job finds its id by name."""
+    server = _LightRagServer()
+    service, docs = graph_service(server, {"a.txt": "first"}, timeout_seconds=1)
+    server.hold = True
+    assert _run(service)[2].status == "failed"
+    server.hold = False
+    first = server.id_of("first")
+    (docs / "a.txt").write_text("second")
+
+    assert _run(service)[2].status == "completed"
+    assert server.deletes == [[first]] and list(server.texts.values()) == ["second"]
+
+
+def _forget_lightrag_target(store, ingestion_id):
+    """The record as an Atlas version without LightRAG targets stored it."""
+    stored = json.loads(store._records[ingestion_id])
+    stored["publication_targets"] = [t for t in stored["publication_targets"] if not t.startswith("lightrag:")]
+    store._records[ingestion_id] = json.dumps(stored)
+
+
+def test_jobs_from_before_the_upgrade_get_their_lightrag_target(graph_service):
+    server = _LightRagServer()
+    service, _ = graph_service(server, {"a.txt": "text A"})
+    record, _ = service.submit("showcase-default")
+    _forget_lightrag_target(service.store, record.id)
+
+    final = asyncio.run(service.run(record.id))
+
+    assert final.status == "completed" and final.publication_targets == record.publication_targets
+    assert not service.submit("showcase-default")[1]
+    _forget_lightrag_target(service.store, record.id)
+    assert service.submit("showcase-default")[1], "a completed job runs once more, to find its document ids"
+
+
+def test_two_profiles_use_lightrag_at_the_same_time(graph_service):
+    server = _LightRagServer()
+    service, _ = graph_service(server, {"a.txt": "text A"})
+    _edit_profiles(service, lambda profiles: profiles.append({**profiles[0], "name": "second"}))
+    records = [service.submit(name)[0] for name in ("showcase-default", "second")]
+
+    async def both():
+        return await asyncio.gather(*(service.run(record.id) for record in records))
+
+    assert [final.status for final in asyncio.run(both())] == ["completed", "completed"]
+    assert len(server.texts) == 1
+
+
+def test_lightrag_document_calls_follow_the_pinned_routes(monkeypatch):
+    server = _LightRagServer()
+    _mock_lightrag_transport(monkeypatch, server.handle)
+    client = LightRagClient("http://lightrag:9621", "secret")
+    rows = [server.add(f"file-{number}.txt", f"text {number}", status="processed") for number in range(201)]
+    marker = server.add("file-0.txt", "text 0", status="failed", metadata={"is_duplicate": True})
+
+    listed = asyncio.run(client.documents_by_source())
+
+    assert len(listed) == 201 and listed["file-0.txt"] == rows[0] != marker
+    assert server.paths == [("POST", "/documents/paginated")] * 2
+    assert asyncio.run(client.tracked_documents(rows[7]["track_id"])) == [rows[7]]
+    server.busy_elsewhere = True
+    assert asyncio.run(client.delete_documents([rows[7]["id"]])) is False
+    server.busy_elsewhere = False
+    assert asyncio.run(client.delete_documents([rows[7]["id"]])) is True
+    assert server.delete_payloads == [
+        {"doc_ids": [rows[7]["id"]], "delete_file": False, "delete_llm_cache": False}]

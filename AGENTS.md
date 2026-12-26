@@ -341,6 +341,10 @@ stops at the first failing step:
 )
 ```
 
+To test the `BACKEND_PACKS=core` build, run the same steps with
+`-r requirements-core.txt -r requirements-dev.txt -c requirements-core-locked.txt`.
+Tests that need Ray or Ragas are then skipped.
+
 This suite is not collected by the bootstrapper tests. Opt-in live smokes remain
 skipped unless their documented `ATLAS_*` endpoint variables are configured:
 

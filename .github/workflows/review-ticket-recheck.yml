@@ -1,0 +1,52 @@
+name: review-ticket-recheck
+
+# Weekly tier of the review-ticket bar (#1246, #1301). It re-resolves the
+# evidence links of every open review ticket against develop and changes labels
+# only. The filing-time tier is review-ticket-lint.yml. Schedules and manual
+# runs use the workflow file on the default branch.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Also label tickets that fail the blocking bar (review-quality:needs-revision)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: review-ticket-recheck
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    name: Re-check open review tickets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Re-check the tickets and reconcile their labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BACKFILL: ${{ inputs.backfill && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          # Titles and bodies are untrusted text: they reach Python through this file only.
+          gh issue list --state open --limit 1000 --json number,title,body,labels > "$RUNNER_TEMP/issues.json"
+          flags=()
+          if [[ "$BACKFILL" == "true" ]]; then flags+=(--backfill); fi
+          python3 -m scripts.review_ticket_recheck --repo-root . --input "$RUNNER_TEMP/issues.json" "${flags[@]}"

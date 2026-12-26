@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import skip_without_distribution
+
 
 def _stub_required_env(monkeypatch):
     """Stub env vars that main.py needs at import time."""
@@ -222,6 +224,8 @@ def _publish_custom_numeric_manifest(tmp_path, monkeypatch, change):
 def _write_custom_numeric_manifest(tmp_path, monkeypatch, change):
     import yaml
 
+    # The bootstrapper's own dependency; only the full Backend set brings it in.
+    skip_without_distribution("jsonschema")
     # Exercise the host publisher that owns this Backend input without loading
     # a catalog or making any provider/download calls.
     from utils import comfyui_library

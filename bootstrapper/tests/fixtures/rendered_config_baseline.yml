@@ -420,6 +420,7 @@ services:
       dockerfile: Dockerfile
       args:
         ATLAS_REVISION: unknown
+        BACKEND_PACKS: full
         BASE_IMAGE: python:3.12.14-bookworm@sha256:581429e3df12d76e6af4be5ab7d0e7fc2013eb57dc23d2de691411c8efdbb970
     container_name: atlas-backend
     depends_on:
@@ -656,11 +657,16 @@ services:
       BACKUP_S3_TLS_VERIFY: 'true'
       BACKUP_SOURCE: disabled
       BACKUP_WEAVIATE_SOURCE: container
+      LABEL_STUDIO_DB_NAME: label_studio
+      LANGFUSE_DB_NAME: langfuse
+      LITELLM_DB_NAME: litellm
       MINIO_ROOT_PASSWORD: ''
       MINIO_ROOT_USER: minioadmin
+      MLFLOW_DB_NAME: mlflow
       SUPABASE_DB_NAME: postgres
       SUPABASE_DB_PASSWORD: password
       SUPABASE_DB_USER: supabase_admin
+      TRUEFORGE_DB_NAME: trueforge
       WEAVIATE_URL: http://weaviate:8080
     image: atlas-backup:local
     networks:
@@ -725,6 +731,7 @@ services:
       context: '{REPO_ROOT}/services/backend/app'
       dockerfile: Dockerfile
       args:
+        BACKEND_PACKS: full
         BASE_IMAGE: python:3.12.14-bookworm@sha256:581429e3df12d76e6af4be5ab7d0e7fc2013eb57dc23d2de691411c8efdbb970
     command:
     - celery

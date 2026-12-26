@@ -1,3 +1,5 @@
+# requirements-core.txt repeats this file without the ray, ragas, transformers and
+# scikit-learn packs. Change both files together (#1041).
 # API Framework
 # fastapi 0.137 added an internal `_IncludedRouter` route class for
 # included routers (starlette has no such class; the locked set already
@@ -64,8 +66,8 @@ numpy>=1.26.0
 pytz>=2024.1
 apscheduler>=3.10.4
 scikit-learn>=1.9.0
-# No Backend module imports langchain*. The declarations stay until #1041 decides the
-# optional dependencies. langchain-openai supplies openai.
+# No Backend module imports langchain*. The full and core builds both keep them.
+# langchain-openai supplies openai.
 langchain>=1.0
 langchain-core>=1.0
 # Cap lifted: LangChain 1.x resolves with langchain-community 0.4 and Ragas 0.4.4 (#2268).

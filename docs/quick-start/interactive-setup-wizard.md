@@ -328,6 +328,13 @@ The launch then ends with one result block that names each stage. `--no-tui` pri
 
 The result is `verified` only when every applicable probe passed. A probe that found a problem makes it `degraded`, and one that raised makes it `unverified`. Either also raises a warning toast, visible from the Setup tab. Only `./start.sh --detach` (and `--json`) waits for service health, through the detached status summary. A stack that is not running or healthy there is `failed`.
 
+The service table on the Setup tab gains a health column once the containers start. It reads `docker compose ps` every 5 seconds, until every container-backed row is `healthy` or 10 minutes have passed.
+
+- The other values are `pending`, `running` (up, and not reported healthy) and `unhealthy`.
+- `—` means not observed, for example a disabled or host-run service.
+- A row shows the worst state of all containers of its service family.
+- The column does not change the launch result.
+
 With `--json`, the detached summary carries the same result as a `verification` object. It holds the `outcome`, the `health` status, and each probe's `name`, `status` and `detail`.
 
 The readiness gates set the exit code. They are the setup steps, `docker compose up`, the required one-shot init containers, n8n reactivation and, under `--detach`, the detached health summary. A consumer n8n webhook that declares `probe: true` is also a gate. The post-start application probes are advisory. They qualify the result but never fail a launch whose containers converged. Under `--no-tui`, a probe that raised is also reported as `unverified`.

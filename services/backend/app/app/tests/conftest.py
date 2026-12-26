@@ -16,6 +16,7 @@ them when run from ``services/backend/app/app/``.
 
 from __future__ import annotations
 
+import importlib.metadata
 import sys
 import os
 import tempfile
@@ -49,6 +50,18 @@ try:
     import ray.dashboard.modules.job.common  # noqa: F401
 except ImportError:
     pass
+
+
+def skip_without_distribution(name: str) -> None:
+    """Skip in the core environment, which does not install this package (#1041).
+
+    It asks for the distribution, not the import: an installed package that is
+    broken or shadowed must still fail its tests.
+    """
+    try:
+        importlib.metadata.distribution(name)
+    except importlib.metadata.PackageNotFoundError:
+        pytest.skip(f"{name} is not part of the core Backend build")
 
 
 # The live Redis tests FLUSHDB and delete Atlas's global RAG and media index
@@ -213,6 +226,7 @@ class _OfflineRayDashboard:
 @pytest.fixture
 def offline_ray_dashboard(monkeypatch):
     """Point RayClient at the real pinned SDK, served by _OfflineRayDashboard."""
+    skip_without_distribution("ray")
     import ray
     import requests
     import ray_client

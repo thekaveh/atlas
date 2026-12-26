@@ -286,6 +286,7 @@ GOTRUE_TRACKER_LIST = REPO_ROOT / "services" / "supabase" / "db" / "gotrue-v2.19
 GOTRUE_TRACKER_SLICE = SCRIPTS_DIR / "03c-gotrue-legacy-tracker.sql"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 GOTRUE_LEGACY_CUTOFF = "20250717082212"
+SEEDED_VERSIONS = ("20221208132122", "20221215195500", "20221215195800", "20221215195900")
 # Realtime-style rows that share public.schema_migrations in the legacy drill. They
 # are not GoTrue versions, so they must never reach auth.schema_migrations.
 REALTIME_STYLE_VERSIONS = (
@@ -329,7 +330,8 @@ def test_gotrue_slice_embeds_exactly_the_tracked_versions() -> None:
     embedded = re.findall(r"\('(\d+)'\)", sql[sql.index("WITH gotrue(version)"):sql.index("seeded(version)")])
     assert embedded == _tracked_gotrue_versions()
     seeded = re.findall(r"\('(\d+)'\)", sql[sql.index("seeded(version)"):sql.index("legacy AS")])
-    assert seeded == ["20221208132122", "20221215195500", "20221215195800", "20221215195900"]
+    assert tuple(seeded) == SEEDED_VERSIONS
+    assert tuple(re.findall(r"'(\d+)'", sql[sql.index("DELETE FROM auth.schema_migrations"):])) == SEEDED_VERSIONS
     assert set(seeded) <= set(embedded)
 
 
@@ -518,6 +520,41 @@ def test_legacy_tracker_volume_boots_gotrue_only_after_the_slice() -> None:
         assert _tracker_counts(pg) == counts
     finally:
         _remove(first, red, green, pg)
+        _docker("network", "rm", net, check=False)
+
+
+@pytest.mark.live
+@GOTRUE_TRACKER_LIVE
+def test_recorded_but_never_run_migrations_run_after_the_slice() -> None:
+    """#2462: before #991, 03b recorded four migrations that nothing had run."""
+    token = uuid.uuid4().hex[:10]
+    net, pg = f"atlas-gotrue-unrun-net-{token}", f"atlas-gotrue-unrun-pg-{token}"
+    first, second = f"atlas-gotrue-unrun-first-{token}", f"atlas-gotrue-unrun-second-{token}"
+    column = ("SELECT count(*) FROM information_schema.columns "
+              "WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'email'")
+    recorded = ", ".join(f"('{v}')" for v in SEEDED_VERSIONS)
+    _docker("network", "create", net)
+    try:
+        _start_postgres(pg, net)
+        _run_init_chain(pg)
+        _psql(pg, f"INSERT INTO auth.schema_migrations (version) VALUES {recorded}")
+        healthy, logs = _start_gotrue(first, net)
+        assert healthy, logs[-2000:]  # GoTrue skips them and looks healthy
+        assert _psql(pg, column) == "0"
+        _remove(first)
+
+        _run_init_chain(pg)
+        healthy, logs = _start_gotrue(second, net)
+        assert healthy, logs[-2000:]
+        assert f'"count":{len(SEEDED_VERSIONS)}' in logs
+        assert _psql(pg, column) == "1"
+
+        # A repaired volume keeps its records.
+        counts = _tracker_counts(pg)
+        _run_init_chain(pg)
+        assert _tracker_counts(pg) == counts
+    finally:
+        _remove(first, second, pg)
         _docker("network", "rm", net, check=False)
 
 

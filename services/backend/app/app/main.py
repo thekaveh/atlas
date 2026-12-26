@@ -1565,7 +1565,7 @@ async def submit_rag_ingestion(request: RagIngestionRequest, async_job: bool = T
     run_task = asyncio.create_task(service.run(record.id))
     try:
         final = await _join_owned_task(run_task, cancellation_seen)
-    except CollectionPublicationBusy:
+    except CollectionPublicationBusy as busy:
         # This attempt ran until a collection guard refused it; it did not
         # return an existing job.
         latest = await _latest_rag_record(service, record.id, cancellation_seen)
@@ -1573,7 +1573,7 @@ async def submit_rag_ingestion(request: RagIngestionRequest, async_job: bool = T
             ingestion_id=latest.id,
             job_id=latest.dispatch_job_id,
             status=latest.status,
-            message="RAG ingestion is waiting for collection publication; resubmit to retry.",
+            message=f"RAG ingestion is waiting for {busy.waiting_for}; resubmit to retry.",
         )
     except IngestionExecutionBusy:
         latest = await _latest_rag_record(service, record.id, cancellation_seen)
