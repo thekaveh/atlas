@@ -36,6 +36,8 @@ def test_chonkie_dependency_is_limited_to_backend_and_jupyterhub_surfaces() -> N
         "services/backend/app/app/requirements.txt",
         "services/backend/app/app/requirements-locked.txt",
         "services/backend/app/app/requirements-test-locked.txt",
+        "services/backend/app/app/requirements-core.txt",
+        "services/backend/app/app/requirements-core-locked.txt",
         "services/jupyterhub/build/requirements.txt",
         "services/jupyterhub/build/requirements-locked.txt",
     }

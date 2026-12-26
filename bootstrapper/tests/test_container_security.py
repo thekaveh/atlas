@@ -1281,8 +1281,12 @@ def test_fleet_exceptions_stay_scoped_to_their_owning_images() -> None:
         ("CVE-2026-102278", (npm_vendored + "brace-expansion/package.json",)),
         ("CVE-2026-19534", (npm_vendored + "undici/package.json",)),
     }
-    brace = tuple(f"pkg:npm/brace-expansion@{v}" for v in ("2.0.1", "2.0.2", "5.0.4", "5.0.5", "5.0.7", "5.0.9"))
-    undici = tuple(f"pkg:npm/undici@{v}" for v in ("6.25.0", "6.27.0", "6.28.0"))
+    brace, undici = (
+        tuple(f"pkg:npm/{package}@{version}" for version in versions) for package, versions in (
+            ("brace-expansion", ("2.0.1", "2.0.2", "5.0.4", "5.0.5", "5.0.7", "5.0.9")),
+            ("undici", ("6.25.0", "6.27.0", "6.28.0")),
+        )
+    )
     assert {row.vulnerability_id: row.purls for row in rows if row.purls} == {
         "CVE-2026-102276": brace, "CVE-2026-102278": brace, "CVE-2026-19534": undici,
     }
