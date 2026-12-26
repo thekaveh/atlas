@@ -235,6 +235,10 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Security — unused exception rows removed (#2302).** A coverage run showed that the five `GHSA-r7wm-3cxj-wff9` rows suppress nothing. The three global-npm rows now list the exact versions they accept, so a new version surfaces.
 - **Examples — Strands Agents and local meeting notes (#2214, #1221).** `examples/strands-litellm/` calls an Atlas MCP tool through LiteLLM; the evaluation adopts it as an example. `examples/meeting-notes/` turns a recording into notes that link to the transcript. Its evaluation lists the mistakes the local models made.
 - **Docs — n8n and Langfuse through a public hostname (#2303).** Both READMEs state what was measured. The n8n editor needs a proxy that sends the `Forwarded` header. Langfuse media links name `minio:9000`, which no browser can open.
+- **Backup — every per-service database is dumped and restored (#1363).** The backup now covers the LiteLLM, Airflow, Langfuse, TrueForge, MLflow, Label Studio, Iceberg and Supavisor databases. `restore-postgres.sh` restores all of them or none; `BACKUP_RESTORE_DATABASES` limits a restore to named databases. `postgres.manifest` is now format 4, so older Atlas versions cannot restore new backups. Older backups still restore.
+- **Backup — failed runs cannot delete the last good snapshot (#1363).** Local retention counts only published sets, and it also runs after a failed backup.
+- **Backup — a young rollback volume is kept (#1362).** A restore keeps a rollback volume younger than `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7, 0 disables).
+- **Backup — a restore download no longer hangs (#1363).** It could stop or fail with "Interrupted system call".
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
