@@ -239,6 +239,8 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Backup — failed runs cannot delete the last good snapshot (#1363).** Local retention counts only published sets, and it also runs after a failed backup.
 - **Backup — a young rollback volume is kept (#1362).** A restore keeps a rollback volume younger than `BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS` (default 7, 0 disables). It also names missing images before it starts.
 - **Backup — a restore download no longer hangs (#1363).** It could stop or fail with "Interrupted system call".
+- **Research — microsandbox evaluated as a sandbox for agent code (#1215).** With `--no-net` it blocked every attempt of `examples/sandbox-eval/hostile_fixture.py` on macOS. The result is GO with conditions. Atlas still enables no code tool.
+- **Docs — desk check of open_deep_research (#2270).** It can reach SearXNG through the MCP server without a patch. The live comparison is still open.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
