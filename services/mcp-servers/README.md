@@ -67,8 +67,9 @@ The pinned SDK supports MCP specification revision `2026-07-28` and the older re
 | Stateless transport | No `mcp-session-id`; `tools/list` works without one | Pass |
 | A call to an unknown tool | An error result | Pass |
 | `notifications/cancelled` | HTTP 202 | Pass |
-| Client: TrueForge `0.2.0-8b1d98e` | Lists the tools and calls `searxng_web_search` | Pass (2026-12-25) |
-| Client: MCP Inspector CLI 2.20.0 | Lists the tools | Pass (2026-12-25) |
+| Client: TrueForge `0.2.0-8b1d98e` | Lists the tools and calls `searxng_web_search` | Pass (2026-12-26) |
+| Client: MCP Inspector CLI 2.21.0 | Lists the tools | Pass (2026-12-26) |
+| Client: LiteLLM `v1.84.0` | Lists the tools and calls `postgres_query` | Pass (2026-12-26) |
 
 #### 4.1.1. Upgrade checklist
 
