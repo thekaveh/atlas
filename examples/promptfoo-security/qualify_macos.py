@@ -28,6 +28,11 @@ def arguments():
     args = parser.parse_args()
     if any(not Path(value).is_absolute() for value in vars(args).values()):
         parser.error("all four inputs must be absolute paths")
+    # Seatbelt denies realpath() on a path with a symlink in it, such as /var (#2314).
+    for name in ("python", "install_root", "output_base"):
+        parent = Path(getattr(args, name)).absolute().parent
+        if parent.resolve(strict=True) != parent:
+            parser.error("--" + name.replace("_", "-") + " must not have a symlinked ancestor")
     return args
 
 

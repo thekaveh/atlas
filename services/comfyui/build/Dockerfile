@@ -76,18 +76,25 @@ RUN curl -fsSL -o /tmp/uv.tar.gz "https://github.com/astral-sh/uv/releases/downl
     fi \
  && rm -rf /root/.cache/uv
 
-# Stage 3 (#2108 residual): the AI-Dock api, jupyter, python_310 and serviceportal venvs stay on
-# Python 3.10 and install from their audited locks. Trivy flagged tornado, starlette, aiohttp,
-# anyio, h11, the Jupyter server and notebook stack, python-multipart, setuptools, urllib3,
-# jupyter_core, idna, pygments and jinja2 in them. Each lock header lists the advisories it
-# leaves open and why: tornado and soupsieve fixes need Python 3.11, and the portal's starlette
-# stays below 1.0 because its templates break on 1.x. Each venv gets a pip.conf that constrains
-# boot-time pip installs to its own lock, and every venv must pass pip check at build time.
+# Stage 3 (#2108 residual): the AI-Dock api, jupyter, python_310 and serviceportal venvs
+# install from their audited locks. The first three are recreated on Python 3.11.15 (#2168),
+# because the tornado and soupsieve fixes need it; serviceportal stays on Python 3.10.
+# Trivy flagged tornado, starlette, aiohttp, anyio, h11, the Jupyter server and notebook
+# stack, python-multipart, setuptools, urllib3, jupyter_core, idna, pygments and jinja2 in
+# them. The serviceportal lock header lists the
+# advisories it leaves open: its starlette stays below 1.0 because its templates break on 1.x.
+# The name python_310 stays, because the AI-Dock kernel spec uses that path. Each venv gets a
+# pip.conf that constrains boot-time pip installs to its own lock, and every venv must pass
+# pip check at build time.
 COPY requirements-api-locked.txt /opt/atlas/api-venv-locked.txt
 COPY requirements-jupyter-locked.txt /opt/atlas/jupyter-venv-locked.txt
 COPY requirements-python_310-locked.txt /opt/atlas/python_310-venv-locked.txt
 COPY requirements-serviceportal-locked.txt /opt/atlas/serviceportal-venv-locked.txt
 RUN set -e; \
+    for venv in api jupyter python_310; do \
+      rm -rf "/opt/environments/python/${venv}"; \
+      uv venv --seed --python "${COMFYUI_PYTHON}" "/opt/environments/python/${venv}"; \
+    done; \
     VIRTUAL_ENV=/opt/environments/python/api uv pip install --no-cache -r /opt/atlas/api-venv-locked.txt -c /opt/atlas/api-venv-locked.txt; \
     VIRTUAL_ENV=/opt/environments/python/jupyter uv pip install --no-cache -r /opt/atlas/jupyter-venv-locked.txt -c /opt/atlas/jupyter-venv-locked.txt; \
     VIRTUAL_ENV=/opt/environments/python/python_310 uv pip install --no-cache -r /opt/atlas/python_310-venv-locked.txt -c /opt/atlas/python_310-venv-locked.txt; \

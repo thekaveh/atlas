@@ -34,6 +34,25 @@ _QUALIFIER = _recipe_module("qualify_macos")
 _REASON = "OWNERSHIP_AND_EFFECTS vulnerable-foreign"
 
 
+def _qualifier_arguments(monkeypatch, root):
+    values = {"--node": root / "node", "--python": root / "auth" / "python",
+              "--install-root": root / "npm", "--output-base": root / "run"}
+    argv = [item for name, path in values.items() for item in (name, str(path))]
+    monkeypatch.setattr(sys, "argv", ["qualify_macos.py", *argv])
+    return _QUALIFIER.arguments()
+
+
+def test_qualifier_refuses_a_symlinked_ancestor(tmp_path, monkeypatch, capsys):
+    real = tmp_path.resolve() / "real"
+    (real / "auth").mkdir(parents=True)
+    link = tmp_path.resolve() / "link"
+    link.symlink_to(real, target_is_directory=True)
+    assert _qualifier_arguments(monkeypatch, real).output_base == str(real / "run")
+    with pytest.raises(SystemExit):
+        _qualifier_arguments(monkeypatch, link)
+    assert "--python must not have a symlinked ancestor" in capsys.readouterr().err
+
+
 class BudgetTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
