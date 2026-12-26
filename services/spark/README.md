@@ -109,6 +109,8 @@ The advanced smoke is an opt-in check for the `data-eng` and `all` tracks. It ad
 - Structured Streaming from `s3a://landing/` into Iceberg, with checkpoints under `s3a://checkpoints/`;
 - maintenance calls such as `rewrite_data_files`, `expire_snapshots`, and `remove_orphan_files`.
 
+Per-surface results are in [the smoke contract](../../docs/operations/iceberg-advanced-smoke.md).
+
 After a successful run the script drops both tables with their files. It also deletes `atlas-smoke-advanced-json/` in the landing and checkpoints buckets.
 
 See
