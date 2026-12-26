@@ -1,8 +1,6 @@
-# Python 3.10.12 lock for the AI-Dock api venv (/opt/environments/python/api), #2108 residual.
+# Python 3.11.15 lock for the AI-Dock api venv (/opt/environments/python/api), #2108 residual.
 # Consumer: comfyui_api_wrapper (uvicorn main:app on 127.0.0.1:38188, supervisor-comfyui-api-wrapper.sh).
-# Resolved with uv 0.11.19 for linux/x86_64, Python 3.10. Installed by services/comfyui/build/Dockerfile stage 3.
-# Open advisories, fixed only in Python 3.11+ releases (no 3.10 install exists): tornado 6.5.10 has
-#   CVE-2026-116577, CVE-2026-115927, CVE-2026-116578 (fix 6.6) and CVE-2026-126347 (fix 6.6.1).
+# Resolved with uv 0.11.19 for linux/x86_64, Python 3.11.15. Installed by services/comfyui/build/Dockerfile stage 3.
 aiobotocore==2.15.2
 aiocache==0.12.3
 aiofiles==24.1.0
@@ -60,7 +58,7 @@ six==1.16.0
 sniffio==1.3.1
 stack-data==0.6.3
 starlette==1.3.1
-tornado==6.5.10
+tornado==6.6.1
 traitlets==5.14.3
 typing-extensions==4.12.2
 typing-inspection==0.4.2

@@ -245,6 +245,8 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Backend — opt-in core build (#1041).** `BACKEND_PACKS=core` builds the Backend and Celery worker images without Ray, Ragas, transformers and scikit-learn. `/api/ray/*` and `/api/rag/evaluate` then answer 503. `full` stays the default and needs no action.
 - **CI — the core Backend image is built, checked and scanned (#2288).** `.github/local-build-contexts.txt` takes an optional third field with one build argument. The Backend README lists the sizes of both variants.
 - **Backend — opt-in image mode for production (#1042).** `BACKEND_CODE_MODE=image` builds the code, one plugin root and its requirements into the image. No host code is mounted and startup runs no `pip`. A pin that conflicts with the Backend lock fails the build. `bind` stays the default.
+- **ComfyUI side environments (#2168).** The AI-Dock `api`, `jupyter` and `python_310` environments run Python 3.11.15, with tornado 6.6.1 and soupsieve 4.1.3. Their three audit exceptions are gone. `serviceportal` stays on Python 3.10.
+- **Iceberg maintenance results (#2310).** `docs/operations/iceberg-advanced-smoke.md` records the live result of each maintenance procedure on Spark Connect, Zeppelin and notebook 12. All pass with `SparkCatalog`; `remove_orphan_files` ran as a dry run.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
