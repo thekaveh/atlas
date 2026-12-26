@@ -328,6 +328,33 @@ Generated Backend key-auth explicitly sets `key_names: [apikey]` and `key_in_que
 
 `plugin_manifest_version` is a fixed contract version, currently `1`. A manifest with another version is not loaded (status `error`), not misread. The canonical schema is `bootstrapper/schemas/plugin.schema.json`.
 
+### 8.3. Image mode: plugins built into the Backend image
+
+By default (`BACKEND_CODE_MODE=bind`) the Backend runs the host source and installs plugin requirements at each start. For production, image mode builds the code, the plugins and their requirements into a local image. Startup then runs no `pip` and needs no package index.
+
+```yaml
+# atlas.consumer.yml
+env:
+  values:
+    BACKEND_CODE_MODE: image
+backend_plugins:
+  - ./my-plugins
+```
+
+`./start.sh --consumer <manifest>` then adds the overlay `services/backend/compose.image.yml` and builds the image. No registry is involved.
+
+- **One root.** Image mode supports one plugin root. No root, several roots or a missing directory stops the start with an error.
+- **Requirements.** The build installs the root's `requirements.txt` and each `<directory>/requirements.txt` in one resolution. The Backend lock constrains it. A pin that conflicts with that lock or with another plugin fails the build, and the output names the packages. In `bind` mode the same pin can shadow the Backend's version instead.
+- **Reproducible builds.** Pin every plugin requirement with `==`, including indirect ones. An open version range can resolve differently at a later build.
+- **Lock.** The image lists every installed package in `/opt/atlas-plugins.lock`. `GET /version` returns the hash of that file as `plugin_lock_sha256`, and `code_mode: image`.
+- **Changes.** A changed file in the plugin root, or a new Atlas commit, rebuilds the image at the next `./start.sh`. A container restart keeps the built code.
+- **Plugin mounts.** Image mode loads plugins only from `/opt/atlas-plugins` in the image. An overlay that binds the root at `/app/plugins` or sets `BACKEND_PLUGINS_DIR` has no effect, so one overlay works in both modes. Other mounts in your overlays still apply.
+- **Image contents.** The whole root is copied into the image. List secrets and other files to leave out in a `.dockerignore` in that root.
+- **Celery worker.** The worker also runs the code in its image. It loads no plugins.
+- **Compose version.** Image mode needs a Compose release that supports the `!override` tag. It was tested with 5.7.0.
+
+A bare `docker compose` command leaves out the overlay, so the container falls back to the code bind. Always use `./start.sh`.
+
 ---
 
 ## 9. `litellm_models`

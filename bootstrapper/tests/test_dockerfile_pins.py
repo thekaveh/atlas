@@ -83,14 +83,18 @@ def _resolve_variables(value: str, defaults: dict[str, str | None]) -> str:
 
 
 def _dockerfile_images(text: str) -> list[str]:
+    """External images of every FROM: not `scratch`, not an earlier build stage."""
     defaults: dict[str, str | None] = {}
+    stages = {"scratch"}
     images: list[str] = []
     saw_from = False
     for line in text.splitlines():
         from_match = FROM_RE.match(line)
         if from_match:
             saw_from = True
-            images.append(_resolve_variables(from_match.group(1), defaults))
+            if from_match.group(1).lower() not in stages:
+                images.append(_resolve_variables(from_match.group(1), defaults))
+            stages.update(name.lower() for name in re.findall(r"(?i)\sAS\s+(\S+)", line))
             continue
         if not saw_from:
             arg_match = ARG_RE.fullmatch(line)
@@ -174,6 +178,14 @@ def test_arg_declared_after_from_is_not_available_to_from() -> None:
 
     with pytest.raises(AssertionError, match="no checked-in default"):
         _assert_pinned_images(source, Path("Dockerfile"))
+
+
+def test_only_scratch_and_earlier_stages_are_exempt_from_the_pin() -> None:
+    stages = "FROM scratch AS plugins\nFROM python:3.12.13 AS runtime\nFROM runtime\n"
+    assert _dockerfile_images(stages) == ["python:3.12.13"]
+
+    with pytest.raises(AssertionError, match="untagged image"):
+        _assert_pinned_images("FROM later\nFROM python:3.12.13 AS later\n", Path("Dockerfile"))
 
 
 @pytest.mark.parametrize(

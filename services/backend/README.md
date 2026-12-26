@@ -399,7 +399,7 @@ curl -H "Authorization: Bearer ${BACKEND_INTERNAL_API_TOKEN}" http://localhost:$
 
 - `revision` is the Atlas commit baked in when the image was built. `./start.sh` passes it as the `ATLAS_REVISION` build argument. An image built another way reports `unknown`.
 - In `bind` mode (`code_mode`, the default), the bind-mounted code can differ from that revision.
-- `plugin_lock_sha256` is `null` until the image carries a plugin lock (#1042).
+- `plugin_lock_sha256` is `null` in `bind` mode. In `image` mode (§3.11) it is the hash of `/opt/atlas-plugins.lock`.
 
 ### 3.10. Build variants
 
@@ -435,6 +435,19 @@ docker exec <PROJECT_NAME>-backend python -m pack_smoke
 ```
 
 `--require ray,eval,ml` or `--forbid ray,eval,ml` makes the command exit 1 on a mismatch.
+
+### 3.11. Code mode
+
+`BACKEND_CODE_MODE` selects where the Backend and the Celery worker get their code. It is independent of `BACKEND_PACKS`.
+
+| Value | Code | Plugins |
+|---|---|---|
+| `bind` (default) | The host source, mounted over `/app`. | Mounted by a consumer overlay. `pip` installs their requirements at each start. |
+| `image` | The code in the image. No host code is mounted. | One root, built into the Backend image with its requirements. |
+
+Image mode needs `BACKEND_PLUGINS_DIR` to name one plugin root. `./start.sh` adds `services/backend/compose.image.yml`, builds the `with-plugins` stage of the Dockerfile and rebuilds it when a plugin file changes. `backend-data` and the other mounts stay. Rules and limits: [Consumer Manifest Reference §8.3](../../docs/reference/consumer-manifest.md#83-image-mode-plugins-built-into-the-backend-image).
+
+CI scans the Backend image without plugins. Scan your own image if you need the plugin packages covered.
 
 ## 4. Architecture & wiring
 
@@ -479,7 +492,7 @@ A disabled optional service degrades only its feature:
 - This is a per-process limit. Atlas runs one Backend container; a consumer that scales it multiplies the limit.
 - After completed result handling, the Backend attempts LangGraph thread deletion because `langgraph dev` keeps thread state in memory. Timed-out or cancelled threads remain so LangGraph's cancellation can find the run.
 
-**Network and mounts.** Upstream calls use Docker DNS on `backend-network`. Localhost-sourced services, such as a host ComfyUI, are reached through `host.docker.internal`. Host mounts: `./app/app` (source and plugins) and `volumes/comfyui` (read-only ComfyUI manifest).
+**Network and mounts.** Upstream calls use Docker DNS on `backend-network`. Localhost-sourced services, such as a host ComfyUI, are reached through `host.docker.internal`. Host mounts in `bind` mode: `./app/app` (source and plugins) and `volumes/comfyui` (read-only ComfyUI manifest).
 
 **Init container:** none. One-time setup (DB migrations) is done by `supabase-db-init`, which runs the SQL scripts in `services/supabase/db/scripts/`.
 
@@ -561,7 +574,7 @@ Redis guards have no TTL and outlive ordinary job retention. Atlas enables AOF w
 - Runtime dependencies are in `services/backend/app/app/requirements.txt`. Test dependencies are in `requirements-dev.txt` in the same directory; only test environments install them.
 - `requirements-core.txt` repeats `requirements.txt` without the four packs of §3.10. Change both files and both locks together; `tests/test_pack_split.py` fails when they differ in anything else.
 - The Backend test suite is in `services/backend/app/app/tests/`. The `services-lint` job "Bootstrapper and Backend suites (with containers)" runs it.
-- Compose bind-mounts `./app/app` onto `/app`, so you edit the source in place. To apply a change, recreate the Backend.
+- In `bind` mode (§3.11), Compose bind-mounts `./app/app` onto `/app`, so you edit the source in place. To apply a change, recreate the Backend.
 
 Use this command only without consumer manifests or overlays, and with literal Redis credentials in `.env`.
 Redis shell overrides must be unset.

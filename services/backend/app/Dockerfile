@@ -1,7 +1,12 @@
 # Fallback mirrors BACKEND_IMAGE in service.yml — compose overrides via
 # build.args; CI build-validation builds with this default, so keep in sync.
 ARG BASE_IMAGE=${BACKEND_IMAGE:-python:3.12.14-bookworm@sha256:581429e3df12d76e6af4be5ab7d0e7fc2013eb57dc23d2de691411c8efdbb970}
-FROM ${BASE_IMAGE}
+
+# Empty by default. BACKEND_CODE_MODE=image replaces this stage with the
+# consumer's plugin root, passed as the named build context `plugins` (#1042).
+FROM scratch AS plugins
+
+FROM ${BASE_IMAGE} AS runtime
 
 WORKDIR /app
 
@@ -110,3 +115,27 @@ EXPOSE 8000
 # container recreate — not a hot reload — is the correct pickup path.
 ENTRYPOINT ["/usr/local/bin/configure-backend.sh"]
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# BACKEND_CODE_MODE=image: the plugin root and its requirements are part of the
+# image, so startup runs no pip. The Backend lock constrains the plugins; a
+# conflicting pin fails the build. The lock file lists what was installed.
+FROM runtime AS with-plugins
+USER root
+COPY --from=plugins / /opt/atlas-plugins/
+RUN for file in /opt/atlas-plugins/requirements.txt /opt/atlas-plugins/*/requirements.txt; do \
+      if [ -f "$file" ]; then echo "-r $file" >> /tmp/plugin-requirements.txt; fi; \
+    done && \
+    if [ -f /tmp/plugin-requirements.txt ]; then \
+      pip install --no-cache-dir uv==0.11.19 && \
+      uv pip install --system --no-cache-dir \
+        -r /tmp/plugin-requirements.txt -c requirements-locked.txt && \
+      pip uninstall --yes uv && \
+      rm /tmp/plugin-requirements.txt; \
+    fi && \
+    chmod -R a+rX /opt/atlas-plugins && \
+    pip freeze --all > /opt/atlas-plugins.lock
+ENV BACKEND_CODE_MODE=image
+USER appuser
+
+# The default target: the image without plugins.
+FROM runtime
