@@ -1,6 +1,6 @@
 # MCP SDK 2 and FastMCP 4 evaluation
 
-Status: complete, 2026-12-26 (#2297). No pin changed.
+Status: complete, 2026-12-26 (#2297). The upgrade followed in #2466.
 
 ## 1. Question
 

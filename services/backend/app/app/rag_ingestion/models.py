@@ -168,6 +168,10 @@ class IngestionError:
     body: Optional[str] = None
 
 
+# The record is rewritten after every phase, so its file list stays bounded.
+MAX_RECORDED_FILES = 1000
+
+
 class PhaseFatal(RuntimeError):
     """A phase failure that aborts the remaining phases and fails the job (a
     capability ``on_unavailable: fail`` target, or a drain timeout)."""
@@ -230,6 +234,11 @@ class IngestionRecord:
     dispatch_claimed_at: Optional[str] = None
     # None denotes legacy records without proof of their current publication.
     publication_targets: Optional[List[str]] = None
+    # Provenance (#2465). None: written by an older release, or not known yet.
+    trace_id: Optional[str] = None
+    embedding_model: Optional[str] = None
+    files: Optional[List[Dict[str, str]]] = None
+    files_truncated: Optional[bool] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -250,8 +259,9 @@ class IngestionRecord:
         phases = [PhaseRecord(**p) for p in list_field("phases")]
         payload = {k: v for k, v in data.items() if k != "phases"}
         payload["errors"] = list_field("errors")
-        if payload.get("publication_targets") == {}:
-            payload["publication_targets"] = []
+        for name in ("publication_targets", "files"):
+            if payload.get(name) == {}:
+                payload[name] = []
         snapshot = payload.get("profile_snapshot")
         if isinstance(snapshot, dict):
             # The snapshot's list fields lose their shape the same way.
@@ -352,3 +362,8 @@ class RagIngestionRecordResponse(BaseModel):
     cancel_requested: bool = False
     dispatch_state: str = DISPATCH_PREPARED
     dispatch_job_id: Optional[str] = None
+    trace_id: Optional[str] = None
+    embedding_model: Optional[str] = None
+    # Name and SHA-256 of each source file, at most MAX_RECORDED_FILES of them.
+    files: Optional[List[Dict[str, str]]] = None
+    files_truncated: Optional[bool] = None
