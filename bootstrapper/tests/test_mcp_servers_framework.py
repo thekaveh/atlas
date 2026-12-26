@@ -1,4 +1,4 @@
-"""Framework-level tests for the Curated MCP runtime on standalone FastMCP 3 (#598).
+"""Framework-level tests for the Curated MCP runtime on standalone FastMCP 4 (#598).
 
 These exercise the *real* FastMCP framework — the in-memory ``Client``, the
 Streamable HTTP transport at ``/mcp``, and the Host/Origin guard — rather than
@@ -93,7 +93,7 @@ def test_inmemory_client_lists_exactly_the_four_tools_with_schemas() -> None:
     for name, expected in EXPECTED_TOOLS.items():
         tool = by_name[name]
         assert tool.description == expected["desc"], name
-        props = set((tool.inputSchema or {}).get("properties", {}))
+        props = set((tool.input_schema or {}).get("properties", {}))
         assert props == expected["props"], name
 
 
@@ -438,9 +438,9 @@ def test_curated_notebook_executes_every_cell_over_real_streamable_http(
     assert captured["timeout"] == 15
     search_tool = namespace["MCP_TOOLS"]["searxng_web_search"]
     assert search_tool.name == "searxng_web_search"
-    assert search_tool.inputSchema["properties"]["query"]["type"] == "string"
-    assert search_tool.inputSchema["properties"]["limit"]["default"] is None
-    assert search_tool.inputSchema["required"] == ["query"]
+    assert search_tool.input_schema["properties"]["query"]["type"] == "string"
+    assert search_tool.input_schema["properties"]["limit"]["default"] is None
+    assert search_tool.input_schema["required"] == ["query"]
 
 
 def test_curated_notebook_disabled_mode_executes_every_cell_without_network(
@@ -596,7 +596,7 @@ def _parse_jsonrpc(response):
 
 
 def test_streamable_http_smoke_initialize_list_and_call(monkeypatch) -> None:
-    import httpx
+    import httpx2 as httpx
 
     srv = _runtime_module()
     import requests
@@ -678,7 +678,7 @@ _MCP_HEADERS = {
 
 async def _initialize_statuses(app, header_sets):
     """POST ``initialize`` once per extra-header set; return each status code."""
-    import httpx
+    import httpx2 as httpx
 
     codes = []
     async with app.router.lifespan_context(app):
@@ -691,7 +691,7 @@ async def _initialize_statuses(app, header_sets):
 
 
 async def _post_mcp(app, body, headers=None):
-    import httpx
+    import httpx2 as httpx
 
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
@@ -718,6 +718,23 @@ def test_conformance_supported_revision(revision):
     response = _probe(_initialize(revision), {"MCP-Protocol-Version": revision})
     assert response.status_code == 200
     assert _parse_jsonrpc(response)["result"]["protocolVersion"] == revision
+
+
+def test_conformance_revision_2026_07_28():
+    """This revision has no ``initialize``: each request names its version in ``_meta``."""
+    revision, prefix = "2026-07-28", "io.modelcontextprotocol/"
+    headers = {"MCP-Protocol-Version": revision, "Mcp-Method": "tools/list"}
+    meta = {
+        f"{prefix}protocolVersion": revision,
+        f"{prefix}clientInfo": {"name": "t", "version": "1"},
+        f"{prefix}clientCapabilities": {},
+    }
+    listed = _probe({**_TOOLS_LIST, "params": {"_meta": meta}}, headers)
+    assert listed.status_code == 200
+    assert "mcp-session-id" not in listed.headers
+    tools = _parse_jsonrpc(listed)["result"]["tools"]
+    assert {tool["name"] for tool in tools} == set(EXPECTED_TOOLS)
+    assert _probe(_TOOLS_LIST, headers).status_code == 400
 
 
 def test_conformance_unsupported_revision():

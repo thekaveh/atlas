@@ -6,7 +6,7 @@ The Curated MCP Servers service exposes the first Atlas Model Context Protocol t
 
 This is not a generic one-server-per-service pattern. The package starts with tools that are useful across Open WebUI, Hermes, and future agent workflows. Its query filters and routing hints bound common requests but are not a least-privilege security boundary.
 
-The runtime uses the standalone **FastMCP 3** framework (`fastmcp==3.4.10`), pinned exactly to control the framework version. It serves Streamable HTTP at `/mcp`.
+The runtime uses the standalone **FastMCP 4** framework (`fastmcp==4.2.11`), pinned exactly to control the framework version. It serves Streamable HTTP at `/mcp`.
 
 ## 2. Access
 
@@ -41,9 +41,9 @@ The runtime uses the standalone **FastMCP 3** framework (`fastmcp==3.4.10`), pin
 - Neo4j through `NEO4J_URI`
 - SearXNG through `http://searxng:8080`
 
-The runtime serves Streamable HTTP (stateless, JSON responses) at `/mcp` on container port `8000`, published to loopback (`127.0.0.1`) on the host. Transport settings live on FastMCP 3's `run(transport="http", …)` call, not the constructor.
+The runtime serves Streamable HTTP (stateless, JSON responses) at `/mcp` on container port `8000`, published to loopback (`127.0.0.1`) on the host. Transport settings live on FastMCP 4's `run(transport="http", …)` call, not the constructor.
 
-FastMCP 3's **Host/Origin protection** is on. Host matching strips the port and accepts loopback forms (`127.0.0.1`, `localhost`, `::1`), `mcp-servers` and `mcp.localhost`. FastMCP also accepts the local server address of each connection; under uvicorn, that is the container IP that accepted it. An unspecified address (`0.0.0.0` or `::`) is never added. Other Host values return `421`.
+FastMCP 4's **Host/Origin protection** is on. Host matching strips the port and accepts loopback forms (`127.0.0.1`, `localhost`, `::1`), `mcp-servers` and `mcp.localhost`. FastMCP also accepts the local server address of each connection; under uvicorn, that is the container IP that accepted it. An unspecified address (`0.0.0.0` or `::`) is never added. Other Host values return `421`.
 
 A missing Origin is permitted. Otherwise, Origin must match the request's scheme, hostname and port. Loopback-to-loopback origins are also accepted across hostnames and ports. Other Origins return `403`.
 
@@ -55,12 +55,13 @@ MetaMCP, Docker MCP Gateway, and `mcpo` remain later or conditional tools. MetaM
 
 ### 4.1. Compatibility matrix
 
-Atlas pins MCP specification revision `2025-11-25`, the newest one that the pinned SDK supports. The pinned SDK cannot negotiate `2026-07-28`; that needs a major SDK upgrade (#2297). The probes run in CI, in `bootstrapper/tests/test_mcp_servers_framework.py` (`-k conformance`).
+The pinned SDK supports MCP specification revision `2026-07-28` and the older revisions below. A client that uses `initialize` gets at most `2025-11-25`, because `2026-07-28` has no `initialize` (#2466). The probes run in CI, in `bootstrapper/tests/test_mcp_servers_framework.py` (`-k conformance`).
 
 | Item | Expected by the specification | Result |
 |---|---|---|
-| Server SDK | | `fastmcp==3.4.10`, `mcp==1.30.0` |
+| Server SDK | | `fastmcp==4.2.11`, `mcp==2.4.1` |
 | Revisions `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` | `initialize` answers with the same revision | Pass |
+| Revision `2026-07-28` | `tools/list` works with the version and client capabilities in `_meta` and no `initialize`; without `_meta`, HTTP 400 | Pass |
 | An unknown revision in `initialize` | The server answers with a revision that it supports | Pass |
 | An unknown `MCP-Protocol-Version` header | HTTP 400 | Pass |
 | Stateless transport | No `mcp-session-id`; `tools/list` works without one | Pass |
@@ -119,7 +120,7 @@ Support tier: **experimental** — Capability contract declared; no cited cold-s
 - Prompt-injection risk: treat database rows and web search results as untrusted tool output.
 - Rate and size limits: use `MCP_POSTGRES_MAX_ROWS`, `MCP_NEO4J_MAX_ROWS`, `MCP_SEARXNG_MAX_RESULTS`, and `MCP_TOOL_TIMEOUT_SECONDS` instead of unbounded queries.
 - Host/Origin boundary: see §4. The check defends against DNS rebinding; it is not authentication. All `backend-network` containers bypass Kong's Basic Auth/ACL policy.
-- Framework pinning: `fastmcp==3.4.10` and `mcp==1.30.0` are pinned exactly, because FastMCP permits breaking changes in minor releases. The image build runs `pip check`. Bump both together. Before upgrading, re-run `bootstrapper/tests/test_mcp_servers_framework.py`; it exercises the real FastMCP client, the `/mcp` transport and the Host/Origin guard.
+- Framework pinning: `fastmcp==4.2.11` and `mcp==2.4.1` are pinned exactly, because FastMCP permits breaking changes in minor releases. The image build runs `pip check`. Bump both together. Before upgrading, re-run `bootstrapper/tests/test_mcp_servers_framework.py`; it exercises the real FastMCP client, the `/mcp` transport and the Host/Origin guard.
 
 For a local Backend ownership exercise, see the [optional authorization recipe](../../docs/development.md#6-optional-local-authorization-evaluation). Its synthetic cases do not establish per-consumer MCP authorization or tenant isolation.
 

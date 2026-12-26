@@ -177,4 +177,4 @@ nltk>=3.10.4  # SentimentIntensityAnalyzer; VADER is integrity-locked by nlp-ass
 spacy  # tokenizer + lemmatizer; model integrity-locked by nlp-model-requirements.txt and nlp-assets.toml
 torchao>=0.17  # transitive via nnx.quantize_int8 + nnx.qat_train_step_factory — quantization-mnist notebook
 prettytable  # nnx Utils.print_table renderer — used by 14 of 29 notebooks
-fastmcp==3.4.10  # MCP client toolkit — matches services/mcp-servers runtime (#598, #600)
+fastmcp==4.2.11  # MCP client toolkit — matches services/mcp-servers runtime (#598, #600)

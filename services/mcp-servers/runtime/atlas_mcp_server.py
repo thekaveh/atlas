@@ -10,7 +10,7 @@ except ImportError:  # pragma: no cover - lets guard tests run without runtime d
     FastMCP = None  # type: ignore[assignment]
 
 
-# Streamable HTTP path and the Host allowlist for FastMCP 3's host/origin
+# Streamable HTTP path and the Host allowlist for FastMCP 4's host/origin
 # protection. Direct loopback forms (127.0.0.1 / localhost / ::1) are always
 # permitted by FastMCP; Atlas additionally reaches this runtime by the Compose
 # service hostname (`mcp-servers`, in-network DNS) and the Kong route hostname
@@ -398,7 +398,7 @@ def searxng_web_search(query: str, limit: int | None = None) -> dict[str, Any]:
 def build_server():
     if FastMCP is None:
         raise RuntimeError("fastmcp package is not installed.")
-    # FastMCP 3: transport settings (host/port/path/stateless/json) belong to
+    # FastMCP 4: transport settings (host/port/path/stateless/json) belong to
     # run()/http_app(), not the constructor.
     mcp = FastMCP("Atlas Curated MCP Servers")
     mcp.tool(description="Run a bounded, read-only SQL query against Atlas Postgres.")(postgres_query)
@@ -410,7 +410,7 @@ def build_server():
 
 def run_server(mcp=None) -> None:
     """Serve over Streamable HTTP with the same `/mcp`, stateless, JSON-response
-    behavior as before, now via FastMCP 3's `run()` transport API plus explicit
+    behavior as before, now via FastMCP 4's `run()` transport API plus explicit
     Host/Origin protection (Kong Basic Auth + ACL remain the external boundary)."""
     (mcp or build_server()).run(
         transport="http",

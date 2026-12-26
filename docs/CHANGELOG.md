@@ -250,6 +250,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Promptfoo recipe on macOS (#2314).** The setup uses the physical path of the temporary directory, and the qualifier refuses a path with a symlinked parent. The sandbox denied `realpath()` below `/var`.
 - **Run provenance prototype (#2294).** `docs/research/evaluations/run-provenance.md` section 8 shows a run record for one real ingestion and one real image, with a repeat of each.
 - **MCP SDK 2 evaluated (#2297).** `docs/research/evaluations/mcp-sdk-2.md` records a PASS for `mcp` 2.4.1 with `fastmcp` 4.2.11, including protocol revision `2026-07-28`. No pin changed.
+- **Curated MCP server and JupyterHub client on FastMCP 4 (#2466).** The pins move from `fastmcp` 3.4.10 with `mcp` 1.30.0 to 4.2.11 with 2.4.1. The server now also speaks MCP revision `2026-07-28`; older clients still get `2025-11-25`. In your own notebooks, use `tool.input_schema`; `tool.inputSchema` now gives a deprecation warning. Rebuild both images.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 
