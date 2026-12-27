@@ -118,7 +118,7 @@ jobs:
           # digest (services/backup/init/Dockerfile, #1288), and its entrypoint
           # verifies that binary's SHA-256, so the integration tests run the
           # pinned client straight from here; nothing else is provisioned.
-          timeout 5m docker pull pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
+          timeout 5m docker pull pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080
           timeout 5m docker pull neo4j:5.26.31
           # The previous release: the live drill restores its dump into 5.26.31 (#1312).
           timeout 5m docker pull neo4j:5.26.30
@@ -318,7 +318,7 @@ jobs:
           # digest (services/backup/init/Dockerfile, #1288), and its entrypoint
           # verifies that binary's SHA-256, so the integration tests run the
           # pinned client straight from here; nothing else is provisioned.
-          timeout 5m docker pull pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
+          timeout 5m docker pull pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080
           timeout 5m docker pull neo4j:5.26.31
           # The previous release: the live drill restores its dump into 5.26.31 (#1312).
           timeout 5m docker pull neo4j:5.26.30

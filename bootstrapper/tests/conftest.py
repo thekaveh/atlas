@@ -243,7 +243,7 @@ def full_manifest_dict():
             "images": [
                 {
                     "var": "LLM_PROVIDER_IMAGE",
-                    "default": "ollama/ollama:0.30.11",
+                    "default": "ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d",
                     "container": "ollama",
                     "notes": "Used for container-cpu and container-gpu sources.",
                 },

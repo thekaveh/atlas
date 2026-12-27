@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 from contextlib import suppress
+from functools import lru_cache
 import errno
 import glob as _glob
 import re
@@ -245,6 +246,58 @@ def decode_env_value(raw: str) -> str:
     return value
 
 
+# The shipped template. Its `${...}` lines are Atlas defaults, not user input.
+_SHIPPED_TEMPLATE = Path(__file__).resolve().parents[2] / ".env.example"
+# (origin, file version, key, value) of each reference already reported.
+_REPORTED_REFERENCES: set[tuple] = set()
+
+
+@lru_cache(maxsize=8)
+def _template_values(template: Path) -> dict[str, str]:
+    """Decode the template's assignments without warnings. Empty if unreadable."""
+    try:
+        text = template.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):
+        return {}
+    values: dict[str, str] = {}
+    for line in env_lines(text):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        key, separator, raw = re.sub(r'^export[ \t]+', '', stripped).partition("=")
+        if separator and key.strip():
+            try:
+                values[key.strip()] = decode_env_value(raw)
+            except ValueError:
+                continue
+    return values
+
+
+def _origin_file_version(origin: str) -> tuple[int, int, int] | None:
+    """Identity of the file named by `path:line` (or `path`), as it is now."""
+    head, separator, tail = origin.rpartition(":")
+    path = head if separator and tail.isdigit() else origin
+    try:
+        info = os.stat(path)
+    except OSError:
+        return None
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+def _report_reference_once(origin: str, key: str, value: str) -> None:
+    """Warn about a `${...}` value once per version of the file it came from."""
+    marker = (origin, _origin_file_version(origin), key, value)
+    if marker in _REPORTED_REFERENCES:
+        return
+    _REPORTED_REFERENCES.add(marker)
+    print(
+        f"WARNING: {origin}: {key}: Atlas preserves this reference; "
+        "Compose expands it. For a literal reference, set a single-quoted "
+        "value directly in the active .env.",
+        file=sys.stderr,
+    )
+
+
 def decode_env_assignment(line: str, *, origin: str) -> tuple[str, str] | None:
     """Read the supported assignment subset, with value-free diagnostics."""
     line = line.strip()
@@ -262,14 +315,12 @@ def decode_env_assignment(line: str, *, origin: str) -> tuple[str, str] | None:
         value = decode_env_value(raw)
     except ValueError as exc:
         raise ValueError(f"{origin}: {key}: {exc}") from None
-    # Generated endpoint references deliberately remain raw.
+    # Generated endpoint references deliberately remain raw. A value equal to
+    # the shipped template is an Atlas default and stays silent; a changed one
+    # warns once per version of its file, not on every read.
     if not raw.lstrip().startswith("'") and "${" in value:
-        print(
-            f"WARNING: {origin}: {key}: Atlas preserves this reference; "
-            "Compose expands it. For a literal reference, set a single-quoted "
-            "value directly in the active .env.",
-            file=sys.stderr,
-        )
+        if _template_values(_SHIPPED_TEMPLATE).get(key) != value:
+            _report_reference_once(origin, key, value)
     return key, value
 
 

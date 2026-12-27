@@ -46,7 +46,7 @@ Runtime image: `${PROJECT_NAME}-backup:local`. Compose builds it from the digest
 
 - The base's PostgreSQL major must be equal to or higher than the `supabase-db` server (17.x). Otherwise `pg_dump` aborts on the server-version mismatch.
 - The Dockerfile applies Alpine's published package updates at build time, because the pinned base lags them and the final-image scan gate reports that. It then requires `openssl>=3.5.9-r1`, which the newest published OpenSSL satisfies, and installs `curl=8.23.0-r0`. It also deletes `gosu`, which only the Postgres server entrypoint uses.
-- The image also contains the checksum-pinned MinIO client `mc` `RELEASE.2026-09-16T00-00-00Z` from the maintained [pgsty/mc](https://github.com/pgsty/mc) fork. §4 (**Client binaries**) describes how the entrypoint verifies it.
+- The image also contains the checksum-pinned MinIO client `mc` `RELEASE.2026-12-16T00-00-00Z` from the maintained [pgsty/mc](https://github.com/pgsty/mc) fork. §4 (**Client binaries**) describes how the entrypoint verifies it.
 - The runner never mounts the live Neo4j or Weaviate data volumes.
 
 Scripts live under `services/backup/init/scripts/`:
@@ -404,7 +404,7 @@ Arbitrary authenticated archives generally require superuser-equivalent restore 
 
 **PostgreSQL versions.** Restore reads PostgreSQL 17 target catalogs, including libc, ICU and builtin locale-provider metadata. Backups from older supported server majors can restore into PostgreSQL 17. A backup from a newer major is rejected.
 
-**Client binaries.** `init/Dockerfile` copies `/usr/bin/mc` from `pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd` to `/usr/local/bin/mc`. `minio-init` runs the same image. Backup and restore never download a client.
+**Client binaries.** `init/Dockerfile` copies `/usr/bin/mc` from `pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080` to `/usr/local/bin/mc`. `minio-init` runs the same image. Backup and restore never download a client.
 
 - The shared entrypoint (`init/scripts/entrypoint.sh`) accepts only amd64 or arm64. It verifies the architecture-specific SHA-256 of the binary and `mc --version`, and fails closed.
 - A missing `mc` exits 69. A checksum or version mismatch exits 65.

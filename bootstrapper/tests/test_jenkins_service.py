@@ -179,8 +179,8 @@ def test_jenkins_dockerfile_and_plugins_are_minimal_and_pinned() -> None:
     # #1288: mc comes from the maintained pgsty fork's digest-pinned image,
     # the same one minio-init runs, never from the abandoned official release.
     assert (
-        "ARG MC_IMAGE=pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:"
-        "cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd"
+        "ARG MC_IMAGE=pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:"
+        "6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080"
     ) in dockerfile
     assert "FROM ${MC_IMAGE} AS mc" in dockerfile
     assert "COPY --from=mc /usr/bin/mc /usr/local/bin/mc" in dockerfile

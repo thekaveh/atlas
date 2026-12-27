@@ -172,7 +172,7 @@
 | BACKUP_LOCAL_ROLLBACK_RETENTION_COUNT | backup | 1 | Validated offline rollback volumes retained per database after a successful restore cutover (1-20). |
 | BACKUP_LOCAL_ROLLBACK_MIN_AGE_DAYS | backup | 7 | Days a rollback volume must exist before a later restore may prune it (0-365). 0 disables the guard. The retention count still applies. |
 | BACKUP_SCALE | backup |  | 0 (never long-running); the runner is invoked on demand via docker compose run. |
-| BACKUP_IMAGE | backup | postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24 | Digest-pinned build base for pg_dump/pg_restore; its major version must be &gt;= the supabase-db server (17.x), or pg_dump aborts. The image bakes exact OpenSSL and the pgsty mc RELEASE.2026-09-16T00-00-00Z, copied from the digest-pinned pgsty/mc image. The entrypoint verifies its checksum and version for amd64/arm64. |
+| BACKUP_IMAGE | backup | postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24 | Digest-pinned build base for pg_dump/pg_restore; its major version must be &gt;= the supabase-db server (17.x), or pg_dump aborts. The image bakes exact OpenSSL and the pgsty mc RELEASE.2026-12-16T00-00-00Z, copied from the digest-pinned pgsty/mc image. The entrypoint verifies its checksum and version for amd64/arm64. |
 | BLENDER_MCP_SOURCE | blender-mcp | disabled | Host-installed Blender MCP bridge source. Disabled by default because Blender MCP can execute generated Python code inside Blender. |
 | BLENDER_MCP_HOST | blender-mcp | localhost | Hostname written into the BLENDER_MCP_ENDPOINT hint for MCP clients. It does not change where the socket binds; BLENDER_MCP_BIND and BLENDER_MCP_ALLOW_REMOTE set the managed bind. |
 | BLENDER_MCP_LOCALHOST_PORT | blender-mcp | 9876 | Host port for the Blender MCP add-on socket. This is a host-tool port hint, not a Kong or container port. |
@@ -670,7 +670,7 @@
 | MINIO_JENKINS_ACCESS_KEY | minio |  | Auto-generated scoped MinIO access key for Jenkins. It can write the Iceberg JARs bucket only, so a job cannot rewrite lakehouse data. |
 | MINIO_JENKINS_SECRET_KEY | minio |  | Auto-generated scoped MinIO secret key for Jenkins. It can write the Iceberg JARs bucket only. |
 | MINIO_IMAGE | minio | pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329 | Silo, the Pigsty-maintained AGPL fork of the archived MinIO community server, pinned by tag and multi-arch digest. It keeps the `MINIO_*` environment, `/minio/*` routes, mc admin API and on-disk format. Its entrypoint maps `server` to `silo server`, so the compose command is unchanged. It carries the bounded S3 Select CSV reader fix for CVE-2026-39414. Review upstream security advisories before bumping. |
-| MINIO_INIT_IMAGE | minio | pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd | Container image for `minio-init`. |
+| MINIO_INIT_IMAGE | minio | pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080 | Container image for `minio-init`. |
 | MLFLOW_SOURCE | mlflow | disabled | MLflow deployment source: container or disabled. container requires MINIO_SOURCE=container for artifact storage. |
 | MLFLOW_PORT | mlflow | 63092 | Host port for the MLflow UI/API (in-container 5000). |
 | MLFLOW_EXTRA_ALLOWED_HOSTS | mlflow |  | Comma-separated extra Host values (host or host:port) MLflow answers, beyond the local names. Use for a LAN address; a tunnel that sends Host mlflow.localhost does not need it. |
@@ -748,7 +748,7 @@
 | OLLAMA_KEEP_ALIVE | ollama |  | Time Ollama keeps a model loaded after its last use (5m, 1h, or -1 for forever); empty uses Ollama's 5m default. Container-* sources only. -1 keeps every loaded model in RAM until reverted and the daemon restarts. |
 | OLLAMA_MODELS_RESIDENT_MIN | ollama |  | Advisory, ollama-localhost only: how many models a workload needs resident at once. ./start.sh doctor reports a failure when the daemon's OLLAMA_MAX_LOADED_MODELS is lower. Empty declares no expectation. A LightRAG run with separate extract, embed and keyword models needs 3. |
 | OLLAMA_PARALLEL_MIN | ollama |  | Advisory, ollama-localhost only: the concurrent-request floor a consumer needs. ./start.sh doctor reports a failure when the daemon's OLLAMA_NUM_PARALLEL is lower. Empty declares no expectation. Ollama's default of 1 slot silently serializes a multi-agent consumer. |
-| LLM_PROVIDER_IMAGE | ollama | ollama/ollama:0.30.11 | Container image for `ollama`. |
+| LLM_PROVIDER_IMAGE | ollama | ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d | Container image for `ollama`. |
 | OLLAMA_PULL_IMAGE | ollama | alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf | Container image for `ollama-pull`. |
 | OPEN_WEB_UI_SOURCE | open-webui | container | Open WebUI deployment source: container or disabled. |
 | OPEN_WEBUI_DB_USER | open-webui | atlas_open_webui | Scoped PostgreSQL owner for Open WebUI migration objects. |

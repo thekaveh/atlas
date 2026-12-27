@@ -282,7 +282,7 @@ Atlas therefore single-quotes a value it writes when the value has a backslash o
 
 Atlas rejects unsupported syntax before it derives credentials, sources, or the project name. Single-quote literal values containing backslashes or dollar signs. Escaped quotes, colon assignments, multiline quotes, and trailing text after a closing quote produce a file, line, and key-specific error.
 
-Atlas preserves generated `${VAR}` references and warns that Compose expands them. For literal `${VAR}` text, single-quote the value directly in active `.env`. Overlay merges retain `${VAR}` as a reference regardless of the original quote style.
+Atlas preserves generated `${VAR}` references and warns that Compose expands them, unless the value matches the shipped `.env.example` (#2457). For literal `${VAR}` text, single-quote the value directly in active `.env`. Overlay merges retain `${VAR}` as a reference regardless of the original quote style.
 
 See [Compose's environment-file syntax](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/#env-file-syntax) for its interpolation and escaping rules.
 
