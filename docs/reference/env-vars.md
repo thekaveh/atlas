@@ -748,7 +748,7 @@
 | OLLAMA_KEEP_ALIVE | ollama |  | Time Ollama keeps a model loaded after its last use (5m, 1h, or -1 for forever); empty uses Ollama's 5m default. Container-* sources only. -1 keeps every loaded model in RAM until reverted and the daemon restarts. |
 | OLLAMA_MODELS_RESIDENT_MIN | ollama |  | Advisory, ollama-localhost only: how many models a workload needs resident at once. ./start.sh doctor reports a failure when the daemon's OLLAMA_MAX_LOADED_MODELS is lower. Empty declares no expectation. A LightRAG run with separate extract, embed and keyword models needs 3. |
 | OLLAMA_PARALLEL_MIN | ollama |  | Advisory, ollama-localhost only: the concurrent-request floor a consumer needs. ./start.sh doctor reports a failure when the daemon's OLLAMA_NUM_PARALLEL is lower. Empty declares no expectation. Ollama's default of 1 slot silently serializes a multi-agent consumer. |
-| LLM_PROVIDER_IMAGE | ollama | ollama/ollama:0.30.11 | Container image for `ollama`. |
+| LLM_PROVIDER_IMAGE | ollama | ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d | Container image for `ollama`. |
 | OLLAMA_PULL_IMAGE | ollama | alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf | Container image for `ollama-pull`. |
 | OPEN_WEB_UI_SOURCE | open-webui | container | Open WebUI deployment source: container or disabled. |
 | OPEN_WEBUI_DB_USER | open-webui | atlas_open_webui | Scoped PostgreSQL owner for Open WebUI migration objects. |

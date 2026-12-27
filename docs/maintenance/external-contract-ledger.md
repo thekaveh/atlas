@@ -1167,3 +1167,11 @@ The derived ComfyUI image was built for linux/amd64 and started under emulation 
 | Web services | API wrapper on 38188, Jupyter on 18888 | `GET /docs`, `GET /api/status` | HTTP status. | 200 for both. ComfyUI and the service portal also return 200. |
 | Jupyter kernels | ipykernel 6.29.5 | `ipykernel_launcher` and a `jupyter_client` handshake. | The kernel starts and answers. | `python_310` and `api` start and wait for a client. The `python_310` client handshake times out. It also times out on the earlier image with Python 3.10, so this change did not cause it. |
 | Trivy, HIGH and CRITICAL with a fix | Trivy 0.74.0 | Unique findings after `.trivyignore.yaml`. | Lower than before. | 122, was 124. CVE-2026-126190 and CVE-2026-126191 are gone. |
+
+## 65. 2026-12-24 Ollama container 0.40.25 (#2413)
+
+| Integration point | Pinned/configured version | Latest/status check | Contract checked | Evidence / disposition |
+|---|---|---|---|---|
+| Ollama server (`LLM_PROVIDER_IMAGE`) | `ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d` (was `0.30.11`, tag only) | 0.40.25 (2026-12-19) is the newest release on Docker Hub. | `qwen3.8:latest` declares `requires: 0.32.12`. | On 0.30.11, `ollama pull qwen3.8:latest` fails with HTTP 412, "requires a newer version of Ollama". On 0.40.25, `qwen3.8:latest`, `nomic-embed-text` and `qwen3-embedding:0.6b` download. |
+| Default models on the new pin | CPU only, linux/arm64, 12 cores | Atlas's own capability probe through LiteLLM 1.84.0. | Tool calling, JSON output, vision, embedding dimension. | `qwen3.8:latest` supports all three. The embedding models return 768 and 1024 dimensions. Ollama starts one thread per host CPU even in a container with a lower CPU limit, which makes it very slow. Atlas sets no such limit. |
+| Image scan, Trivy 0.74.0, HIGH and CRITICAL | One advisory, CVE-2026-150246 in `login` and `passwd` (Ubuntu 24.04) | 0.30.11 had 55. | Same options as `scripts/run_trivy_remote_scan.sh`, amd64 and arm64. | Atlas runs the upstream image unchanged, so the build cannot patch it. |

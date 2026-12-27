@@ -522,10 +522,10 @@ images:
   url: https://github.com/neo4j/neo4j/blob/191241718f1c09b6e0f7a55d4b4ed31327d95158/LICENSE.txt
 - service: ollama
   var: LLM_PROVIDER_IMAGE
-  image: ollama/ollama:0.30.11
-  upstream: Ollama v0.30.11
+  image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+  upstream: Ollama v0.40.25
   license: MIT
-  url: https://github.com/ollama/ollama/blob/d26a58557d83aa8892bdfa79b3550f5ee969cd1c/LICENSE
+  url: https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/LICENSE
 - service: ollama
   var: OLLAMA_PULL_IMAGE
   image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
