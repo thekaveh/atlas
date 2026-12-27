@@ -295,4 +295,4 @@ This last sample is constructed. The `missing` fields in section 8.4 are real.
 
 ### 8.8. Result
 
-Go, with one bounded follow-up in the Backend: add `trace_id` to both records, `embedding_model` and per-file SHA-256 to the ingestion record, and `created_at`, artifact `sha256`, seed and steps to the media response. A separate record store is not needed, because every other field is already in one of the two records.
+Go, with one bounded follow-up in the Backend: add `trace_id` to both records, `embedding_model` and per-file SHA-256 to the ingestion record, and `created_at`, artifact `sha256`, seed and steps to the media response. A separate record store is not needed, because every other field is already in one of the two records. The Backend has these fields since #2465.
