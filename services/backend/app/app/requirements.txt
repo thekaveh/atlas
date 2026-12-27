@@ -23,7 +23,7 @@ h2>=4.4.1  # CVE-2026-71554 (HTTP/2 duplicate-Host smuggling; patch bump)
 # CVE-2026-115572/115580/115585 (long runtimes; first fixed in 6.21.2).
 # CVE-2026-150312 (memory use) is fixed only in 7.2.0, which neo4j-graphrag's
 # pypdf<7 cap excludes. scripts/audit_runtime_locks.py holds the exception.
-pypdf>=6.21.4  # CVE-2026-84309/84310/84311, CVE-2026-102993..103000 and CVE-2026-119203..119209 (parser DoS: long runtimes, unbounded memory)
+pypdf>=7.2.0  # CVE-2026-84309/84310/84311, CVE-2026-102993..103000 and CVE-2026-119203..119209 (parser DoS: long runtimes, unbounded memory)
 python-multipart>=0.0.31
 prometheus-fastapi-instrumentator>=7.0.0
 opentelemetry-api>=1.45.2  # CVE-2026-126360
