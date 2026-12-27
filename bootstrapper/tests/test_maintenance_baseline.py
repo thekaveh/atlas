@@ -71,7 +71,7 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #2285 attributes the prod-profile runbook (see refresh_notes_2026_12_24_issue_2285).
     # #2286 attributes the port authentication data and its test (see refresh_notes_2026_12_24_issue_2286).
     # #2292 attributes app_factory.py and its lifecycle test, and lowers radon_grade_c_or_worse by one (see refresh_notes_2026_12_26_issue_2292).
-    "tracked_files": 1870,
+    "tracked_files": 1871,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {
