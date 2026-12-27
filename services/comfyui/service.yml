@@ -159,10 +159,11 @@ env:
 
 
 depends_on:
-  # ComfyUI's only real compose gate is supabase-db-init (supabase). The
-  # `litellm` and `ollama` entries are kept only for canonical wizard row
-  # order: ComfyUI calls neither at startup, and comfyui-init no longer
-  # waits for ollama-pull.
+  # ComfyUI's real compose gates are supabase-db-init + ollama-pull (i.e.
+  # supabase + ollama). The `litellm` entry is retained as part of the
+  # canonical-order backbone (see ollama/parakeet for the same
+  # convention) — ComfyUI does not call LiteLLM at startup, but listing
+  # litellm here pins ComfyUI's row position relative to the LLM block.
   required:
     - supabase
     - litellm

@@ -89,7 +89,7 @@ Selected models and nodes are required for readiness, whether or not they have a
 
 Each provisioner publishes `provisioning`, `ready` or `failed` for its exact plan into its volume. The healthcheck passes only on a matching `ready` and then probes `/system_stats`. A failed required model makes `comfyui-init` exit nonzero; optional failures only warn. Re-running `./start.sh` retries failed work and reuses verified files. The manifest and TSV formats are documented in the `comfyui_resolver` module and `services/comfyui/provisioning/provision_custom_nodes.sh`.
 
-**Hard dependencies** (`depends_on.required`): `supabase`, `litellm`, `ollama`. Compose gates `comfyui` on `supabase-db-init` and `comfyui-init`. ComfyUI calls neither LiteLLM nor Ollama at startup; `litellm` and `ollama` are listed only for canonical wizard row ordering. The `supabase-storage` dependency is reserved for an output-upload path that is inert (§12.4). ComfyUI's only `runtime_adaptive` entry is `adapts_to: comfyui`.
+**Hard dependencies** (`depends_on.required`): `supabase`, `litellm`, `ollama`. Compose gates `comfyui` on `supabase-db-init` and `comfyui-init`, and `comfyui-init` on `ollama-pull`. ComfyUI does not call LiteLLM; `litellm` is listed only for canonical wizard row ordering. The `supabase-storage` dependency is reserved for an output-upload path that is inert (§12.4). ComfyUI's only `runtime_adaptive` entry is `adapts_to: comfyui`.
 
 **Volumes:** `comfyui-models` (checkpoints, VAEs, LoRAs), `comfyui-custom-nodes` (allowlisted community nodes cloned at pinned refs), `comfyui-input` (input images at `/opt/ComfyUI/input`), `comfyui-output` (generated images, served by `/view`).
 
@@ -405,7 +405,7 @@ ATLAS_COMFYUI_LIVE_ENDPOINT=http://localhost:8188 \
 
 **`container-gpu` runs at CPU speed.** Expected. `container-gpu` uses the same CPU image as `container-cpu`, which starts ComfyUI with `--cpu`, and Atlas reserves no GPU for it (§1). An NVIDIA Container Toolkit on the host does not change this. For Metal acceleration on Apple Silicon, use `managed-localhost-mps` (§9). Otherwise run a GPU ComfyUI yourself and use `localhost`.
 
-**First start takes a long time.** ComfyUI starts only after `comfyui-init` exits successfully. A large `COMFYUI_USER_MODELS` selection can be tens of GB (Krea 2 alone is 35.4 GB). Follow progress with `docker logs -f <project>-comfyui-init`. If a required download fails, `comfyui-init` exits nonzero and ComfyUI does not start. Re-run `./start.sh` to retry. Downloads with a SHA-256 resume from the partial file; downloads without one restart from zero.
+**First start takes a long time.** ComfyUI starts only after `comfyui-init` exits successfully, and `comfyui-init` waits for `ollama-pull`. A large `COMFYUI_USER_MODELS` selection can be tens of GB (Krea 2 alone is 35.4 GB). Follow progress with `docker logs -f <project>-comfyui-init`. If a required download fails, `comfyui-init` exits nonzero and ComfyUI does not start. Re-run `./start.sh` to retry. Downloads with a SHA-256 resume from the partial file; downloads without one restart from zero.
 
 **`checksum mismatch` after an interrupted download.** The partial file sits next to the model as `<filename>.part`. It was corrupt or came from another version of the model. `comfyui-init` deletes it and publishes nothing. Re-run `./start.sh` to download from zero. A `.part` file also stays when you deselect a model after a failed download. Delete it by hand to free the space.
 

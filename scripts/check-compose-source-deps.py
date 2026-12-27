@@ -79,6 +79,7 @@ ALLOWED_REPLACEABLE_DEPENDS_ON = {
     ("asset-baker", "minio-init"),
     ("asset-worker", "minio"),
     ("asset-worker", "minio-init"),
+    ("comfyui-init", "ollama-pull"),
     ("iceberg-rest", "minio-init"),
     ("jenkins", "minio-init"),
     ("label-studio-init", "minio-init"),

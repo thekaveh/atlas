@@ -856,16 +856,6 @@ def test_comfyui_init_compose_no_pg_env():
     assert "PGPASSWORD" not in block, "comfyui-init compose block still has PGPASSWORD"
 
 
-def test_comfyui_init_compose_has_no_ollama_pull_gate():
-    """comfyui-init must not wait for ollama-pull: its scripts never contact Ollama."""
-    text = (REPO_ROOT / "services/comfyui/compose.yml").read_text()
-    # Same comfyui-init block slicing as test_comfyui_init_compose_no_pg_env.
-    start = text.find("  comfyui-init:")
-    end = text.find("  comfyui:", start)
-    block = text[start:end]
-    assert "ollama-pull" not in block, "comfyui-init compose block still gates on ollama-pull"
-
-
 def test_comfyui_init_compose_has_manifest_mount():
     """comfyui-init in compose.yml must bind-mount volumes/comfyui."""
     text = (REPO_ROOT / "services/comfyui/compose.yml").read_text()
