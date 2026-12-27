@@ -227,13 +227,13 @@ uv run --project bootstrapper python -m scripts.review_ticket_recheck --input is
 
 ## 6. Optional local authorization evaluation
 
-The optional recipe in `examples/promptfoo-security/` exercises the Backend's ownership primitive with four synthetic cases. It uses Promptfoo 0.126.0 without a model, running Atlas stack or viewer. Fixture response text has no authority; the report compares it with actual authorization decisions and appended events.
+The optional recipe in `examples/promptfoo-security/` exercises the Backend's ownership primitive with four synthetic cases. It uses Promptfoo 0.127.0 without a model, running Atlas stack or viewer. Fixture response text has no authority; the report compares it with actual authorization decisions and appended events.
 
 ### 6.1. Supported setup
 
-Use macOS ARM64, Node ≥22.22.0 with npm, Python 3.12 and `uv`. The qualifier also requires `/usr/bin/sandbox-exec` and `/usr/bin/otool`. The walkthrough was qualified on macOS 27.0.1 with Node 26.12.1 and Homebrew Python 3.12. The qualifier checks the actual selected runtimes and refuses execution when its containment checks fail. Other operating systems have no supported launcher in this recipe.
+Use macOS ARM64, Node ≥22.22.0 with npm, Python 3.12 and `uv`. The qualifier also requires `/usr/bin/sandbox-exec` and `/usr/bin/otool`. The walkthrough was qualified on macOS 27.0.1 with Node 26.12.1 and Homebrew Python 3.12. The 0.127.0 lock has not passed that qualification yet (#2029). The qualifier checks the actual selected runtimes and refuses execution when its containment checks fail. Other operating systems have no supported launcher in this recipe.
 
-Dependencies stay outside Atlas runtime images and environments. The npm lock includes platform-specific optional bindings needed for the CLI's startup database. The qualified macOS installation contained 613 packages and occupied approximately 1.14 GB. Allow extra space for the package cache and Python environment.
+Dependencies stay outside Atlas runtime images and environments. The npm lock includes platform-specific optional bindings needed for the CLI's startup database. The qualified macOS installation contained 613 packages and occupied approximately 1.14 GB on the 0.126.0 lock; the 0.127.0 lock is not yet measured. Allow extra space for the package cache and Python environment.
 
 Acquire dependencies before creating fixture outputs. Run from the Atlas repository root:
 

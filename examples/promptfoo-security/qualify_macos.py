@@ -133,8 +133,8 @@ def helper_and_version(context, runtime):
     version = runtime.execute(command, context)
     if version["exit_code"] or version["stop"] or version.get("stderr"):
         raise RuntimeError("contained CLI startup failed: " + json.dumps(version))
-    if not re.search(r"(?m)^0\.126\.0$", version["stdout"]):
-        raise RuntimeError("actual contained CLI does not report pinned version 0.126.0")
+    if not re.search(r"(?m)^0\.127\.0$", version["stdout"]):
+        raise RuntimeError("actual contained CLI does not report pinned version 0.127.0")
     runtime.save(inputs / "startup.json", {"actual_helper": proof, "cli": version})
 
 
