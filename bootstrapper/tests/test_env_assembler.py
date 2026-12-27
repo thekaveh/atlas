@@ -92,7 +92,7 @@ def test_emits_image_vars(services_root, write_manifest, full_manifest_dict):
     write_manifest("ollama", full_manifest_dict("ollama"))
     manifests = load_manifests(services_root)
     out = assemble_env_example(manifests)
-    assert "LLM_PROVIDER_IMAGE=ollama/ollama:0.30.11" in out
+    assert "LLM_PROVIDER_IMAGE=ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d" in out
     assert "OLLAMA_PULL_IMAGE=alpine/curl:latest" in out
 
 

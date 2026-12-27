@@ -40,12 +40,13 @@ _IMPERATIVE_ROUTE_CALLS = {
 #: Deliberately public. The first three return a fixed liveness/readiness token
 #: and reveal nothing about configuration — `/ready` answers only
 #: `ready`/`unavailable` per dependency. `/metrics` is the Prometheus scrape
-#: endpoint that services/backend/README.md lists as public diagnostics.
+#: endpoint that services/backend/README.md lists as public diagnostics; since
+#: #2292 app_factory.py's create_app mounts it, not main.py.
 _PUBLIC_ROUTES = {
     ("main.py", "GET", "/"),
     ("main.py", "GET", "/health"),
     ("main.py", "GET", "/ready"),
-    ("main.py", "GET", "/metrics"),
+    ("app_factory.py", "GET", "/metrics"),
 }
 
 
@@ -338,9 +339,13 @@ def test_request_limit_middleware_is_wired_to_header_authentication():
         "/documents/extract": "authenticate_stateless_scope",
     }
 
+    # Since #2292 the Prometheus instrument() call lives in app_factory.create_app,
+    # which main.py calls before it registers its own middleware. The build order
+    # is still Prometheus -> Media -> CORS, so CORS stays outermost.
+    factory_tree = ast.parse((BACKEND_APP / "app_factory.py").read_text(encoding="utf-8"))
     prometheus_instrument = [
         node
-        for node in ast.walk(tree)
+        for node in ast.walk(factory_tree)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "instrument"
@@ -348,13 +353,21 @@ def test_request_limit_middleware_is_wired_to_header_authentication():
         and isinstance(node.args[0], ast.Name)
         and node.args[0].id == "app"
     ]
+    create_app_calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "create_app"
+    ]
     assert len(prometheus_instrument) == 1
+    assert len(create_app_calls) == 1
     assert len(cors_registrations) == 1
     assert (
-        prometheus_instrument[0].lineno
+        create_app_calls[0].lineno
         < registrations[0].lineno
         < cors_registrations[0].lineno
-    ), "registration order must build CORS -> Media -> Prometheus"
+    ), "registration order must build Prometheus (create_app) -> Media -> CORS"
 
 
 @pytest.mark.parametrize("public", sorted(_PUBLIC_ROUTES))

@@ -4,7 +4,7 @@
 # Direct container execution is supported only with BACKUP_DATABASES=false.
 #
 # mc validation note: init/Dockerfile bakes the maintained pgsty fork's mc
-# RELEASE.2026-09-16T00-00-00Z from its digest-pinned image (#1288), and the
+# RELEASE.2026-12-16T00-00-00Z from its digest-pinned image (#1288), and the
 # shared entrypoint verifies that binary's committed amd64/arm64 checksum and
 # its version before running anything, failing closed on a mismatch. Living in
 # the entrypoint (not `command`) means the check also runs when the
