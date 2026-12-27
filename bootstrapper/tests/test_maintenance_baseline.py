@@ -15,7 +15,7 @@ from radon.raw import analyze
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_BASELINE_SNAPSHOT = {
-    "radon_grade_c_or_worse": 428,
+    "radon_grade_c_or_worse": 427,
     "radon_grade_e_or_worse": 23,
     "functions_over_60_physical_lines": 252,
     "functions_over_100_physical_lines": 85,
@@ -70,7 +70,8 @@ EXPECTED_BASELINE_SNAPSHOT = {
     # #1035 attributes the bind-exposure check and its tests (see refresh_notes_2026_12_24_issue_1035).
     # #2285 attributes the prod-profile runbook (see refresh_notes_2026_12_24_issue_2285).
     # #2286 attributes the port authentication data and its test (see refresh_notes_2026_12_24_issue_2286).
-    "tracked_files": 1868,
+    # #2292 attributes app_factory.py and its lifecycle test, and lowers radon_grade_c_or_worse by one (see refresh_notes_2026_12_26_issue_2292).
+    "tracked_files": 1870,
     "v0.1.0_tracked_files": 667,
 }
 EXPECTED_EXTENDED_PYTHON_SNAPSHOT = {

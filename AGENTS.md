@@ -224,7 +224,9 @@ Dependencies are managed via `uv` (with a pip fallback) and declared in `bootstr
 
 ### Backend (`services/backend/app/app/`)
 
-FastAPI service at [`services/backend/app/app/main.py`](services/backend/app/app/main.py).
+FastAPI service. Routes are in [`services/backend/app/app/main.py`](services/backend/app/app/main.py);
+app construction, exception handlers, metrics, tracing and the lifespan driver are in
+[`services/backend/app/app/app_factory.py`](services/backend/app/app/app_factory.py).
 Its runtime integrations are declared by the Backend manifest's
 [`data_flow.calls`](services/backend/service.yml), rather than duplicated here.
 Runtime dependencies live in
