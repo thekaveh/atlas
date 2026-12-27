@@ -29,8 +29,8 @@ fi
 echo "ollama-pull: Waiting for Ollama API at $OLLAMA_HOST_URL..."
 sleep 5 # Initial wait
 # Bounded wait (300s, the same bound as n8n's seed wait): ollama has no
-# compose healthcheck and comfyui-init gates on this container completing,
-# so an unbounded loop here used to wedge the whole init chain forever.
+# compose healthcheck, so this stops a stuck pull container from running
+# forever.
 WAITED=0
 until curl -sf --max-time 5 "$OLLAMA_HOST_URL/" > /dev/null; do
   WAITED=$((WAITED + 5))

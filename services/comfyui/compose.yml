@@ -8,9 +8,6 @@ services:
     image: ${PROJECT_NAME}-comfyui-init:local
     container_name: ${PROJECT_NAME}-comfyui-init
     restart: "no"
-    depends_on:
-      ollama-pull:
-        condition: service_completed_successfully
     extra_hosts:
       - "host.docker.internal:${HOST_GATEWAY_IP}"
     environment:

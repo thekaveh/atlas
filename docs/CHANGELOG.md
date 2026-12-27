@@ -253,6 +253,7 @@ Also in this range: 160 fixes, 75 documentation, 4 build and ci, 42 maintenance,
 - **Curated MCP server and JupyterHub client on FastMCP 4 (#2466).** The pins move from `fastmcp` 3.4.10 with `mcp` 1.30.0 to 4.2.11 with 2.4.1. The server now also speaks MCP revision `2026-07-28`; older clients still get `2025-11-25`. In your own notebooks, use `tool.input_schema`; `tool.inputSchema` now gives a deprecation warning. Rebuild both images.
 - **Provenance in run records (#2465).** An ingestion record has `trace_id`, `embedding_model` and the SHA-256 of each source file. A media operation has `created_at`, `trace_id`, `seed` and `steps`, and a ComfyUI artifact gets a `sha256` when it is first served. Older records return `null`. The stored record of a ComfyUI operation no longer holds the prompt.
 - **Shipped `${...}` defaults no longer warn at start (#2457).** A start printed the `REDIS_URL` reference warning about 20 times, although the line comes from `.env.example`. A value equal to the shipped line is silent now. A value you changed still warns, once for each version of its `.env` file within one process.
+- **ComfyUI first start no longer waits for Ollama (#2318).** `comfyui-init` dropped its `depends_on` edge to `ollama-pull`. The init scripts never contact Ollama, so a first start no longer waits for model pulls or fails while Ollama is unreachable. `ollama` stays in `depends_on.required` for wizard row order.
 
 ### 1.3. Security — 2026-11-26 — Verba no longer publishes a host port (#1458)
 

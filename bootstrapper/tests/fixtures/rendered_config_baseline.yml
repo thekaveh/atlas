@@ -994,10 +994,6 @@ services:
       args:
         BASE_IMAGE: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     container_name: atlas-comfyui-init
-    depends_on:
-      ollama-pull:
-        condition: service_completed_successfully
-        required: true
     deploy:
       replicas: 1
     entrypoint:
