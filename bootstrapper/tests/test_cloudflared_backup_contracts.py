@@ -73,10 +73,10 @@ BACKUP_PRODUCTION_IMAGE = "atlas-backup:local"
 # #1288: the backup image bakes /usr/bin/mc from this digest-pinned image, and
 # these are that binary's SHA-256 values on each platform of the index.
 MC_IMAGE = MINIO_CLIENT_IMAGE  # already digest-pinned in services/minio/service.yml (#2210)
-MC_RELEASE = "RELEASE.2026-09-16T00-00-00Z"
+MC_RELEASE = "RELEASE.2026-12-16T00-00-00Z"
 MC_SHA256_BY_ARCH = {
-    "amd64": "1e745aaf4684ccda198288466d122ebc5a63609247d27497a196a68511b886b8",
-    "arm64": "d89a6daf059921eb5a1728663c0fa6bd545293631528aee9e810443da99548fa",
+    "amd64": "fbc2fcfc310f2e8c73079c541173b3f33db23ff0a0d30ee5d41d68b0bef09695",
+    "arm64": "f3857ba579ea46e311636242b0977b422922a526bc82892d73f0b0498b9e7e8b",
 }
 # The abandoned official release the backup used to download at start.
 RETIRED_MC_RELEASE = "RELEASE.2025-08-13T08-35-41Z"

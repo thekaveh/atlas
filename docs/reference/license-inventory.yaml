@@ -479,11 +479,11 @@ images:
   notice: https://github.com/pgsty/silo/blob/44e848fedf8cec3d8c0da4b1aa8422390a2b7a8b/NOTICE
 - service: minio
   var: MINIO_INIT_IMAGE
-  image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
-  upstream: Pigsty mc (MinIO client fork) RELEASE.2026-09-16T00-00-00Z
+  image: pgsty/mc:RELEASE.2026-12-16T00-00-00Z@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080
+  upstream: Pigsty mc (MinIO client fork) RELEASE.2026-12-16T00-00-00Z
   license: AGPL-3.0
-  url: https://github.com/pgsty/mc/blob/e952aa78f10a2b77dd525a2b7e3143bcda0cd377/LICENSE
-  notice: https://github.com/pgsty/mc/blob/e952aa78f10a2b77dd525a2b7e3143bcda0cd377/NOTICE
+  url: https://github.com/pgsty/mc/blob/7b509c194670952f3635c6a5985f3d2368388a0b/LICENSE
+  notice: https://github.com/pgsty/mc/blob/7b509c194670952f3635c6a5985f3d2368388a0b/NOTICE
 - service: mlflow
   var: MLFLOW_IMAGE
   image: ghcr.io/mlflow/mlflow:v3.17.2
@@ -522,10 +522,10 @@ images:
   url: https://github.com/neo4j/neo4j/blob/191241718f1c09b6e0f7a55d4b4ed31327d95158/LICENSE.txt
 - service: ollama
   var: LLM_PROVIDER_IMAGE
-  image: ollama/ollama:0.30.11
-  upstream: Ollama v0.30.11
+  image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+  upstream: Ollama v0.40.25
   license: MIT
-  url: https://github.com/ollama/ollama/blob/d26a58557d83aa8892bdfa79b3550f5ee969cd1c/LICENSE
+  url: https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/LICENSE
 - service: ollama
   var: OLLAMA_PULL_IMAGE
   image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf

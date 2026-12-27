@@ -2,7 +2,7 @@
 # carry a concrete risk statement, and expire; scripts.container_security rejects
 # broad, undocumented, duplicate, or stale entries before a scan can run.
 #
-# Current status (2026-12-23, #2194, #2302): 531 rows; 524 expire 2027-02-12 and 7 expire 2027-03-08; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
+# Current status (2026-12-27, #2194, #2302, #2413): 533 rows; 526 expire 2027-02-12 and 7 expire 2027-03-08; 22 rows scope pkg:golang/stdlib@v1.24.6 (gosu and migrate);
 # 138 rows cover the apache/airflow:3.4.1 build base, accepted by the owner on 2026-12-23 (#2194).
 # 8 rows cover the Silo RELEASE.2026-11-12 server image, accepted by the owner on 2026-12-18 (#2300). The owner renewed the
 # rows that expired on 2026-11-30 on 2026-11-14 (#2043, #2047). The counts and dates in
@@ -8071,3 +8071,35 @@ vulnerabilities:
       and the scan of the built image on 2026-12-23 does not report it. The
       exception only lets the base scan pass. Owner-approved on 2026-12-23
       (#2194). Remove at the next Airflow base bump.
+  - id: CVE-2026-150246
+    purls:
+      - "pkg:deb/ubuntu/login@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64&distro=ubuntu-24.04&epoch=1"
+      - "pkg:deb/ubuntu/login@4.13%2Bdfsg1-4ubuntu3.2?arch=arm64&distro=ubuntu-24.04&epoch=1"
+      - "pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64&distro=ubuntu-24.04&epoch=1"
+      - "pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.2?arch=arm64&distro=ubuntu-24.04&epoch=1"
+    expired_at: 2027-02-12
+    statement: >-
+      login and passwd 1:4.13+dfsg1-4ubuntu3.2 in the Ubuntu 24.04 layer of
+      the pinned ollama/ollama:0.40.25 image, reported by the remote scan
+      (fixed in 1:4.13+dfsg1-4ubuntu3.4). Atlas runs the upstream image
+      unchanged, so its build cannot patch the packages. Owner-approved on
+      2026-12-27 (#2413). Remove when Atlas moves to an Ollama release whose
+      image carries the fixed packages.
+  - id: CVE-2026-146838
+    purls:
+      - "pkg:rpm/redhat/glibc@2.34-290.el9_9.2?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc@2.34-290.el9_9.2?arch=aarch64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-common@2.34-290.el9_9.2?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-common@2.34-290.el9_9.2?arch=aarch64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-minimal-langpack@2.34-290.el9_9.2?arch=x86_64&distro=redhat-9.9"
+      - "pkg:rpm/redhat/glibc-minimal-langpack@2.34-290.el9_9.2?arch=aarch64&distro=redhat-9.9"
+    expired_at: 2027-02-12
+    statement: >-
+      glibc, glibc-common and glibc-minimal-langpack 2.34-290.el9_9.2 in the
+      RHEL 9 layer of the pinned pgsty/mc:RELEASE.2026-12-16 client image,
+      reported by the remote scan (fixed in 2.34-290.el9_9.3). Atlas uses the
+      client only as a short-lived init container and as a binary copied into
+      other images (services/minio, services/backup, services/jenkins and
+      services/spark), so it cannot patch the packages. Owner-approved on
+      2026-12-27 (#2413). Remove at the next pgsty/mc release that carries the
+      fixed glibc.

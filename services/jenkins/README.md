@@ -4,7 +4,7 @@ Jenkins is an optional `apps` service for building Maven-based Spark application
 
 ## 1. Overview
 
-Image: `jenkins/jenkins:lts-jdk21` (MIT), digest-pinned and extended by `services/jenkins/build/Dockerfile` with Maven, the MinIO `mc` client and a small plugin baseline. `mc` is `RELEASE.2026-09-16T00-00-00Z` from the maintained [pgsty/mc](https://github.com/pgsty/mc) fork (AGPL-3.0). It is copied from the same digest-pinned image that `minio-init` runs.
+Image: `jenkins/jenkins:lts-jdk21` (MIT), digest-pinned and extended by `services/jenkins/build/Dockerfile` with Maven, the MinIO `mc` client and a small plugin baseline. `mc` is `RELEASE.2026-12-16T00-00-00Z` from the maintained [pgsty/mc](https://github.com/pgsty/mc) fork (AGPL-3.0). It is copied from the same digest-pinned image that `minio-init` runs.
 
 Atlas provides the Jenkins server, JCasC, Maven, and MinIO publishing seam. Downstream projects provide repositories, Jenkinsfiles, seed jobs, credentials, and project-specific job definitions.
 

@@ -1,13 +1,10 @@
-from fastapi import FastAPI, HTTPException, status, UploadFile, File, Query, Request, Depends, Response
+from fastapi import HTTPException, status, UploadFile, File, Query, Request, Depends, Response
 from fastapi.responses import JSONResponse
-from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from storage3 import SyncStorageClient as StorageClient
 from typing import NamedTuple, Optional, cast, Dict, Any, List, Union, Literal
-from contextlib import asynccontextmanager
 import os
 import asyncio
 import hashlib
@@ -52,7 +49,14 @@ from media_input import (
     validate_media_input_config,
 )
 import media_ledger
+import db_connection
 from db_connection import PoolSaturatedError
+from app_factory import (
+    LifespanHooks,
+    create_app,
+    pg_pool_saturated_handler as _pg_pool_saturated,  # the #1171 handler test calls main._pg_pool_saturated
+)
+from observability import current_trace_id
 from media_request_limit import (
     BodyLimitRule,
     LimitPolicy,
@@ -68,9 +72,9 @@ from media_operation_store import (
     media_ledger_recovery_batch_size,
     media_ledger_recovery_max_cycles,
 )
-from redis.exceptions import RedisError
+from redis.exceptions import RedisError  # noqa: F401 - tests raise main.RedisError at the handler (#2292)
 from shared_state import (
-    StateStoreUnavailable,
+    StateStoreUnavailable,  # noqa: F401 - tests raise main.StateStoreUnavailable (#2292)
     backend_state_store_mode,
     state_store_detail,
 )
@@ -429,8 +433,7 @@ async def _media_ledger_intent_loop() -> None:
                 break
 
 
-@asynccontextmanager
-async def _lifespan(app: FastAPI):
+async def _startup() -> None:
     global _media_budget_prune_task, _media_ledger_intent_task
     validate_identity_auth_mode()  # a typo must fail startup, not every request
     # Validate recovery bounds before starting maintenance or creating the
@@ -440,7 +443,7 @@ async def _lifespan(app: FastAPI):
     # #804: pre-warm the shared asyncpg pool at startup, best-effort — if the DB
     # is not reachable yet, the pool is created lazily on first use rather than
     # failing app startup (keeps the TestClient/unit path working too).
-    from db_connection import PoolConfigurationError, close_pg_pools, get_pg_pool
+    from db_connection import PoolConfigurationError, get_pg_pool
     _db_url = os.getenv("DATABASE_URL")
     if _db_url:
         try:
@@ -458,107 +461,44 @@ async def _lifespan(app: FastAPI):
     if MEDIA_BUDGET_ENGINE.config.retention_days:
         _media_budget_prune_task = asyncio.create_task(_media_budget_prune_loop())
     _media_ledger_intent_task = asyncio.create_task(_media_ledger_intent_loop())
-    try:
-        yield
-    finally:
-        # Terminalize local research work before closing process-lifetime
-        # clients and shared stores.
-        if _media_budget_prune_task is not None:
-            _media_budget_prune_task.cancel()
-            await asyncio.gather(_media_budget_prune_task, return_exceptions=True)
-            _media_budget_prune_task = None
-        if _media_ledger_intent_task is not None:
-            _media_ledger_intent_task.cancel()
-            await asyncio.gather(_media_ledger_intent_task, return_exceptions=True)
-            _media_ledger_intent_task = None
-        shutdown_error: Optional[Exception] = None
-        for component, closer in (
-            ("research service", research_service.aclose),
-            ("Postgres pools", close_pg_pools),
-            ("n8n client", n8n_client.aclose),
-            ("media operation store", MEDIA_OPERATION_STORE.aclose),
-        ):
-            try:
-                await closer()
-            except Exception as exc:
-                logger.error("Failed to close %s: %s", component, exc)
-                if shutdown_error is None:
-                    shutdown_error = exc
-        if shutdown_error is not None:
-            raise shutdown_error
 
 
-app = FastAPI(
-    title=f"{PROJECT_NAME} Backend",
-    description=f"Backend API for {PROJECT_NAME}",
-    version="0.1.0",
-    lifespan=_lifespan,
-)
+async def _stop_media_tasks() -> None:
+    global _media_budget_prune_task, _media_ledger_intent_task
+    # Terminalize local research work before closing process-lifetime
+    # clients and shared stores.
+    if _media_budget_prune_task is not None:
+        _media_budget_prune_task.cancel()
+        await asyncio.gather(_media_budget_prune_task, return_exceptions=True)
+        _media_budget_prune_task = None
+    if _media_ledger_intent_task is not None:
+        _media_ledger_intent_task.cancel()
+        await asyncio.gather(_media_ledger_intent_task, return_exceptions=True)
+        _media_ledger_intent_task = None
 
 
-@app.exception_handler(RequestValidationError)
-async def _invalid_request(_request: Request, exc: RequestValidationError):
-    return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": jsonable_encoder(
-            exc.errors(),
-            custom_encoder={float: lambda value: value if math.isfinite(value) else str(value)},
-        )},
-    )
+hooks = LifespanHooks(logger)
+hooks.startup.append(_startup)
+hooks.before_close.append(_stop_media_tasks)
+# Lambdas read each client when shutdown runs, not when this list is built, so a
+# replacement made after import (tests patch these attributes) is the one closed.
+hooks.closers.extend([
+    ("research service", lambda: research_service.aclose()),
+    ("Postgres pools", lambda: db_connection.close_pg_pools()),
+    ("n8n client", lambda: n8n_client.aclose()),
+    ("media operation store", lambda: MEDIA_OPERATION_STORE.aclose()),
+])
 
-
-@app.exception_handler(RedisError)
-async def _redis_state_unavailable(_request: Request, _exc: RedisError):
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": state_store_detail()},
-    )
-
-
-@app.exception_handler(StateStoreUnavailable)
-async def _configured_state_unavailable(
-    _request: Request, _exc: StateStoreUnavailable
-):
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": state_store_detail()},
-    )
-
-
-@app.exception_handler(PoolSaturatedError)
-async def _pg_pool_saturated(_request: Request, exc: PoolSaturatedError):
-    """Temporary overload (#1171): every pool slot stayed busy past the
-    acquisition deadline. Distinct from a connectivity failure — readiness
-    stays green — so clients get a stable 503 + Retry-After instead of an
-    open-ended queue. The message carries occupancy only, never the DSN."""
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": str(exc)},
-        headers={"Retry-After": "1"},
-    )
-
+# Startup validation runs before the app is built, so a bad value fails before
+# OpenTelemetry and Prometheus are wired, as it did before the app moved (#2292).
 validate_media_input_config()
 validate_fal_config()
 validate_comfyui_media_config()
 validate_rerank_adapter_config()
 ingestion_execution_lease_seconds()
 
-from observability import configure_otel, current_trace_id  # noqa: E402
-configure_otel(app)
-
-# Prometheus metrics — emits standard HTTP server metrics
-# (http_request_duration_seconds, http_requests_total by route/method/status).
-# Scraped by the observability bundle's Prometheus at backend:8000/metrics.
-# Always on; the endpoint sits unscraped when PROMETHEUS_SOURCE=disabled.
-from prometheus_fastapi_instrumentator import Instrumentator  # noqa: E402
-# excluded_handlers keeps diagnostics out of the request
-# histogram (self-referential series + healthcheck noise pollute
-# rate() queries). should_group_status_codes folds 2xx/3xx/4xx/5xx
-# into class buckets, bounding the status_code label cardinality.
-Instrumentator(
-    excluded_handlers=["/metrics", "/health", "/ready"],
-    should_group_status_codes=True,
-).instrument(app).expose(app, endpoint="/metrics")
+app = create_app(project_name=PROJECT_NAME, lifespan=hooks.lifespan)
+_lifespan = hooks.lifespan  # the name tests and older imports use
 
 
 # Get environment variables

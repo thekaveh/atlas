@@ -19,7 +19,7 @@ Output shape (per service; descriptions abridged, image digest omitted):
     LLM_PROVIDER_SOURCE=ollama-container-cpu
 
     # Image references
-    LLM_PROVIDER_IMAGE=ollama/ollama:0.30.11
+    LLM_PROVIDER_IMAGE=ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     OLLAMA_PULL_IMAGE=alpine:3.24.4
 
     # Free-text extra Ollama models; ...
