@@ -561,7 +561,12 @@ def test_jupyter_binary_ml_stack_uses_supported_security_baseline() -> None:
     lock = _text("services/jupyterhub/build/requirements-locked.txt")
     dockerfile = _text("services/jupyterhub/build/Dockerfile")
 
-    assert "pyarrow==23.0.1" in requirements
+    assert "pyarrow==24.0.0" in requirements
+    assert "\ntransformers>=5.25.0\n" in f"\n{requirements}"
+    assert "\npyarrow==24.0.0\n" in f"\n{lock}"
+    locked_transformers = re.search(r"^transformers==(\S+)$", lock, re.MULTILINE)
+    assert locked_transformers is not None
+    assert Version(locked_transformers.group(1)) >= Version("5.25.0")
     assert "torch==2.13.0" in requirements
     assert "nltk>=3.10.4" in requirements
     assert "\nnltk==3.10.4\n" in f"\n{lock}"

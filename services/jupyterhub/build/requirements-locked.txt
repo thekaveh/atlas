@@ -59,7 +59,7 @@ cyclopts==4.25.2
 cymem==2.0.13
 databricks-sdk==0.136.0
 dataclasses-json==0.6.7
-datasets==5.0.1
+datasets==5.2.0
 debugpy==1.8.21
 deepdiff==9.1.0
 defusedxml==0.7.1
@@ -105,7 +105,7 @@ grpcio-status==1.78.0
 gunicorn==26.2.0
 h11==0.16.0
 h2==4.4.1
-hf-xet==1.6.0
+hf-xet==1.8.2
 hpack==4.2.0
 html5lib==1.1
 httpcore==1.0.9
@@ -114,7 +114,7 @@ httpx==0.28.1
 httpx-sse==0.4.3
 httpx2==2.12.0
 huey==3.4.0
-huggingface-hub==1.30.0
+huggingface-hub==2.8.0
 hyperframe==6.1.0
 idna==3.19
 importlib-metadata==9.0.1
@@ -153,6 +153,7 @@ jupyterlab-pygments==0.3.0
 jupyterlab-server==2.28.0
 jupyterlab-widgets==3.0.17
 kaleido==1.4.0
+kernels==0.19.3
 kiwisolver==1.5.1
 langchain==1.4.6
 langchain-classic==1.0.8
@@ -291,7 +292,7 @@ psycopg2-binary==2.9.12
 ptyprocess==0.7.0
 pure-eval==0.2.3
 py-key-value-aio==0.5.0
-pyarrow==23.0.1
+pyarrow==24.0.0
 pyasn1==0.6.5
 pyasn1-modules==0.4.2
 pycares==5.0.1
@@ -339,7 +340,7 @@ scikit-network==0.33.5
 scipy==1.18.1
 seaborn==0.13.2
 send2trash==2.1.0
-sentence-transformers==6.0.1
+sentence-transformers==6.3.0
 setuptools==84.1.0
 shellingham==1.5.4
 simpervisor==1.0.0
@@ -374,8 +375,9 @@ threadpoolctl==3.6.0
 tiktoken==0.14.0
 tinycss2==1.5.1
 tinytag==2.3.2
-tokenizers==0.23.2
+tokenizers==0.23.3
 tokie==0.1.4
+tomlkit==0.15.3
 torch==2.13.0
 torch-geometric==2.7.0
 torchao==0.18.0
@@ -384,7 +386,7 @@ torchvision==0.28.0
 tornado==6.6.1
 tqdm==4.70.0
 traitlets==5.16.1
-transformers==5.16.1
+transformers==5.27.1
 triton==3.7.1
 truststore==0.10.5
 typer==0.27.2
