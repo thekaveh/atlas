@@ -121,16 +121,6 @@ _PILLOW_INTERIM_REVIEW_BY = date(2027, 1, 22)
 # a neo4j-graphrag release accepts pypdf 7.
 _PYPDF_INTERIM = frozenset({"CVE-2026-150312"})
 _PYPDF_INTERIM_REVIEW_BY = date(2027, 1, 22)
-# transformers CVE-2026-145808 (GHSA-p9cj-vqc4-6qf6, fixed in 5.25.0): the
-# `transformers serve` command lets a client load a model other than the pinned one.
-# 5.25.0 needs huggingface-hub 2.4 or later. The datasets releases that accept it need
-# pyarrow>=24, and Atlas pins pyarrow==23.0.1 for the lakehouse notebooks. Atlas never
-# runs `transformers serve`, but a notebook user could start it by hand. The owner
-# approved this time-boxed exception for the JupyterHub lock on 2026-12-23. It expires
-# on 2027-02-12, or ends earlier with the pyarrow 24 move. Every other lock takes the
-# 5.25.0 fix.
-_TRANSFORMERS_INTERIM = frozenset({"CVE-2026-145808"})
-_TRANSFORMERS_INTERIM_REVIEW_BY = date(2027, 2, 12)
 AUDIT_SPECS = (
     AuditSpec(
         "services/backend/app/app/requirements-locked.txt",
@@ -162,6 +152,8 @@ AUDIT_SPECS = (
         # passes no cache backend, so Ragas never creates or reads a disk cache.
         # NLTK 3.10.4 routes the six model-artifact APIs through pathsec;
         # PYSEC-2026-3740 is fixed rather than retained as an exception.
+        # transformers 5.27.1 and pyarrow 24.0.0 take the CVE-2026-145808 fix, so
+        # that advisory has no exception here (#2431).
         # Renewed by the owner on 2026-11-12 for 90 days; re-review by 2027-02-09.
         frozenset(
             {
@@ -170,13 +162,11 @@ AUDIT_SPECS = (
             }
         )
         | _ORJSON_INTERIM_JUPYTERHUB
-        | _PILLOW_INTERIM
-        | _TRANSFORMERS_INTERIM,
+        | _PILLOW_INTERIM,
         review_by=date(2027, 2, 9),
         interim_reviews=(
             (_ORJSON_INTERIM_JUPYTERHUB, _ORJSON_INTERIM_REVIEW_BY),
             (_PILLOW_INTERIM, _PILLOW_INTERIM_REVIEW_BY),
-            (_TRANSFORMERS_INTERIM, _TRANSFORMERS_INTERIM_REVIEW_BY),
         ),
     ),
     AuditSpec(

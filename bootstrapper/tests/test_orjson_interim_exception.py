@@ -1,11 +1,12 @@
-"""Interim exceptions with their own deadlines: orjson (#2336), Pillow, pypdf, transformers.
+"""Interim exceptions with their own deadlines: orjson (#2336), Pillow, pypdf.
 
 The four orjson advisories (PYSEC-2026-4403 to -4406) have no fixed release through
 3.13.0. The owner approved a 30-day exception on 2026-12-10, reviewed by 2027-01-09.
 Pillow CVE-2026-137940 has no fixed release through 13.0.0. The owner approved a
 time-boxed exception on 2026-12-23, which expires on 2027-01-22. On the same day the
-owner approved pypdf CVE-2026-150312 (Backend, to 2027-01-22) and transformers
-CVE-2026-145808 (JupyterHub, to 2027-02-12); a dependency cap blocks each fix.
+owner approved pypdf CVE-2026-150312 (Backend, to 2027-01-22); a dependency cap blocks
+each fix. The JupyterHub transformers exception for CVE-2026-145808 (to 2027-02-12) is
+retired (#2431): transformers 5.27.1 and pyarrow 24.0.0 take the fix.
 The shared lock-audit contract lives in test_runtime_lock_audit.py.
 """
 
@@ -130,12 +131,6 @@ def test_every_audited_lock_with_pillow_carries_the_time_boxed_exception() -> No
             },
             ("pypdf==6.21.4", "neo4j-graphrag==1.18.0", "langchain-neo4j==0.11.0"),
         ),
-        (
-            "CVE-2026-145808",
-            date(2027, 2, 12),
-            {"services/jupyterhub/build/requirements-locked.txt"},
-            ("transformers==5.16.1", "datasets==5.0.1", "pyarrow==23.0.1"),
-        ),
     ),
 )
 def test_capped_fixes_are_excepted_only_where_the_cap_applies(
@@ -150,6 +145,21 @@ def test_capped_fixes_are_excepted_only_where_the_cap_applies(
         assert _deadline_of(spec, advisory) == expiry
         locked = (root / spec.lock).read_text(encoding="utf-8").splitlines()
         assert set(pins) <= set(locked), spec.lock
+
+
+def test_transformers_cve_2026_145808_is_fixed_not_excepted() -> None:
+    # #2431: transformers 5.27.1 and pyarrow 24.0.0 replace the JupyterHub exception.
+    root = Path(audit_runtime_locks.__file__).parents[1]
+    assert not [
+        spec.lock for spec in audit_runtime_locks.AUDIT_SPECS
+        if "CVE-2026-145808" in spec.reviewed_advisories
+        or "CVE-2026-145808" in spec.interim_advisories
+    ]
+    locked = (root / "services/jupyterhub/build/requirements-locked.txt").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    assert "transformers==5.27.1" in locked
+    assert "pyarrow==24.0.0" in locked
 
 
 def test_no_atlas_code_imports_the_pypdf_chain() -> None:

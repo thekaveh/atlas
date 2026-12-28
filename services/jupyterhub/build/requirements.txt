@@ -25,9 +25,9 @@ langgraph-sdk>=0.4.6
 openai>=1.40.0
 llama-index>=0.14.24
 # transformers 5.25.0 fixes CVE-2026-145808 (`transformers serve`). It needs
-# huggingface-hub 2.x, whose datasets releases need pyarrow>=24, above the pyarrow
-# pin below. scripts/audit_runtime_locks.py holds the exception until 2027-02-12.
-transformers>=4.40.0
+# huggingface-hub 2.x. The datasets releases that accept that need pyarrow>=24,
+# so the pyarrow pin below is 24.0.0.
+transformers>=5.25.0
 sentence-transformers>=3.0.0
 
 # Database Clients
@@ -92,7 +92,7 @@ aiobotocore==2.19.0
 s3fs==2026.6.0
 fsspec==2026.6.0
 pyiceberg[s3fs]==0.11.1
-pyarrow==23.0.1
+pyarrow==24.0.0
 duckdb==1.5.5
 
 # Visualization

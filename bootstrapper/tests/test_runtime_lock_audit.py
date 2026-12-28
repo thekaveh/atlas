@@ -498,7 +498,8 @@ def test_jupyterhub_advisory_review_records_current_unreachable_paths() -> None:
     ) | spec.interim_advisories
     assert spec.interim_advisories == frozenset(
         {"PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"}
-    ) | {"CVE-2026-137940", "CVE-2026-145808"}
+    ) | {"CVE-2026-137940"}
+    assert "CVE-2026-145808" not in spec.reviewed_advisories
     assert spec.review_by == date(2027, 2, 9)
     for pin in (
         "diskcache==5.6.3",
