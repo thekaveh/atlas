@@ -146,7 +146,7 @@ psycopg==3.3.9
 psycopg-binary==3.3.9
 psycopg2-binary==2.9.13
 py4j==0.10.9.9
-pyarrow==25.0.1
+pyarrow==26.0.1
 pyathena==4.4.0
 pycparser==3.12
 pydantic==2.14.4
