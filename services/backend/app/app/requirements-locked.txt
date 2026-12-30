@@ -126,7 +126,7 @@ prometheus-fastapi-instrumentator==8.1.0
 prompt-toolkit==3.0.53
 propcache==0.5.2
 protobuf==6.33.6
-pyarrow==25.0.0
+pyarrow==26.0.1
 pycparser==3.0
 pycryptodome==3.23.0
 pydantic==2.13.4
